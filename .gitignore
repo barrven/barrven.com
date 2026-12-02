@@ -1,5 +1,4 @@
 .env
-
 # Runtime data: databases, uploads, logs, backups. Never web-accessible.
 /storage/*
 !/storage/.gitkeep
