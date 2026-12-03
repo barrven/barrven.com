@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 220" role="img" aria-label="Request flow diagram">
+  <rect width="640" height="220" rx="14" fill="#12151c" stroke="#232832"/>
+  <g font-family="Segoe UI, Arial, sans-serif" font-size="16" fill="#e8eaf0" text-anchor="middle">
+    <rect x="30" y="85" width="120" height="50" rx="10" fill="#0b0d12" stroke="#6ee7ff"/><text x="90" y="116">Browser</text>
+    <rect x="260" y="85" width="120" height="50" rx="10" fill="#0b0d12" stroke="#6ee7ff"/><text x="320" y="116">index.php</text>
+    <rect x="490" y="85" width="120" height="50" rx="10" fill="#0b0d12" stroke="#6ee7ff"/><text x="550" y="116">Module</text>
+  </g>
+  <g stroke="#9aa1b0" stroke-width="2" fill="none"><path d="M150 110h110M380 110h110"/></g>
+</svg>

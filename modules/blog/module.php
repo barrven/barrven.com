@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Core\View;
+use Modules\Blog\Controller;
 
 return [
     'title' => 'Blog',
@@ -10,6 +10,9 @@ return [
     'url' => '/blog',
     'order' => 50,
     'routes' => [
-        ['GET', '/blog', static fn (): Core\Response => View::page('blog', 'index', [], ['title' => 'Blog'])],
+        ['GET', '/blog', [Controller::class, 'index']],
+        ['GET', '/blog/feed.xml', [Controller::class, 'feed']],
+        ['GET', '/blog/tag/{tag:[a-z0-9-]+}', [Controller::class, 'tag']],
+        ['GET', '/blog/{slug:[a-z0-9-]+}', [Controller::class, 'show']],
     ],
 ];

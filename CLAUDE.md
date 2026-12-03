@@ -42,6 +42,10 @@ blog pages. See `README.md` for setup and deployment.
   - `data/` holds module data (e.g. randomizer's 426 MusicXML files).
   - Controller classes (namespace `Modules\<Name>\`, autoloaded from this
     folder), `views/`, `migrations/NNN_*.sql`, `data/`, `docs/`.
+- Blog: posts are `modules/blog/posts/<slug>.md` with front matter (`title`,
+  `date`, `summary`, `tags`, `draft`, `updated`), rendered by `Core\Markdown`
+  (safe: raw HTML is escaped) and parsed by `Core\FrontMatter`. Only
+  `Modules\Blog\PostStore` reads posts, so a CMS can swap the storage later.
 - `storage/`: git-ignored, not web-accessible. `db/`, `uploads/<module>/`,
   `logs/` (`app.log`, `php-error.log`, per-module logs), `backups/`.
 - `deploy/apache-vhost.conf`: copy of the live SSL vhost
