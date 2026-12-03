@@ -190,7 +190,26 @@ final class Controller
         $user = $this->requireUser();
         $list = $this->store->ownedList((int) $params['id'], $user['id']);
 
-        return Response::json($this->store->tierData((int) $list['list_id']));
+        // Editors poll this with the revision they last saw (?rev=...); an
+        // unchanged list gets a tiny reply instead of the full tier data.
+        $rev = $this->store->listRevision((int) $list['list_id']);
+        if (($_GET['rev'] ?? null) === $rev) {
+            return Response::json(['unchanged' => true]);
+        }
+
+        return Response::json($this->store->tierData((int) $list['list_id'])
+            + ['list_name' => $list['list_name'], 'rev' => $rev]);
+    }
+
+    public function listLists(): Response
+    {
+        $user = $this->requireUser();
+        $rev = $this->store->listsRevision($user['id']);
+        if (($_GET['rev'] ?? null) === $rev) {
+            return Response::json(['unchanged' => true]);
+        }
+
+        return Response::json(['rev' => $rev, 'lists' => $this->store->listsForUser($user['id'])]);
     }
 
     public function saveTiers(array $params): Response

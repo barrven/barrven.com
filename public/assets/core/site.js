@@ -28,7 +28,9 @@
                 var body = await response.json();
                 if (body && body.error) message = body.error;
             } catch (e) { /* not JSON */ }
-            throw new Error(message);
+            var error = new Error(message);
+            error.status = response.status;
+            throw error;
         }
 
         return response;

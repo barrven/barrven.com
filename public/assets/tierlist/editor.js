@@ -34,12 +34,91 @@
     // Server sync
     // ---------------------------------------------------------------------
 
+    // Multi-instance sync: other tabs/devices signed in as the same user can
+    // change this list, so poll for changes. The server answers with a tiny
+    // "unchanged" reply unless the list's revision differs from lastRev.
+    var POLL_MS = 5000;
+    var lastRev = null;
+    var savesInFlight = 0;
+    var polling = false;
+
     async function saveState() {
+        savesInFlight++;
         try {
             await site.postJson(API + '/tiers', { tierData: tierArrays });
         } catch (error) {
             console.error('Error saving tier data:', error);
             alert('Could not save your changes: ' + error.message);
+        } finally {
+            savesInFlight--;
+        }
+    }
+
+    function sameMembers(a, b) {
+        return a.length === b.length && a.slice().sort().join('|') === b.slice().sort().join('|');
+    }
+
+    // Applies tier data from the server. Returns true if anything visible changed.
+    function applyServerState(data) {
+        lastRev = data.rev || null;
+
+        if (data.list_name && data.list_name !== listTitle.textContent) {
+            document.title = document.title.replace(listTitle.textContent, data.list_name);
+            listTitle.textContent = data.list_name;
+        }
+
+        var next = {};
+        var changed = false;
+        Object.keys(tierArrays).forEach(function (k) {
+            next[k] = Array.isArray(data[k]) ? data[k].map(function (name) { return FILE_BASE + '/' + name; }) : [];
+            if (!sameMembers(next[k], tierArrays[k])) changed = true;
+        });
+        // Order within a tier can differ from our local order after a move; ignore that.
+        if (!changed) return false;
+
+        var viewedUrl = viewer.hidden ? null : tierArrays[activeListKey][currentImageIndex];
+
+        Object.keys(tierArrays).forEach(function (k) {
+            tierArrays[k].length = 0;
+            next[k].forEach(function (url) { tierArrays[k].push(url); });
+        });
+
+        selectedFiles = selectedFiles.filter(function (url) {
+            return Object.keys(tierArrays).some(function (k) { return tierArrays[k].indexOf(url) !== -1; });
+        });
+        updateDeleteButtonLabel();
+
+        populateImageGrid();
+        populateTierRows();
+
+        if (viewedUrl) {
+            // Follow the open media to wherever it is now; close if it was deleted
+            var found = Object.keys(tierArrays).some(function (k) {
+                var idx = tierArrays[k].indexOf(viewedUrl);
+                if (idx === -1) return false;
+                activeListKey = k;
+                currentImageIndex = idx;
+                return true;
+            });
+            if (found) updateViewer(); else closeViewer();
+        }
+        return true;
+    }
+
+    async function pollForChanges() {
+        // Don't fight the user mid-drag or mid-save; the next tick catches up
+        if (polling || document.hidden || savesInFlight || draggedUrl) return;
+        polling = true;
+        try {
+            var response = await site.fetch(API + '/tiers?rev=' + encodeURIComponent(lastRev || ''));
+            var data = await response.json();
+            if (!data.unchanged && !savesInFlight && !draggedUrl) applyServerState(data);
+        } catch (error) {
+            if (error.status === 404) window.location.href = '/tierlist';          // list deleted elsewhere
+            else if (error.status === 401) window.location.href = '/tierlist/login'; // signed out elsewhere
+            // Anything else (offline, server hiccup): just try again next tick
+        } finally {
+            polling = false;
         }
     }
 
@@ -54,6 +133,7 @@
                     data[k].forEach(function (name) { tierArrays[k].push(FILE_BASE + '/' + name); });
                 }
             });
+            lastRev = data.rev || null;
         } catch (error) {
             console.error('Error loading tier data:', error);
             alert('Could not load this list: ' + error.message);
@@ -396,4 +476,8 @@
     });
 
     loadState();
+    setInterval(pollForChanges, POLL_MS);
+    document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) pollForChanges();
+    });
 })();

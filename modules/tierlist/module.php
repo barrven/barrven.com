@@ -22,6 +22,7 @@ return [
         ['GET', '/tierlist/lists/{id:\d+}', [Controller::class, 'editor']],
 
         // JSON API (all POSTs need the CSRF token; site.fetch() sends it)
+        ['GET', '/tierlist/api/lists', [Controller::class, 'listLists']],
         ['POST', '/tierlist/api/lists', [Controller::class, 'createList']],
         ['POST', "$list/rename", [Controller::class, 'renameList']],
         ['POST', "$list/delete",[Controller::class, 'deleteList']],

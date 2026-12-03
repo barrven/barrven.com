@@ -187,6 +187,30 @@ final class Store
         return $updated;
     }
 
+    // ---- Change detection (multi-instance sync) ----
+
+    /**
+     * A fingerprint of everything the editor shows for a list (name, files,
+     * tiers). Computed from the data rather than stored, so every write path
+     * changes it without needing to remember to bump a counter.
+     */
+    public function listRevision(int $listId): string
+    {
+        $stmt = $this->db->prepare(
+            'SELECT l.list_name, f.file_id, f.file_name, f.file_tier FROM lists l
+             LEFT JOIN list_files f ON f.list_id = l.list_id WHERE l.list_id = ? ORDER BY f.file_id'
+        );
+        $stmt->execute([$listId]);
+
+        return md5(json_encode($stmt->fetchAll(PDO::FETCH_NUM)));
+    }
+
+    /** Fingerprint of a user's set of lists (ids and names), for the dashboard. */
+    public function listsRevision(int $userId): string
+    {
+        return md5(json_encode($this->listsForUser($userId)));
+    }
+
     public function resetTiers(int $listId): void
     {
         $stmt = $this->db->prepare('UPDATE list_files SET file_tier = NULL WHERE list_id = ?');

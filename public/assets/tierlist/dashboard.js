@@ -39,6 +39,37 @@
         }
     });
 
+    // Multi-instance sync: if lists are created, renamed or deleted from another
+    // tab or device, reload to show them (unless the user is mid-way through the
+    // "new list" dialog, in which case wait so their input isn't lost).
+    var lastRev = null;
+    var busy = false;
+
+    async function pollForChanges() {
+        if (busy || document.hidden || !dialogEl.hidden) return;
+        busy = true;
+        try {
+            var response = await site.fetch('/tierlist/api/lists?rev=' + encodeURIComponent(lastRev || ''));
+            var data = await response.json();
+            if (data.unchanged) return;
+            if (lastRev !== null && dialogEl.hidden) {
+                window.location.reload();
+                return;
+            }
+            lastRev = data.rev;   // first poll just records the starting point
+        } catch (err) {
+            if (err.status === 401) window.location.href = '/tierlist/login';
+        } finally {
+            busy = false;
+        }
+    }
+
+    pollForChanges();
+    setInterval(pollForChanges, 5000);
+    document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) pollForChanges();
+    });
+
     document.querySelectorAll('[data-delete-list]').forEach(function (button) {
         button.addEventListener('click', async function () {
             var listName = button.dataset.listName;
