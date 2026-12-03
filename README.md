@@ -56,9 +56,9 @@ PHP=/path/to/php ./serve.sh  # override PHP auto-detection
 php -S localhost:8000 -t public dev-server.php
 ```
 
-1. Optionally run `bash deploy/install.sh` to install PHP 8.2+ and SQLite
+1. Optionally run `bash deploy/install.sh --dev` to install PHP 8.2+ and SQLite
    (Homebrew, winget/Chocolatey/Scoop, apt, dnf or pacman) and create
-   `storage/` and `.env`. It runs in dev mode when not root on a server.
+   `storage/` and `.env`.
    `serve.sh` also creates `storage/db`, `storage/uploads` and `storage/logs`.
 2. Optionally create a `.env` in the repo root (all keys optional):
 
@@ -73,15 +73,21 @@ php -S localhost:8000 -t public dev-server.php
 
 ## Deploying
 
-`deploy/install.sh` provisions a Debian/Ubuntu or RHEL-family server (Apache,
+`deploy/install.sh` provisions a Debian/Ubuntu, RHEL-family or Windows server (Apache,
 PHP, SQLite, vhost, PHP limits, permissions, `.env`) and is safe to re-run:
 
 ```
-sudo bash /var/www/barrven.com/deploy/install.sh
+sudo bash /var/www/barrven.com/deploy/install.sh --prod
 ```
 
-Without root, or on macOS/Windows, it runs in dev mode instead (PHP + SQLite
-and `storage/` only). Force either with `MODE=server` or `MODE=dev`.
+On Windows, run `bash deploy/install.sh --prod` from an Administrator Git Bash
+with Chocolatey installed: it installs Apache and thread-safe PHP (mod_php) to
+`C:/Apache24` and `C:/php`, registers the `Apache2.4` service and opens the
+Windows Firewall. Override with `APACHE_ROOT` / `PHP_DIR`.
+
+The mode is always explicit: `--prod` (Apache server, needs root/Administrator) or `--dev`
+(PHP + SQLite and `storage/` only, for macOS/Windows/local). With neither flag
+it asks; without a terminal it refuses. `MODE=server|dev` also works.
 
 If run from a terminal it also prompts for a Cloudflare origin certificate and
 key (checks they match) and enables HTTPS on :443; without them it serves HTTP

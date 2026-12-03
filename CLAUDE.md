@@ -47,11 +47,12 @@ blog pages. See `README.md` for setup and deployment.
   every request that isn't a real file under `public/` to `/index.php`.
   Keep the copy in sync if the vhost changes.
 - `deploy/install.sh`: idempotent, cross-platform setup. Server mode (root on
-  Debian/Ubuntu or RHEL family): Apache, PHP, SQLite, vhost, PHP limits,
+  Debian/Ubuntu, RHEL family, or elevated Windows via Chocolatey): Apache, PHP, SQLite, vhost, PHP limits,
   permissions, `.env`; from a terminal it prompts for a Cloudflare origin
   cert/key and enables HTTPS on :443. Dev mode (macOS, Windows, other, or no
   root): installs PHP + SQLite via the platform package manager, creates
-  `storage/` and `.env`. `MODE=server|dev` forces one.
+  `storage/` and `.env`. The mode is explicit: `--prod` or `--dev` (or
+  `MODE=server|dev`); with neither it asks, and refuses without a terminal.
 - `dev-server.php` + `serve.sh`: local dev with `./serve.sh [port]` (bash, any
   OS; finds PHP 8.2+ on PATH or common install dirs, `PHP=/path` overrides),
   which creates `storage/{db,uploads,logs}` and runs `php -S localhost:8000

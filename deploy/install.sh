@@ -3,24 +3,31 @@
 # Install everything needed to run barrven.com (PHP 8.2+, SQLite, and on a
 # server Apache) and prepare the project. Cross-platform, two modes:
 #
-#   server  Debian/Ubuntu or RHEL/Fedora/Rocky/Alma, as root: installs Apache +
-#           PHP + SQLite, serves ONLY <project>/public, applies permissions, PHP
-#           limits and (optionally) a Cloudflare origin cert for HTTPS.
+#   server  (--prod) Debian/Ubuntu or RHEL/Fedora/Rocky/Alma as root, or native
+#           Windows (Git Bash, elevated, with Chocolatey): installs Apache + PHP +
+#           SQLite, serves ONLY <project>/public, applies permissions, PHP limits
+#           and (optionally) a Cloudflare origin cert for HTTPS. On Windows it
+#           installs Apache and PHP (thread-safe, mod_php) under C:/Apache24 and
+#           C:/php and registers the Apache2.4 service.
 #   dev     macOS, Windows (Git Bash / MSYS / WSL), Arch and other setups, or
 #           anything without root: installs PHP + SQLite with the platform's
 #           package manager (Homebrew, winget/Chocolatey/Scoop, apt, dnf,
 #           pacman), creates storage/ and .env. Then run ./serve.sh.
 #
 # Usage:
-#   sudo bash deploy/install.sh        # Linux server (auto-detected)
-#   bash deploy/install.sh             # macOS / Windows / local dev
+#   sudo bash deploy/install.sh --prod   # production Linux server
+#   bash deploy/install.sh --prod        # production Windows (Administrator Git Bash)
+#   bash deploy/install.sh --dev         # macOS / Windows / local dev
+# With neither flag it asks (and refuses to guess when there is no terminal).
 #
 # Optional environment variables:
-#   MODE            server | dev                   (default: auto-detect)
+#   MODE            server | dev   (same as --prod / --dev)
 #   PROJECT_DIR     Where the project lives        (default: the parent of this script's folder)
 #   DOMAIN          Site hostname (server mode)    (default: barrven.com)
+#   APACHE_ROOT / PHP_DIR  Windows only: install dirs (default C:/Apache24, C:/php)
 #   CF_CERT / CF_KEY  Cloudflare Origin CA certificate and key paths (server mode,
-#                   default /etc/ssl/cloudflare/origin.pem and origin.key). If both
+#                   default /etc/ssl/cloudflare/origin.{pem,key}; on Windows
+#                   %ProgramData%/cloudflare/origin.{pem,key}). If both
 #                   exist an HTTPS vhost on :443 is created; otherwise only HTTP :80
 #                   (fine for Cloudflare "Flexible" SSL mode).
 #
@@ -32,8 +39,6 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="${PROJECT_DIR:-$(dirname "$SCRIPT_DIR")}"
 PROJECT_DIR="${PROJECT_DIR%/}"
 DOMAIN="${DOMAIN:-barrven.com}"
-CF_CERT="${CF_CERT:-/etc/ssl/cloudflare/origin.pem}"
-CF_KEY="${CF_KEY:-/etc/ssl/cloudflare/origin.key}"
 SITE_NAME="barrven"
 
 log() { printf '\n==> %s\n' "$*"; }
@@ -56,17 +61,50 @@ case "$UNAME" in
         fi ;;
 esac
 
+# Mode is explicit: --prod / --dev (or MODE=server|dev). If neither is given,
+# ask on the terminal; with no terminal, refuse rather than guess.
+if [[ $OS == windows ]]; then
+    CF_DIR="$(cygpath -u "${PROGRAMDATA:-C:/ProgramData}")/cloudflare"
+else
+    CF_DIR=/etc/ssl/cloudflare
+fi
+CF_CERT="${CF_CERT:-$CF_DIR/origin.pem}"
+CF_KEY="${CF_KEY:-$CF_DIR/origin.key}"
+
 MODE="${MODE:-}"
+for arg in "$@"; do
+    case "$arg" in
+        --prod|--production|--server) MODE=server ;;
+        --dev|--development|--local)  MODE=dev ;;
+        -h|--help) sed -n '2,/^set -euo/p' "${BASH_SOURCE[0]}" | sed '$d;s/^# \{0,1\}//'; exit 0 ;;
+        *) die "Unknown option '$arg' (use --prod or --dev)." ;;
+    esac
+done
+[[ $MODE == prod || $MODE == production ]] && MODE=server
 if [[ -z $MODE ]]; then
-    if [[ $OS == linux && ( $FAMILY == debian || $FAMILY == rhel ) && $EUID -eq 0 ]]; then
-        MODE=server
+    if [[ -r /dev/tty ]] && { : </dev/tty; } 2>/dev/null; then
+        suggest=dev
+        [[ $OS == linux && ( $FAMILY == debian || $FAMILY == rhel ) && $EUID -eq 0 ]] && suggest=prod
+        [[ $OS == windows ]] && suggest=dev
+        read -r -p "Install for production (Apache, root) or development (local PHP)? [prod/dev] (default: $suggest) " reply </dev/tty || reply=""
+        case "${reply:-$suggest}" in
+            p*|P*) MODE=server ;;
+            d*|D*) MODE=dev ;;
+            *) die "Please answer 'prod' or 'dev'." ;;
+        esac
     else
-        MODE=dev
+        die "Specify the mode: --prod or --dev."
     fi
 fi
+is_windows_admin() { id -G | tr ' ' '\n' | grep -qx 544; }
 if [[ $MODE == server ]]; then
-    [[ $OS == linux && ( $FAMILY == debian || $FAMILY == rhel ) ]] || die "Server mode supports Debian/Ubuntu and RHEL/Fedora family Linux only. Use MODE=dev."
-    [[ $EUID -eq 0 ]] || die "Server mode must run as root (sudo bash $0)."
+    if [[ $OS == windows ]]; then
+        is_windows_admin || die "Windows production install needs an elevated shell: run Git Bash as Administrator."
+        have choco || die "Chocolatey is required for the Windows production install: https://chocolatey.org/install  (then re-run)."
+    else
+        [[ $OS == linux && ( $FAMILY == debian || $FAMILY == rhel ) ]] || die "Production mode supports Debian/Ubuntu, RHEL-family Linux and Windows. Use --dev."
+        [[ $EUID -eq 0 ]] || die "Production mode must run as root (sudo bash $0 --prod)."
+    fi
 elif [[ $MODE != dev ]]; then
     die "MODE must be 'server' or 'dev'."
 fi
@@ -164,7 +202,17 @@ fi
 # Server mode (Debian/Ubuntu or RHEL family, root)
 # ===========================================================================
 WEB_USER=www-data
-if [[ $FAMILY == debian ]]; then
+DOC_DIR="$PROJECT_DIR"           # path as Apache sees it
+CF_CERT_CONF="$CF_CERT"; CF_KEY_CONF="$CF_KEY"
+if [[ $OS == windows ]]; then
+    APACHE_ROOT="${APACHE_ROOT:-C:/Apache24}"; APACHE_ROOT="${APACHE_ROOT//\\//}"
+    PHP_DIR="${PHP_DIR:-C:/php}"; PHP_DIR="${PHP_DIR//\\//}"
+    APACHE_SVC=Apache2.4
+    VHOST_FILE="$APACHE_ROOT/conf/extra/${SITE_NAME}.conf"
+    LOG_PREFIX=logs
+    DOC_DIR="$(cygpath -m "$PROJECT_DIR")"
+    CF_CERT_CONF="$(cygpath -m "$CF_CERT")"; CF_KEY_CONF="$(cygpath -m "$CF_KEY")"
+elif [[ $FAMILY == debian ]]; then
     APACHE_SVC=apache2
     VHOST_FILE="/etc/apache2/sites-available/${SITE_NAME}.conf"
     LOG_PREFIX='${APACHE_LOG_DIR}'
@@ -178,7 +226,36 @@ fi
 
 # --- Packages ----------------------------------------------------------------
 log "Installing Apache, PHP and SQLite (skips what is already installed)"
-if [[ $FAMILY == debian ]]; then
+# Windows: Apache (Apache Lounge build) + thread-safe PHP for mod_php, via Chocolatey.
+win_install() {
+    [[ -x $APACHE_ROOT/bin/httpd.exe ]] || MSYS2_ARG_CONV_EXCL='*' choco install apache-httpd -y --params "'/installLocation:$(cygpath -w "$APACHE_ROOT") /port:80 /noService'"
+    [[ -f $PHP_DIR/php8apache2_4.dll ]] || MSYS2_ARG_CONV_EXCL='*' choco install php -y --force --params "'/ThreadSafe /InstallDir:$(cygpath -w "$PHP_DIR") /DontAddToPath'"
+    choco install sqlite -y
+    [[ -x $APACHE_ROOT/bin/httpd.exe ]] || die "Apache not found at $APACHE_ROOT (set APACHE_ROOT to where it was installed)."
+    [[ -f $PHP_DIR/php8apache2_4.dll ]] || die "Thread-safe PHP (php8apache2_4.dll) not found in $PHP_DIR (set PHP_DIR, or install the thread-safe PHP zip there)."
+    php() { "$PHP_DIR/php.exe" "$@"; }
+
+    log "Configuring Apache modules and PHP ini"
+    local conf="$APACHE_ROOT/conf/httpd.conf" ini="$PHP_DIR/php.ini" ext
+    [[ -f $conf ]] || die "$conf not found."
+    sed -i -E 's/^#[[:space:]]*(LoadModule (rewrite|headers|ssl|socache_shmcb)_module )/\1/' "$conf"
+    sed -i -E "s|^Define SRVROOT .*|Define SRVROOT \"$APACHE_ROOT\"|" "$conf"
+    for f in "${SITE_NAME}.conf" "${SITE_NAME}-hardening.conf"; do
+        grep -q "^Include conf/extra/$f" "$conf" || printf '\nInclude conf/extra/%s\n' "$f" >> "$conf"
+    done
+    if [[ ! -f $ini ]]; then
+        [[ -f $PHP_DIR/php.ini-production ]] || die "No php.ini-production in $PHP_DIR."
+        cp "$PHP_DIR/php.ini-production" "$ini"
+    fi
+    sed -i -E "s|^;?[[:space:]]*extension_dir[[:space:]]*=[[:space:]]*\"ext\"|extension_dir = \"$PHP_DIR/ext\"|" "$ini"
+    for ext in pdo_sqlite sqlite3 fileinfo mbstring openssl curl; do
+        sed -i -E "s/^;[[:space:]]*(extension[[:space:]]*=[[:space:]]*$ext)[[:space:]]*\$/\1/" "$ini"
+    done
+}
+
+if [[ $OS == windows ]]; then
+    win_install
+elif [[ $FAMILY == debian ]]; then
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -y
     # php-common ships fileinfo; php-sqlite3 provides pdo_sqlite; mbstring for safety.
@@ -265,16 +342,17 @@ fi
 
 # --- Virtual host ------------------------------------------------------------
 log "Writing virtual host for $DOMAIN -> $PROJECT_DIR/public"
+[[ $OS == windows ]] && mkdir -p "$APACHE_ROOT/conf/extra"
 vhost_body() {
     cat <<EOF
 	ServerName ${DOMAIN}
 	ServerAlias www.${DOMAIN}
 	ServerAdmin webmaster@localhost
-	DocumentRoot ${PROJECT_DIR}/public
+	DocumentRoot ${DOC_DIR}/public
 
 	# Only public/ is served. Real files under it (assets) are served directly;
 	# every other request goes to the front controller.
-	<Directory ${PROJECT_DIR}/public>
+	<Directory ${DOC_DIR}/public>
 		Options -Indexes -FollowSymLinks
 		AllowOverride None
 		Require all granted
@@ -290,6 +368,15 @@ EOF
 
 HTTPS_ENABLED=0
 {
+    if [[ $OS == windows ]]; then
+        # mod_php (thread-safe PHP) for the whole server.
+        echo "LoadModule php_module \"${PHP_DIR}/php8apache2_4.dll\""
+        echo "PHPIniDir \"${PHP_DIR}\""
+        echo "AddHandler application/x-httpd-php .php"
+        echo "DirectoryIndex index.php"
+        [[ -f "$CF_CERT" && -f "$CF_KEY" ]] && echo "Listen 443"
+        echo
+    fi
     echo "<VirtualHost *:80>"
     vhost_body
     echo "</VirtualHost>"
@@ -299,8 +386,8 @@ HTTPS_ENABLED=0
         echo "<VirtualHost *:443>"
         vhost_body
         echo "	SSLEngine on"
-        echo "	SSLCertificateFile ${CF_CERT}"
-        echo "	SSLCertificateKeyFile ${CF_KEY}"
+        echo "	SSLCertificateFile ${CF_CERT_CONF}"
+        echo "	SSLCertificateKeyFile ${CF_KEY_CONF}"
         echo "</VirtualHost>"
     fi
 } > "$VHOST_FILE"
@@ -312,7 +399,9 @@ else
     echo "Put them there and re-run to enable HTTPS on :443."
 fi
 
-if [[ $FAMILY == debian ]]; then
+if [[ $OS == windows ]]; then
+    HARDEN="$APACHE_ROOT/conf/extra/${SITE_NAME}-hardening.conf"
+elif [[ $FAMILY == debian ]]; then
     a2dissite 000-default >/dev/null 2>&1 || true
     a2ensite "${SITE_NAME}" >/dev/null
     HARDEN=/etc/apache2/conf-available/barrven-hardening.conf
@@ -324,17 +413,24 @@ cat > "$HARDEN" <<'EOF'
 ServerTokens Prod
 ServerSignature Off
 EOF
-[[ $FAMILY == debian ]] && a2enconf barrven-hardening >/dev/null
+[[ $FAMILY == debian ]] && a2enconf barrven-hardening >/dev/null || true
 
 # --- PHP settings ------------------------------------------------------------
 log "Applying PHP settings"
-if [[ $FAMILY == debian ]]; then
+if [[ $OS == windows ]]; then
+    PHP_INI="$PHP_DIR/php.ini"
+    # Our settings live at the end of php.ini (later values win); rewritten on re-run.
+    sed -i '/^; barrven settings/,$d' "$PHP_INI"
+    echo '; barrven settings' >> "$PHP_INI"
+elif [[ $FAMILY == debian ]]; then
     PHP_VER="$(php -r 'echo PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION;')"
     PHP_INI="/etc/php/${PHP_VER}/apache2/conf.d/99-barrven.ini"
+    : > "$PHP_INI"
 else
     PHP_INI=/etc/php.d/99-barrven.ini
+    : > "$PHP_INI"
 fi
-cat > "$PHP_INI" <<'EOF'
+cat >> "$PHP_INI" <<'EOF'
 expose_php = Off
 display_errors = Off
 log_errors = On
@@ -360,6 +456,16 @@ else
     echo "Keeping existing $PROJECT_DIR/.env"
 fi
 
+if [[ $OS == windows ]]; then
+    # The Apache service runs as LocalSystem. Lock .env and the key to
+    # SYSTEM + Administrators; storage/ is writable by SYSTEM, Administrators
+    # and the service accounts only (no inherited access for ordinary users).
+    # If you run Apache under another account, grant it access here.
+    lock() { MSYS2_ARG_CONV_EXCL='*' icacls.exe "$(cygpath -w "$1")" /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' "${@:2}" >/dev/null; }
+    lock "$PROJECT_DIR/.env"
+    lock "$PROJECT_DIR/storage" '*S-1-5-19:(OI)(CI)M' '*S-1-5-20:(OI)(CI)M'
+    [[ $HTTPS_ENABLED -eq 1 ]] && lock "$CF_KEY"
+else
 # Code is owned by root and read-only to Apache; only storage/ is writable.
 chown -R root:root "$PROJECT_DIR"
 chmod -R u=rwX,go=rX "$PROJECT_DIR"
@@ -368,10 +474,19 @@ chmod -R u=rwX,g=rX,o= "$PROJECT_DIR/storage"
 # .env may contain secrets: readable by root and Apache only.
 chown root:"$WEB_USER" "$PROJECT_DIR/.env"
 chmod 640 "$PROJECT_DIR/.env"
+fi
 
 # --- Validate and start ------------------------------------------------------
 log "Checking configuration and (re)starting Apache"
-if [[ $FAMILY == rhel ]]; then
+if [[ $OS == windows ]]; then
+    "$APACHE_ROOT/bin/httpd.exe" -t
+    if ! sc.exe query "$APACHE_SVC" >/dev/null 2>&1; then
+        MSYS2_ARG_CONV_EXCL='*' "$APACHE_ROOT/bin/httpd.exe" -k install -n "$APACHE_SVC"
+    fi
+    MSYS2_ARG_CONV_EXCL='*' sc.exe config "$APACHE_SVC" start= auto >/dev/null
+    net.exe stop "$APACHE_SVC" >/dev/null 2>&1 || true
+    net.exe start "$APACHE_SVC"
+elif [[ $FAMILY == rhel ]]; then
     # SELinux: let Apache write storage/ and read the cert.
     if have getenforce && [[ "$(getenforce)" != Disabled ]] && have semanage; then
         semanage fcontext -a -t httpd_sys_rw_content_t "${PROJECT_DIR}/storage(/.*)?" 2>/dev/null || true
@@ -384,11 +499,18 @@ if [[ $FAMILY == rhel ]]; then
 else
     apache2ctl configtest
 fi
-systemctl enable "$APACHE_SVC" >/dev/null
-systemctl restart "$APACHE_SVC"
+if [[ $OS != windows ]]; then
+    systemctl enable "$APACHE_SVC" >/dev/null
+    systemctl restart "$APACHE_SVC"
+fi
 
 # --- Firewall (only if ufw / firewalld is active) ---------------------------
-if have ufw && ufw status | grep -q "Status: active"; then
+if [[ $OS == windows ]]; then
+    log "Opening HTTP/HTTPS in Windows Firewall"
+    if ! MSYS2_ARG_CONV_EXCL='*' netsh.exe advfirewall firewall show rule name="Apache HTTP/HTTPS" >/dev/null 2>&1; then
+        MSYS2_ARG_CONV_EXCL='*' netsh.exe advfirewall firewall add rule name="Apache HTTP/HTTPS" dir=in action=allow protocol=TCP localport=80,443 >/dev/null
+    fi
+elif have ufw && ufw status | grep -q "Status: active"; then
     log "Opening HTTP/HTTPS in ufw"
     ufw allow 'Apache Full' >/dev/null || { ufw allow 80/tcp; ufw allow 443/tcp; }
 elif have firewall-cmd && firewall-cmd --state >/dev/null 2>&1; then
