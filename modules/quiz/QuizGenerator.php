@@ -72,7 +72,7 @@ final class QuizGenerator
         $system .= "\n<course>{$lesson['course']}</course>\n";
         $system .= "<section>{$lesson['section']}</section>\n";
         $system .= "<detail>{$lesson['detail']}</detail>\n";
-        $system .= '<transcript>' . file_get_contents($lesson['file']) . '</transcript>';
+        $system .= '<transcript>' . self::utf8((string) file_get_contents($lesson['file'])) . '</transcript>';
 
         $history = self::cleanHistory($history);
         if ($history === []) {
@@ -106,6 +106,12 @@ final class QuizGenerator
             }
         }
         return array_slice($clean, -self::MAX_HISTORY);
+    }
+
+    /** Some transcripts are Windows-1252 (curly quotes, dashes); json_encode rejects those bytes. */
+    private static function utf8(string $text): string
+    {
+        return mb_check_encoding($text, 'UTF-8') ? $text : mb_convert_encoding($text, 'UTF-8', 'Windows-1252');
     }
 
     /** True if $q has the fields the front end renders (see responseSchema.json). */
