@@ -7,6 +7,7 @@
 - [x] Fix the original's path traversal, `\<history>` typo, submit-with-no-selection
   crash and missing-`.env` exception.
 - [x] Dependency-free test runner (`tests/run.php`) and a manual browser check of both pages.
+- [x] Stats in localStorage: quizzes, answered, correct, thumbs up/down, flag for review.
 - [x] Rate limit live calls: per visitor per hour, plus a global daily cap.
 - [x] Wire into the site as `modules/quiz`: shared layout and tokens, CSRF-aware API
   call, card on `/projects`.
@@ -19,8 +20,9 @@ Carried over from the original `todo.md`, roughly in priority order.
    manifests have them but they are mostly empty). Try less transcript and more
    variety. Consider a "quiz mode" that omits the transcript.
 2. **Fill in Core 2.** Add the manifest sections and transcripts.
-3. **Stats.** Record right and wrong per lesson. Local first (SQLite, one file).
-4. **Accounts.** Only if stats should persist across devices.
+3. **Server-side stats.** Local stats exist (localStorage). Moving them to SQLite would
+   need an identity first, and would let stats follow you across devices.
+4. **Accounts.** Only if stats should persist across devices (see 3).
 5. **Follow-up questions** about the current question (chat).
 6. **Upload a document** and be quizzed on it. Needs upload validation and size limits.
 7. **Course generation** from a described goal.

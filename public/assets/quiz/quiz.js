@@ -1,16 +1,24 @@
 // Quiz page: fetch a question, let the user answer, show the explanation, repeat.
+// Answers, thumbs up/down and review flags are recorded with stats.js (localStorage).
 (function () {
     'use strict';
 
     var main = document.getElementById('quiz-lesson');
     var apiUrl = main.dataset.api;
+    var course = main.dataset.course;
+    var detail = main.dataset.detail;
+    var section = main.dataset.section;
     var inputGroup = document.getElementById('inputGroup');
     var btnGroup = document.getElementById('btnGroup');
     var btnSubmit = document.getElementById('btnSubmit');
     var btnNext = document.getElementById('btnNext');
+    var lessonStats = document.getElementById('lessonStats');
+    var stats = window.quizStats;
 
-    var history = [];   // question texts shown so far, sent so the model doesn't repeat them
+    var history = [];        // question texts shown so far, sent so the model doesn't repeat them
     var question = null;
+    var result = null;       // 'correct' | 'incorrect' once the current question is submitted
+    var visitCounted = false; // a quiz = one visit with at least one answer
 
     function el(tag, className, text) {
         var node = document.createElement(tag);
@@ -41,6 +49,77 @@
         return inputGroup.querySelector('input[name="options"]:checked');
     }
 
+    // ---- stats line ----
+
+    function renderLessonStats() {
+        var s = stats.lessonSummary(course, detail);
+        lessonStats.textContent = s.answered === 0
+            ? ''
+            : 'This lesson: ' + s.answered + ' answered · ' + s.correct + ' correct (' + s.percent + '%)';
+    }
+
+    // ---- thumbs and flag ----
+
+    function snapshot() {
+        return {
+            course: course,
+            detail: detail,
+            section: section,
+            questionText: question.questionText,
+            options: question.options,
+            correct_answer: question.correct_answer,
+            answerExplanationText: question.answerExplanationText,
+            result: result
+        };
+    }
+
+    function actionButton(label, title) {
+        var button = el('button', 'quiz-action', label);
+        button.type = 'button';
+        button.title = title;
+        button.setAttribute('aria-label', title);
+        return button;
+    }
+
+    function renderActions() {
+        var row = el('div', 'quiz-actions');
+        var up = actionButton('👍', 'Good question');
+        var down = actionButton('👎', 'Bad question');
+        var flag = actionButton('⚑ Flag for review', 'Flag this question to review later');
+
+        function refresh() {
+            var saved = stats.getQuestion(course, detail, question.questionText);
+            var rating = saved ? saved.rating : null;
+            var flagged = saved ? saved.flagged : false;
+            up.setAttribute('aria-pressed', String(rating === 'up'));
+            down.setAttribute('aria-pressed', String(rating === 'down'));
+            flag.setAttribute('aria-pressed', String(flagged));
+            flag.textContent = flagged ? '⚑ Flagged for review' : '⚑ Flag for review';
+        }
+
+        function rate(value) {
+            var saved = stats.getQuestion(course, detail, question.questionText);
+            stats.setRating(snapshot(), saved && saved.rating === value ? null : value);   // click again to clear
+            refresh();
+        }
+
+        up.addEventListener('click', function () { rate('up'); });
+        down.addEventListener('click', function () { rate('down'); });
+        flag.addEventListener('click', function () {
+            var saved = stats.getQuestion(course, detail, question.questionText);
+            stats.setFlag(snapshot(), !(saved && saved.flagged));
+            refresh();
+        });
+
+        row.appendChild(up);
+        row.appendChild(down);
+        row.appendChild(flag);
+        refresh();
+        return row;
+    }
+
+    // ---- question flow ----
+
     function renderQuestion() {
         inputGroup.textContent = '';
         inputGroup.appendChild(el('h5', 'mt-3 mb-3', question.questionText));
@@ -61,12 +140,15 @@
             inputGroup.appendChild(label);
         });
 
+        inputGroup.appendChild(renderActions());
+
         btnSubmit.hidden = false;
         btnGroup.hidden = false;
     }
 
     async function loadQuestion() {
         question = null;
+        result = null;
         showLoading();
         try {
             // site.postJson adds the CSRF token and throws Error(server message) on non-2xx.
@@ -86,12 +168,23 @@
 
     function submit() {
         var chosen = selectedOption();
-        if (!chosen || !question) { return; }
+        if (!chosen || !question || result !== null) { return; }
 
         var correct = Number(chosen.value) === Number(question.correct_answer);
-        var result = el('p', 'result-text mt-3 text-center ' + (correct ? 'text-success' : 'text-danger'),
-            correct ? 'Correct!' : 'Incorrect.');
-        inputGroup.appendChild(result);
+        result = correct ? 'correct' : 'incorrect';
+
+        stats.recordAnswer({
+            course: course,
+            detail: detail,
+            correct: correct,
+            newQuiz: !visitCounted,
+            questionId: stats.questionId(course, detail, question.questionText)
+        });
+        visitCounted = true;
+        renderLessonStats();
+
+        inputGroup.appendChild(el('p', 'result-text mt-3 text-center ' + (correct ? 'text-success' : 'text-danger'),
+            correct ? 'Correct!' : 'Incorrect.'));
         inputGroup.appendChild(el('p', 'mt-3', question.answerExplanationText));
         btnSubmit.hidden = true;
     }
@@ -99,5 +192,6 @@
     btnSubmit.addEventListener('click', submit);
     btnNext.addEventListener('click', loadQuestion);
 
+    renderLessonStats();
     loadQuestion();
 })();

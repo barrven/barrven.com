@@ -126,3 +126,31 @@ someone rotates IPs. At 300 a day the worst case is 300 calls, whatever they cos
   attempt is what costs. Blocked calls, unknown lessons and test mode don't count.
 - **A visitor who keeps the page open still hits the limit**, because it counts API
   calls, not page loads. Shared networks (office, school) share one allowance.
+
+## D13. Stats live in localStorage, not the server
+
+Stats, thumbs and review flags are stored in the visitor's browser. There are no
+accounts (the site has none for this module) and so nothing to attach server-side
+stats to; localStorage needs no schema, no endpoint, no extra rate-limit surface, and
+sends nothing about the visitor anywhere. The cost is that stats don't follow you
+across browsers or devices and vanish if site data is cleared.
+
+- **`stats.js` is separate from the pages** and exports a factory that takes a storage
+  getter, so Node tests (`tests/stats.test.js`) run it against a fake storage with no
+  browser. The pages call `window.quizStats`.
+- **Every change reads storage first**, so lessons open in several tabs (the picker opens
+  them in new tabs) don't overwrite each other's counts.
+- **"Quiz" = a lesson visit with at least one answer.** The app has no fixed-length quiz,
+  just an endless stream of questions per lesson, so a visit is the closest unit.
+  "Answered" is the per-question count.
+- **Only rated or flagged questions are stored**, with the full question, so the review
+  list works without re-asking the model. Nothing else about questions is kept, which
+  keeps the data small. Capped at 500 entries; flagged ones are never evicted.
+- **Question identity is a hash of course + lesson + text**, so a repeated question
+  shows its saved thumb and flag. A rephrased question counts as a different one.
+- **Stored data is validated on read** (corrupt or hand-edited JSON falls back to
+  defaults), and the pages build the DOM with `textContent`, so a tampered store can't
+  inject markup.
+- **Reset takes two clicks** rather than a browser `confirm()` dialog.
+- Not covered by automated tests: the DOM wiring in `quiz.js` and `stats-panel.js`. It was
+  checked by hand in a browser.

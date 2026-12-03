@@ -94,6 +94,31 @@ re-checked server-side:
   shown in the response when `APP_DEBUG` is on.
 - With `QUIZ_MODE=test` the lesson page shows a notice that questions are canned.
 
+## Stats, ratings and review flags
+
+Kept in the browser's `localStorage` under `quiz.stats.v1`; nothing is sent to the
+server **(changed: new, the original only had a `todo: log result`)**. Clearing site
+data, or another browser or device, starts from zero.
+
+- **Quizzes:** one visit to a lesson page in which at least one question was answered.
+  More answers in the same visit don't add a quiz; opening the lesson again does.
+- **Answered / Correct:** questions submitted, and how many were right, with a percentage.
+  Submit with nothing selected counts nothing. Counted per lesson as well as overall.
+- **Thumbs up / down:** buttons under each question. One rating per question; clicking
+  the active one clears it.
+- **Flag for review:** a toggle under each question. Flagged questions keep the whole
+  question (options, correct answer, explanation, lesson, how you answered, rating).
+- A question's identity is a hash of course, lesson and question text, so the same
+  question shown again shows its saved thumb and flag.
+- Only rated or flagged questions are stored, at most 500 (the oldest un-flagged are
+  dropped first; flagged ones never are).
+- **Lesson page:** a line "This lesson: N answered · C correct (P%)".
+- **Picker page:** a stats panel (Quizzes, Answered, Correct, Good, Bad, Flagged) that
+  appears once there is anything to show, a "Flagged for review" list (expand a question
+  for the options, correct answer and explanation; Unflag; Open lesson), and "Reset stats"
+  (two clicks, to avoid accidents). The panel refreshes when stats change in another tab.
+- If storage is blocked or full, stats work in memory for that page view.
+
 ## Rate limiting
 
 Every question costs an LLM call, so live requests are capped **(changed: the

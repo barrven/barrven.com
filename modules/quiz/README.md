@@ -34,7 +34,8 @@ rate limited: `QUIZ_LIMIT_PER_HOUR` per visitor (default 30) and
 ## Test
 
 ```bash
-php modules/quiz/tests/run.php
+php modules/quiz/tests/run.php          # PHP side
+node modules/quiz/tests/stats.test.js    # stats storage (needs Node)
 ```
 
 Dependency-free. Covers course resolution, path safety, prompt building,

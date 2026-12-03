@@ -23,7 +23,9 @@ for the spec, plan and decisions.
 - `data/`: `courses/<name>.json` manifests, `courses/<folder>/<n>.txt`
   transcripts, `quizPrompt.txt`, `responseSchema.json`, `exampleRes.json`.
 - `tests/run.php`, `docs/`.
-- Assets: `public/assets/quiz/` (`quiz.css`, `picker.js`, `quiz.js`).
+- Assets: `public/assets/quiz/`: `quiz.css`, `picker.js` (course/lesson accordion), `quiz.js`
+  (lesson page), `stats.js` (localStorage stats, no DOM), `stats-panel.js` (picker page
+  stats and review list).
 
 ## Config (`.env`, git-ignored)
 
@@ -37,7 +39,8 @@ for the spec, plan and decisions.
 
 ## Commands
 
-- Tests: `php modules/quiz/tests/run.php` (never calls a provider; HTTP is faked).
+- Tests: `php modules/quiz/tests/run.php` (never calls a provider; HTTP is faked) and
+  `node modules/quiz/tests/stats.test.js` (the stats storage logic).
 - Run: `QUIZ_MODE=test ./serve.sh`, then open `/quiz`.
 
 ## Rules specific to this module
@@ -52,6 +55,9 @@ for the spec, plan and decisions.
 - Only live provider calls are rate limited, and the check happens in the controller
   before the call. Never read `HTTP_CF_CONNECTING_IP` directly; go through
   `ClientIp::resolve()`, which ignores it unless the connection is from Cloudflare.
+- Stats are browser-only (`localStorage` key `quiz.stats.v1`). Go through `window.quizStats`;
+  don't read or write the key from the pages. A change to the stored shape needs a new key
+  version and a migration in `stats.js`. Build review/stats DOM with `textContent`.
 - Model output is untrusted. It goes through `QuizGenerator::isValidQuestion()`
   before reaching the client.
 - Build DOM in JS with `textContent`, never `innerHTML` with model or manifest text.

@@ -21,7 +21,7 @@ final class Controller
         return View::page('quiz', 'index', ['courses' => (new Courses())->all()], [
             'title' => 'Infini Quiz',
             'styles' => ['quiz/quiz.css'],
-            'scripts' => ['quiz/picker.js'],
+            'scripts' => ['quiz/stats.js', 'quiz/picker.js', 'quiz/stats-panel.js'],
         ]);
     }
 
@@ -42,7 +42,7 @@ final class Controller
         ], [
             'title' => 'Infini Quiz',
             'styles' => ['quiz/quiz.css'],
-            'scripts' => ['quiz/quiz.js'],
+            'scripts' => ['quiz/stats.js', 'quiz/quiz.js'],
         ]);
     }
 
