@@ -29,7 +29,8 @@ $listId = (int) $list['list_id'];
     <div class="showdown-code card">
         <p class="eyebrow">Room code</p>
         <p class="showdown-code-value" id="roomCode"><?= e($code) ?></p>
-        <p class="muted">Share this link, or send people to the join page and have them enter the code:</p>
+        <div class="showdown-qr" id="joinQr" role="img" aria-label="QR code for the join link"></div>
+        <p class="muted">Scan the QR code, share this link, or send people to the join page to enter the code:</p>
         <p><a id="joinLink" href="<?= e(url('/tierlist/join?code=' . $code)) ?>"><?= e(url('/tierlist/join?code=' . $code)) ?></a></p>
         <p class="muted">The showdown ends on its own once everyone who has joined has submitted a ranking.</p>
     </div>

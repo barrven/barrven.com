@@ -52,7 +52,7 @@ final class ShowdownController
         ], [
             'title' => 'Final Showdown',
             'styles' => self::STYLES,
-            'scripts' => ['tierlist/showdown.js'],
+            'scripts' => ['tierlist/qr.js', 'tierlist/showdown.js'],
             'layout' => 'wide',
         ]);
     }
