@@ -1,7 +1,7 @@
 # barrven.com
 
 Personal PHP website that hosts a few small apps ("modules"): a homepage, a
-scale randomizer, a drone/metronome and a tier list maker. Conventions and
+scale randomizer, a drone/metronome, a tier list maker and a quiz generator. Conventions and
 security rules for contributors live in [`CLAUDE.md`](CLAUDE.md).
 
 ## Modules
@@ -12,6 +12,7 @@ security rules for contributors live in [`CLAUDE.md`](CLAUDE.md).
 | Tier List Maker | `/tierlist` | Upload images or video and sort them into S/A/B/C/D tiers. Username-only sign-in (no password) by design. SQLite-backed; uploads are served only to their owner. |
 | Drone + Metronome | `/drone` | Drone for long tones, scales and arpeggios. Piano or circle-of-fifths note selection, metronome, keyboard shortcuts. Old `/drone-app` redirects here. |
 | Scale Randomizer | `/randomizer` | Shows four scales at a time to play from memory, with suggested articulations and a matching arpeggio. Renders notation with a vendored copy of [OpenSheetMusicDisplay](https://opensheetmusicdisplay.org/). Progress and "problem" scales are kept in `localStorage`. |
+| Infini Quiz | `/quiz` | Pick a course and lesson and get generated multiple-choice questions with explanations. Questions come from an LLM (OpenAI or Anthropic) using the lesson transcript; needs `QUIZ_API_KEY` (or `QUIZ_MODE=test` for a canned question). See `modules/quiz/README.md`. |
 | Resume, Blog | `/resume`, `/blog` | Placeholder pages that appear in the nav. |
 
 ## Stack
@@ -70,6 +71,12 @@ php -S localhost:8000 -t public dev-server.php
 
    With `APP_DEBUG=true` errors are shown in the browser. Otherwise they are
    logged to `storage/logs/`.
+
+   The quiz module also reads `QUIZ_MODEL_PROVIDER` (`openai` or `anthropic`),
+   `QUIZ_MODEL`, `QUIZ_API_KEY` and `QUIZ_LIMIT_PER_HOUR` / `QUIZ_LIMIT_PER_DAY` (rate limits, default
+   30 per visitor per hour and 300 per day overall) and `QUIZ_MODE=test` (serve a
+   canned question without calling an LLM).
+   Live mode spends API credits.
 
 ## Deploying
 

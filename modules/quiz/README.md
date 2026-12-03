@@ -1,0 +1,48 @@
+# Infini Quiz
+
+Pick a course and lesson, and get an endless stream of multiple-choice
+questions generated from that lesson's transcript. Each answer comes with an
+explanation. Questions already asked in the session are sent back to the model
+so it doesn't repeat them.
+
+A module of barrven.com at `/quiz`, listed on `/projects`. Ported from the quiz
+feature of [`barrven/venabar.com-MVC`](https://github.com/barrven/venabar.com-MVC).
+
+## Run it
+
+From the site root (`./serve.sh`, see the root README). Add to `.env`:
+
+```
+QUIZ_MODE=test          # canned question, no API key needed
+```
+
+Open <http://localhost:8000/quiz>. In test mode every question is the same
+one (`data/exampleRes.json`), enough to exercise the whole UI.
+
+For real questions:
+
+```
+QUIZ_MODEL_PROVIDER=openai       # or anthropic (default: openai)
+QUIZ_MODEL=gpt-4o-mini           # empty = the provider's default model
+QUIZ_API_KEY=...                 # key for that provider
+```
+
+and remove `QUIZ_MODE`. Live mode spends API credits on every question, so it is
+rate limited: `QUIZ_LIMIT_PER_HOUR` per visitor (default 30) and
+`QUIZ_LIMIT_PER_DAY` overall (default 300). `0` turns a limit off.
+
+## Test
+
+```bash
+php modules/quiz/tests/run.php
+```
+
+Dependency-free. Covers course resolution, path safety, prompt building,
+response validation, providers, the rate limiter, client IP detection and the module definition. It never calls the API.
+
+## Docs
+
+- [`docs/spec.md`](docs/spec.md): what it does
+- [`docs/plan.md`](docs/plan.md): roadmap
+- [`docs/decisions.md`](docs/decisions.md): why it is built this way
+- [`CLAUDE.md`](CLAUDE.md): working notes for Claude Code

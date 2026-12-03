@@ -9,8 +9,9 @@ blog pages. See `README.md` for setup and deployment.
 - PHP 8.2+ (8.3 in production), no framework, no Composer. Apache (mod_php) on
   Ubuntu; PHP's built-in server locally.
 - SQLite, one database file per module (`storage/db/<module>.sqlite`).
-- Config from a git-ignored `.env` (`APP_ENV`, `APP_DEBUG`, `APP_URL`), parsed
-  by hand in `src/config.php` into constants.
+- Config from a git-ignored `.env` (`APP_ENV`, `APP_DEBUG`, `APP_URL`, plus the
+  quiz module's `QUIZ_MODEL_PROVIDER`, `QUIZ_MODEL`, `QUIZ_API_KEY`, `QUIZ_LIMIT_PER_HOUR`, `QUIZ_LIMIT_PER_DAY`, `QUIZ_MODE`), parsed by hand in
+  `src/config.php` into constants and the environment.
 - The server's working tree is the live site: edits to `/var/www/html` go live
   immediately.
 
@@ -33,7 +34,8 @@ blog pages. See `README.md` for setup and deployment.
   - `templates/layout.php` (the one page shell), `templates/error.php`.
   - `helpers.php`: `e()`, `url()`, `asset()`, `csrf_token()`, `csrf_field()`.
 - `modules/<name>/`: one folder per module (`home`, `tierlist`, `drone`,
-  `randomizer`, `resume`, `blog`).
+  `randomizer`, `quiz`, `resume`, `blog`). `modules/quiz` has its own
+  `CLAUDE.md`, `docs/` and `tests/run.php`.
   - `module.php` returns its definition: title, description, nav, url,
     project flag, order, routes, redirects (format documented in
     `src/Core/Modules.php`).

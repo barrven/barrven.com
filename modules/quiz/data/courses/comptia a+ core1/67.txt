@@ -1,0 +1,17 @@
+- Cutting and crimping your own network cable is an important skill for tech enthusiasts. You need to use the correct tools and follow specific standards.
+
+- Start with a length of Cat5E cable and matching RJ-45 crimps. Ensure your crimps match the cable category, as mismatched components can lead to connectivity issues.
+
+- Use a cable crimper and cutter to remove about an inch of the cable's jacket, revealing the twisted pairs inside. The pairs are color-coded: orange, blue, green, and brown, each with solid and striped variations.
+
+- Organize the wires according to one of the two standard configurations: TIA 568A or TIA 568B. In TIA 568A, green precedes orange, while TIA 568B is the reverse.
+
+- Flatten and arrange the wires in the correct order, maintaining a half-inch distance from the last twist to the crimp for optimal performance.
+
+- Secure the wires in the crimp, ensuring they reach the end for a reliable connection, and use the crimping tool to finish the process.
+
+- Test the cable using a network cable tester to verify continuity and correct wire mapping. A proper setup forms a Straight-through cable.
+
+- If you unintentionally reverse the standard on one end (568A on one side, 568B on the other), you will create a Crossover cable. These are useful for direct connections between two computers without a network switch.
+
+- Patience and practice are key. Mistakes are common, but with experience, you will improve your technique.

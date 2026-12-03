@@ -1,0 +1,117 @@
+/* Infini Quiz. Built on the tokens and components in core/site.css. */
+
+.quiz { max-width: 800px; }
+.quiz [hidden] { display: none !important; }
+
+/* ---------- picker ---------- */
+
+.quiz-select { max-width: 20rem; font-weight: 600; }
+
+#sections { list-style: none; padding: 0; margin: 12px 0 0; }
+
+.section-item { margin-bottom: 10px; }
+
+.section-button {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    min-height: 3rem;
+    padding: 0 1.1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color .15s ease, transform .15s ease;
+}
+
+.section-button:hover { border-color: var(--accent); }
+.section-button:active, .ss-button:active { transform: scale(0.99); }
+
+.section-div p { margin: .75rem 0 0 1rem; }
+
+.ss-button {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    min-height: 3rem;
+    width: min(100%, 520px);
+    padding: 0 1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text);
+    text-decoration: none;
+    transition: border-color .15s ease, transform .15s ease;
+}
+
+.ss-button:hover { border-color: var(--accent); }
+.ss-button:hover .icon { color: var(--accent); }
+
+/* ---------- lesson ---------- */
+
+.quiz-lesson { max-width: 520px; }
+
+.quiz-lesson h5 { margin: 24px 0 16px; font-size: 1.1rem; }
+
+.rdoInput-label {
+    display: block;
+    width: 100%;
+    margin-bottom: 8px;
+    padding: .65rem .9rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    transition: border-color .15s ease, background .15s ease;
+}
+
+.rdoInput-label:hover { border-color: var(--accent); }
+
+.rdoInput-label-selected,
+.rdoInput-label-selected:hover {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
+}
+
+#btnGroup { margin-top: 16px; }
+
+.result-text { font-size: 1.5rem; font-weight: 700; margin: 16px 0 0; }
+.text-center { text-align: center; }
+.text-success { color: var(--success); }
+.text-danger { color: var(--danger); }
+.quiz-lesson .mt-3 { margin-top: 16px; }
+.error-msg { color: var(--danger); }
+
+/* ---------- loading bar ---------- */
+
+.loader-container { display: flex; justify-content: center; margin-top: 24px; }
+
+.progress-bar {
+    width: 100%;
+    height: 30px;
+    padding: 2px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+}
+
+.progress {
+    width: 0;
+    height: 100%;
+    border-radius: var(--radius-sm);
+    background: var(--accent);
+    animation: quiz-fill 4s infinite;
+}
+
+@keyframes quiz-fill {
+    0% { width: 0; }
+    100% { width: 100%; }
+}
