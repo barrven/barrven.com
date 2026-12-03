@@ -33,9 +33,9 @@ public/             Web root: index.php (front controller) and assets/
 src/                Core: bootstrap, config, helpers, Core\* classes, templates
 modules/<name>/     module.php (routes, nav), controllers, views/, migrations/, data/
 storage/            Git-ignored runtime data: db/, uploads/, logs/, backups/
-deploy/             install.sh (server provisioning) and apache-vhost.conf
+deploy/             install.sh (server/dev setup) and apache-vhost.conf
 dev-server.php      Router script for `php -S`
-serve.bat           Windows shortcut to start the dev server
+serve.sh            Cross-platform bash script to start the dev server (finds PHP 8.2+)
 projects/drone-app  Original standalone drone app (separate repo, gitlink)
 ```
 
@@ -50,12 +50,16 @@ The app builds root-absolute URLs, so it must be served from a domain root,
 not from a subfolder of XAMPP's `htdocs`. Use PHP's built-in server:
 
 ```
-serve.bat                    # Windows, http://localhost:8000
+./serve.sh                   # any OS (Git Bash on Windows), http://localhost:8000
+./serve.sh 8080              # different port
+PHP=/path/to/php ./serve.sh  # override PHP auto-detection
 php -S localhost:8000 -t public dev-server.php
 ```
 
-1. Create the runtime folders (git ignores their contents):
-   `mkdir storage/db storage/uploads storage/logs`
+1. Optionally run `bash deploy/install.sh` to install PHP 8.2+ and SQLite
+   (Homebrew, winget/Chocolatey/Scoop, apt, dnf or pacman) and create
+   `storage/` and `.env`. It runs in dev mode when not root on a server.
+   `serve.sh` also creates `storage/db`, `storage/uploads` and `storage/logs`.
 2. Optionally create a `.env` in the repo root (all keys optional):
 
    ```
@@ -69,12 +73,15 @@ php -S localhost:8000 -t public dev-server.php
 
 ## Deploying
 
-`deploy/install.sh` provisions an Ubuntu 24.04 server (Apache, PHP, SQLite,
-vhost, PHP limits, permissions, `.env`) and is safe to re-run:
+`deploy/install.sh` provisions a Debian/Ubuntu or RHEL-family server (Apache,
+PHP, SQLite, vhost, PHP limits, permissions, `.env`) and is safe to re-run:
 
 ```
 sudo bash /var/www/barrven.com/deploy/install.sh
 ```
+
+Without root, or on macOS/Windows, it runs in dev mode instead (PHP + SQLite
+and `storage/` only). Force either with `MODE=server` or `MODE=dev`.
 
 If run from a terminal it also prompts for a Cloudflare origin certificate and
 key (checks they match) and enables HTTPS on :443; without them it serves HTTP

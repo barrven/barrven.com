@@ -46,14 +46,17 @@ blog pages. See `README.md` for setup and deployment.
   (`/etc/apache2/sites-available/000-default-le-ssl.conf`). Apache rewrites
   every request that isn't a real file under `public/` to `/index.php`.
   Keep the copy in sync if the vhost changes.
-- `deploy/install.sh`: idempotent Ubuntu 24.04 provisioning (Apache, PHP,
-  SQLite, vhost, PHP limits, permissions, `.env`). From a terminal it prompts
-  for a Cloudflare origin cert/key and enables HTTPS on :443.
-- `dev-server.php` + `serve.bat`: local dev via `php -S localhost:8000 -t
-  public dev-server.php`. The app uses root-absolute URLs, so it can't be
-  served from a subfolder of XAMPP's `htdocs`. On a fresh checkout create
-  `storage/db`, `storage/uploads` and `storage/logs` first (nothing creates
-  them; `install.sh` does on the server).
+- `deploy/install.sh`: idempotent, cross-platform setup. Server mode (root on
+  Debian/Ubuntu or RHEL family): Apache, PHP, SQLite, vhost, PHP limits,
+  permissions, `.env`; from a terminal it prompts for a Cloudflare origin
+  cert/key and enables HTTPS on :443. Dev mode (macOS, Windows, other, or no
+  root): installs PHP + SQLite via the platform package manager, creates
+  `storage/` and `.env`. `MODE=server|dev` forces one.
+- `dev-server.php` + `serve.sh`: local dev with `./serve.sh [port]` (bash, any
+  OS; finds PHP 8.2+ on PATH or common install dirs, `PHP=/path` overrides),
+  which creates `storage/{db,uploads,logs}` and runs `php -S localhost:8000
+  -t public dev-server.php`. The app uses root-absolute URLs, so it can't be
+  served from a subfolder of XAMPP's `htdocs`.
 - `projects/drone-app/`: a separate git repo (`barrven/drone-app`) embedded as
   a gitlink. It's the drone's original standalone version. The live drone is
   `modules/drone` + `public/assets/drone`, split out of it.
