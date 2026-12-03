@@ -76,7 +76,9 @@ for the spec, plan and decisions.
 
 ## Adding a course
 
-1. Add `data/courses/<folder>/<n>.txt` transcripts.
+1. Add `data/courses/<folder>/<n>.txt` transcripts. UTF-8 is preferred, but
+   Windows-1252 files work: `QuizGenerator::utf8()` converts them on read (invalid
+   UTF-8 makes `json_encode` throw, which shows as "Something went wrong").
 2. Add `data/courses/<name>.json`: `name`, `folder`, `description`,
    `sections[{title, description, subSections[]}]`.
 3. Run the tests, then check it in the picker.
