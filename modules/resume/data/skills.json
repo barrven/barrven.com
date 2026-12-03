@@ -1,44 +1,524 @@
 {
     "skills": [
         {
-            "title": "MS Office 365 Admin",
-            "rating": 4,
-            "type": "hard",
-            "category": "Administrative",
-            "description": "As a Technical Support Analyst at DRIAS International, I administered Office 365 for the organization: managing user accounts, licences, security and distribution groups, and mailbox and access requests.",
-            "keywords": [],
-            "jobs": [],
-            "paragraphs": []
-        },
-        {
-            "title": "Azure Active Directory",
-            "rating": 3,
-            "type": "hard",
-            "category": "Administrative",
-            "description": "As a Technical Support Analyst at DRIAS International, I managed user accounts, groups and permissions across on-prem AD and Azure AD, and helped roll out multi-factor authentication to 500+ users.",
-            "keywords": [],
-            "jobs": [],
-            "paragraphs": []
-        },
-        {
-            "title": "MS Exchange Admin",
-            "rating": 3,
-            "type": "hard",
-            "category": "Administrative",
-            "description": "As a Technical Support Analyst at DRIAS International, I handled mailbox, distribution group and permission changes as part of day-to-day Office 365 and Exchange administration.",
-            "keywords": [],
-            "jobs": [],
-            "paragraphs": []
-        },
-        {
-            "title": "Windows 10",
+            "title": "Windows 10/11",
             "rating": 5,
             "type": "hard",
-            "category": "Technical",
+            "category": "Operating Systems",
             "description": "Supported Windows 10 desktops daily across both DRIAS roles: troubleshooting, software installs, updates, configuration and onboarding of new users' machines.",
             "keywords": [],
             "jobs": [],
-            "paragraphs": []
+            "paragraphs": [],
+            "resume": [
+                "it"
+            ]
+        },
+        {
+            "title": "Windows Server",
+            "rating": 2,
+            "type": "hard",
+            "category": "Operating Systems",
+            "description": "As a Technical Support Analyst at DRIAS International, I supported server-based applications and helped with a data center migration and OS upgrade for 20+ virtual servers.",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "it"
+            ]
+        },
+        {
+            "title": "macOS",
+            "rating": 2,
+            "type": "hard",
+            "category": "Operating Systems",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "it"
+            ]
+        },
+        {
+            "title": "Linux",
+            "rating": 3,
+            "type": "hard",
+            "category": "Operating Systems",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "it"
+            ]
+        },
+        {
+            "title": "Active Directory (Azure and on-prem)",
+            "rating": 3,
+            "type": "hard",
+            "category": "Identity, Messaging & Access",
+            "description": "As a Technical Support Analyst at DRIAS International, I managed user accounts, groups and permissions across on-prem AD and Azure AD, and helped roll out multi-factor authentication to 500+ users.",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "it"
+            ]
+        },
+        {
+            "title": "Microsoft 365 Administration",
+            "rating": 4,
+            "type": "hard",
+            "category": "Identity, Messaging & Access",
+            "description": "As a Technical Support Analyst at DRIAS International, I administered Office 365 for the organization: managing user accounts, licences, security and distribution groups, and mailbox and access requests.",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "it"
+            ]
+        },
+        {
+            "title": "Exchange Online",
+            "rating": 3,
+            "type": "hard",
+            "category": "Identity, Messaging & Access",
+            "description": "As a Technical Support Analyst at DRIAS International, I handled mailbox, distribution group and permission changes as part of day-to-day Office 365 and Exchange administration.",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "it"
+            ]
+        },
+        {
+            "title": "Multi-Factor Authentication (MFA)",
+            "rating": 4,
+            "type": "hard",
+            "category": "Identity, Messaging & Access",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "it"
+            ]
+        },
+        {
+            "title": "VPN and Remote Access",
+            "rating": 4,
+            "type": "hard",
+            "category": "Identity, Messaging & Access",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "it"
+            ]
+        },
+        {
+            "title": "VMware vSphere",
+            "rating": 4,
+            "type": "hard",
+            "category": "Cloud & Virtualization",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "it"
+            ]
+        },
+        {
+            "title": "On-prem and hybrid infrastructure",
+            "rating": 3,
+            "type": "hard",
+            "category": "Cloud & Virtualization",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "it"
+            ]
+        },
+        {
+            "title": "AWS-hosted environments",
+            "rating": 1,
+            "type": "hard",
+            "category": "Cloud & Virtualization",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "it"
+            ]
+        },
+        {
+            "title": "PowerShell",
+            "rating": 5,
+            "type": "hard",
+            "category": "Scripting & Automation",
+            "description": "As a Technical Support Analyst at DRIAS International, I wrote and documented 100+ automation scripts for user management and daily operations, improving efficiency by about 80%.",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "it"
+            ]
+        },
+        {
+            "title": "Python",
+            "rating": 5,
+            "type": "hard",
+            "category": "Scripting & Automation",
+            "description": "Used for scripting and automation at DRIAS, and taught to students one on one as an IT tutor at George Brown College.",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "it"
+            ]
+        },
+        {
+            "title": "VBA",
+            "rating": 4,
+            "type": "hard",
+            "category": "Scripting & Automation",
+            "description": "Used to automate spreadsheet and Office tasks, including reporting and billing workflows.",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "it"
+            ]
+        },
+        {
+            "title": "Shell Scripting",
+            "rating": 4,
+            "type": "hard",
+            "category": "Scripting & Automation",
+            "description": "Used for automation and for configuring command line tools, including helping students set up their development environments as a tutor.",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "it"
+            ]
+        },
+        {
+            "title": "Automation Scripting",
+            "rating": 4,
+            "type": "hard",
+            "category": "Scripting & Automation",
+            "description": "As a Technical Support Analyst at DRIAS International, I created and documented 100+ automation scripts, improving the efficiency of daily operations by about 80%.",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "it"
+            ]
+        },
+        {
+            "title": "SQL Queries and Reporting",
+            "rating": 2,
+            "type": "hard",
+            "category": "Databases & Data",
+            "description": "Taught SQL basics as an IT tutor at George Brown College, and used it in personal projects.",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "it"
+            ]
+        },
+        {
+            "title": "SQL Server",
+            "rating": 1,
+            "type": "hard",
+            "category": "Databases & Data",
+            "description": "Worked with SQL Server through the server-based applications I supported at DRIAS, and through database coursework.",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "it"
+            ]
+        },
+        {
+            "title": "MySQL",
+            "rating": 2,
+            "type": "hard",
+            "category": "Databases & Data",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "it"
+            ]
+        },
+        {
+            "title": "LAN/WAN Troubleshooting",
+            "rating": 5,
+            "type": "hard",
+            "category": "Networking & Security",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "it"
+            ]
+        },
+        {
+            "title": "TCP/IP",
+            "rating": 4,
+            "type": "hard",
+            "category": "Networking & Security",
+            "description": "As a Technical Support Analyst at DRIAS International, I resolved network-related support tickets and supported the VPN rollout for 500+ users.",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "it"
+            ]
+        },
+        {
+            "title": "DNS",
+            "rating": 3,
+            "type": "hard",
+            "category": "Networking & Security",
+            "description": "Used while troubleshooting name resolution, connectivity and application access problems at DRIAS, and during server migration work.",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "it"
+            ]
+        },
+        {
+            "title": "DHCP",
+            "rating": 3,
+            "type": "hard",
+            "category": "Networking & Security",
+            "description": "Used while troubleshooting network connectivity and addressing issues for users and devices at DRIAS.",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "it"
+            ]
+        },
+        {
+            "title": "VPN Connectivity Diagnostics",
+            "rating": 3,
+            "type": "hard",
+            "category": "Networking & Security",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "it"
+            ]
+        },
+        {
+            "title": "SFTP",
+            "rating": 5,
+            "type": "hard",
+            "category": "Networking & Security",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "it"
+            ]
+        },
+        {
+            "title": "PGP & SSH Encryption",
+            "rating": 5,
+            "type": "hard",
+            "category": "Networking & Security",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "it"
+            ]
+        },
+        {
+            "title": "Spiceworks",
+            "rating": 5,
+            "type": "hard",
+            "category": "Tools & Platforms",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "it"
+            ]
+        },
+        {
+            "title": "Jira",
+            "rating": 4,
+            "type": "hard",
+            "category": "Tools & Platforms",
+            "description": "Tickets were the core of the DRIAS support roles: logging, prioritizing, escalating and resolving 100-200+ tickets per month, and keeping resolution records.",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "it"
+            ]
+        },
+        {
+            "title": "Git",
+            "rating": 4,
+            "type": "hard",
+            "category": "Tools & Platforms",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "it"
+            ]
+        },
+        {
+            "title": "ITIL Fundamentals",
+            "rating": 3,
+            "type": "hard",
+            "category": "IT Operations & Service Management",
+            "description": "Applied ITIL-style practices at DRIAS: incident handling, tiered escalation, a knowledge base, and resolution logging to improve helpdesk efficiency.",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "it"
+            ]
+        },
+        {
+            "title": "SLA-Driven Incident & Request Management",
+            "rating": 5,
+            "type": "hard",
+            "category": "IT Operations & Service Management",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "it"
+            ]
+        },
+        {
+            "title": "IT Asset Management",
+            "rating": 3,
+            "type": "hard",
+            "category": "IT Operations & Service Management",
+            "description": "As a Help Desk Technician at DRIAS International, I managed 300+ IT assets, tracking hardware through its lifecycle and producing asset reports.",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "it"
+            ]
+        },
+        {
+            "title": "Installation, Configuration, Troubleshooting",
+            "rating": 4,
+            "type": "hard",
+            "category": "IT Operations & Service Management",
+            "description": "Diagnosed and resolved software, network, server and administrative problems every day at DRIAS, and helped students debug code as a tutor.",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "it"
+            ]
+        },
+        {
+            "title": "Documentation (SOPs, User Guides, Knowledge Base)",
+            "rating": 5,
+            "type": "hard",
+            "category": "IT Operations & Service Management",
+            "description": "Wrote 50+ knowledge base articles and an incident resolution log as a Help Desk Technician, then training guides for MFA and VPN rollouts and 100+ documented automation scripts as a Technical Support Analyst.",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "it"
+            ]
+        },
+        {
+            "title": "Process Improvement",
+            "rating": 4,
+            "type": "soft",
+            "category": "IT Operations & Service Management",
+            "description": "Improved daily operations at DRIAS through automation scripts (about 80% more efficient), onboarding sessions that cut tickets, and knowledge base and incident log work (50% efficiency gain).",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "it"
+            ]
+        },
+        {
+            "title": "Client Consultation & Solution Ownership",
+            "rating": 3,
+            "type": "soft",
+            "category": "Professional Skills",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "it"
+            ]
+        },
+        {
+            "title": "Translating Technical Issues for Non-Technical Users",
+            "rating": 5,
+            "type": "soft",
+            "category": "Professional Skills",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "it"
+            ]
+        },
+        {
+            "title": "User Training & Onboarding",
+            "rating": 4,
+            "type": "soft",
+            "category": "Professional Skills",
+            "description": "Led onboarding sessions for 250+ users at DRIAS (cutting monthly helpdesk tickets by 20%), supervised tier 1 staff, and previously tutored students at George Brown College and taught music at Cosmo Music.",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "it"
+            ]
+        },
+        {
+            "title": "Cross-Team Collaboration",
+            "rating": 4,
+            "type": "soft",
+            "category": "Professional Skills",
+            "description": "Worked with tier 1 staff, executives, auditors and other teams at DRIAS, with the Account Group at OMD, and with fellow students at George Brown.",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "it"
+            ]
         },
         {
             "title": "Windows 11",
@@ -48,17 +528,8 @@
             "description": "Supported Windows 11 workstations at DRIAS, including setup, configuration, upgrades and troubleshooting for users in the office and remotely.",
             "keywords": [],
             "jobs": [],
-            "paragraphs": []
-        },
-        {
-            "title": "Windows Server",
-            "rating": 2,
-            "type": "hard",
-            "category": "Technical",
-            "description": "As a Technical Support Analyst at DRIAS International, I supported server-based applications and helped with a data center migration and OS upgrade for 20+ virtual servers.",
-            "keywords": [],
-            "jobs": [],
-            "paragraphs": []
+            "paragraphs": [],
+            "resume": []
         },
         {
             "title": "MS Teams support",
@@ -68,7 +539,8 @@
             "description": "Helped users at DRIAS with Teams installation, sign-in, meetings, audio/video and collaboration issues, in person and remotely.",
             "keywords": [],
             "jobs": [],
-            "paragraphs": []
+            "paragraphs": [],
+            "resume": []
         },
         {
             "title": "VOIP support",
@@ -78,7 +550,8 @@
             "description": "As a Help Desk Technician at DRIAS International, I provided support for VOIP phones alongside desktop, printer and software issues, including setup and fault resolution.",
             "keywords": [],
             "jobs": [],
-            "paragraphs": []
+            "paragraphs": [],
+            "resume": []
         },
         {
             "title": "Desktop support",
@@ -88,7 +561,8 @@
             "description": "Provided in-person support at DRIAS for hardware, software, printers and peripherals, first as a Help Desk Technician (200+ tickets a month) and later at tier 2.",
             "keywords": [],
             "jobs": [],
-            "paragraphs": []
+            "paragraphs": [],
+            "resume": []
         },
         {
             "title": "Remote support",
@@ -98,7 +572,8 @@
             "description": "Resolved remote tickets for users at DRIAS, and ran remote onboarding sessions for 250+ users as part of the tier 2 role.",
             "keywords": [],
             "jobs": [],
-            "paragraphs": []
+            "paragraphs": [],
+            "resume": []
         },
         {
             "title": "Mobile Device Management",
@@ -108,37 +583,8 @@
             "description": "As a Technical Support Analyst at DRIAS International, I managed mobile devices as part of admin duties: enrolment, policies, and access for company phones and tablets.",
             "keywords": [],
             "jobs": [],
-            "paragraphs": []
-        },
-        {
-            "title": "IT Asset Management",
-            "rating": 3,
-            "type": "hard",
-            "category": "Administrative",
-            "description": "As a Help Desk Technician at DRIAS International, I managed 300+ IT assets, tracking hardware through its lifecycle and producing asset reports.",
-            "keywords": [],
-            "jobs": [],
-            "paragraphs": []
-        },
-        {
-            "title": "Documentation",
-            "rating": 5,
-            "type": "hard",
-            "category": "Communication",
-            "description": "Wrote 50+ knowledge base articles and an incident resolution log as a Help Desk Technician, then training guides for MFA and VPN rollouts and 100+ documented automation scripts as a Technical Support Analyst.",
-            "keywords": [],
-            "jobs": [],
-            "paragraphs": []
-        },
-        {
-            "title": "Training",
-            "rating": 4,
-            "type": "soft",
-            "category": "Communication",
-            "description": "Led onboarding sessions for 250+ users at DRIAS (cutting monthly helpdesk tickets by 20%), supervised tier 1 staff, and previously tutored students at George Brown College and taught music at Cosmo Music.",
-            "keywords": [],
-            "jobs": [],
-            "paragraphs": []
+            "paragraphs": [],
+            "resume": []
         },
         {
             "title": "Onboarding",
@@ -148,7 +594,8 @@
             "description": "As a Technical Support Analyst at DRIAS International, I onboarded new users: accounts, groups, equipment and orientation sessions, which reduced helpdesk tickets by 20% a month.",
             "keywords": [],
             "jobs": [],
-            "paragraphs": []
+            "paragraphs": [],
+            "resume": []
         },
         {
             "title": "Offboarding",
@@ -158,47 +605,8 @@
             "description": "As a Technical Support Analyst at DRIAS International, I handled offboarding: disabling accounts, removing access and group memberships, and recovering equipment, plus quarterly access reports for executives and auditors.",
             "keywords": [],
             "jobs": [],
-            "paragraphs": []
-        },
-        {
-            "title": "JIRA Ticketing",
-            "rating": 4,
-            "type": "hard",
-            "category": "Operational",
-            "description": "Tickets were the core of the DRIAS support roles: logging, prioritizing, escalating and resolving 100-200+ tickets per month, and keeping resolution records.",
-            "keywords": [],
-            "jobs": [],
-            "paragraphs": []
-        },
-        {
-            "title": "ITIL Service Knowledge",
-            "rating": 3,
-            "type": "hard",
-            "category": "Administrative",
-            "description": "Applied ITIL-style practices at DRIAS: incident handling, tiered escalation, a knowledge base, and resolution logging to improve helpdesk efficiency.",
-            "keywords": [],
-            "jobs": [],
-            "paragraphs": []
-        },
-        {
-            "title": "Troubleshooting",
-            "rating": 4,
-            "type": "hard",
-            "category": "Technical",
-            "description": "Diagnosed and resolved software, network, server and administrative problems every day at DRIAS, and helped students debug code as a tutor.",
-            "keywords": [],
-            "jobs": [],
-            "paragraphs": []
-        },
-        {
-            "title": "Process Improvement",
-            "rating": 4,
-            "type": "soft",
-            "category": "Analytical",
-            "description": "Improved daily operations at DRIAS through automation scripts (about 80% more efficient), onboarding sessions that cut tickets, and knowledge base and incident log work (50% efficiency gain).",
-            "keywords": [],
-            "jobs": [],
-            "paragraphs": []
+            "paragraphs": [],
+            "resume": []
         },
         {
             "title": "Communication",
@@ -208,167 +616,853 @@
             "description": "Used daily in every role: explaining technical issues to non-technical users, writing documentation, tutoring one on one, and working with media partners at OMD.",
             "keywords": [],
             "jobs": [],
-            "paragraphs": []
-        },
-        {
-            "title": "Collaboration",
-            "rating": 4,
-            "type": "soft",
-            "category": "Communication",
-            "description": "Worked with tier 1 staff, executives, auditors and other teams at DRIAS, with the Account Group at OMD, and with fellow students at George Brown.",
-            "keywords": [],
-            "jobs": [],
-            "paragraphs": []
-        },
-        {
-            "title": "TCP/IP",
-            "rating": 4,
-            "type": "hard",
-            "category": "Technical",
-            "description": "As a Technical Support Analyst at DRIAS International, I resolved network-related support tickets and supported the VPN rollout for 500+ users.",
-            "keywords": [],
-            "jobs": [],
-            "paragraphs": []
-        },
-        {
-            "title": "DHCP",
-            "rating": 3,
-            "type": "hard",
-            "category": "Technical",
-            "description": "Used while troubleshooting network connectivity and addressing issues for users and devices at DRIAS.",
-            "keywords": [],
-            "jobs": [],
-            "paragraphs": []
-        },
-        {
-            "title": "DNS",
-            "rating": 3,
-            "type": "hard",
-            "category": "Technical",
-            "description": "Used while troubleshooting name resolution, connectivity and application access problems at DRIAS, and during server migration work.",
-            "keywords": [],
-            "jobs": [],
-            "paragraphs": []
-        },
-        {
-            "title": "PowerShell",
-            "rating": 5,
-            "type": "hard",
-            "category": "Technical",
-            "description": "As a Technical Support Analyst at DRIAS International, I wrote and documented 100+ automation scripts for user management and daily operations, improving efficiency by about 80%.",
-            "keywords": [],
-            "jobs": [],
-            "paragraphs": []
-        },
-        {
-            "title": "Python",
-            "rating": 5,
-            "type": "hard",
-            "category": "Technical",
-            "description": "Used for scripting and automation at DRIAS, and taught to students one on one as an IT tutor at George Brown College.",
-            "keywords": [],
-            "jobs": [],
-            "paragraphs": []
-        },
-        {
-            "title": "Java",
-            "rating": 3,
-            "type": "hard",
-            "category": "Technical",
-            "description": "Taught Java and object-oriented programming concepts as an IT tutor at George Brown College, and studied it in coursework.",
-            "keywords": [],
-            "jobs": [],
-            "paragraphs": []
+            "paragraphs": [],
+            "resume": []
         },
         {
             "title": "JavaScript",
             "rating": 5,
             "type": "hard",
-            "category": "Technical",
+            "category": "Languages",
             "description": "Taught as an IT tutor at George Brown College, and used in personal web projects including this site.",
             "keywords": [],
             "jobs": [],
-            "paragraphs": []
+            "paragraphs": [],
+            "resume": [
+                "dev"
+            ]
         },
         {
-            "title": "HTML",
-            "rating": 4,
+            "title": "Python",
+            "rating": 5,
             "type": "hard",
-            "category": "Technical",
-            "description": "Taught as a George Brown IT tutor and used to build web projects, including this site.",
+            "category": "Languages",
+            "description": "",
             "keywords": [],
             "jobs": [],
-            "paragraphs": []
-        },
-        {
-            "title": "CSS",
-            "rating": 4,
-            "type": "hard",
-            "category": "Technical",
-            "description": "Taught as a George Brown IT tutor and used to style web projects, including this site.",
-            "keywords": [],
-            "jobs": [],
-            "paragraphs": []
+            "paragraphs": [],
+            "resume": [
+                "dev"
+            ]
         },
         {
             "title": "PHP",
             "rating": 4,
             "type": "hard",
-            "category": "Technical",
+            "category": "Languages",
             "description": "Used to build this site and its modules, and to help students set up PHP frameworks such as Laravel as an IT tutor at George Brown College.",
             "keywords": [],
             "jobs": [],
-            "paragraphs": []
+            "paragraphs": [],
+            "resume": [
+                "dev"
+            ]
+        },
+        {
+            "title": "Java",
+            "rating": 3,
+            "type": "hard",
+            "category": "Languages",
+            "description": "Taught Java and object-oriented programming concepts as an IT tutor at George Brown College, and studied it in coursework.",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "dev"
+            ]
+        },
+        {
+            "title": "PowerShell",
+            "rating": 5,
+            "type": "hard",
+            "category": "Languages",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "dev"
+            ]
         },
         {
             "title": "VBA",
             "rating": 4,
             "type": "hard",
-            "category": "Technical",
-            "description": "Used to automate spreadsheet and Office tasks, including reporting and billing workflows.",
+            "category": "Languages",
+            "description": "",
             "keywords": [],
             "jobs": [],
-            "paragraphs": []
-        },
-        {
-            "title": "Automation",
-            "rating": 4,
-            "type": "hard",
-            "category": "Technical",
-            "description": "As a Technical Support Analyst at DRIAS International, I created and documented 100+ automation scripts, improving the efficiency of daily operations by about 80%.",
-            "keywords": [],
-            "jobs": [],
-            "paragraphs": []
-        },
-        {
-            "title": "Shell scripting",
-            "rating": 4,
-            "type": "hard",
-            "category": "Technical",
-            "description": "Used for automation and for configuring command line tools, including helping students set up their development environments as a tutor.",
-            "keywords": [],
-            "jobs": [],
-            "paragraphs": []
+            "paragraphs": [],
+            "resume": [
+                "dev"
+            ]
         },
         {
             "title": "SQL",
             "rating": 2,
             "type": "hard",
-            "category": "Technical",
-            "description": "Taught SQL basics as an IT tutor at George Brown College, and used it in personal projects.",
+            "category": "Languages",
+            "description": "",
             "keywords": [],
             "jobs": [],
-            "paragraphs": []
+            "paragraphs": [],
+            "resume": [
+                "dev"
+            ]
+        },
+        {
+            "title": "HTML",
+            "rating": 4,
+            "type": "hard",
+            "category": "Languages",
+            "description": "Taught as a George Brown IT tutor and used to build web projects, including this site.",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "dev"
+            ]
+        },
+        {
+            "title": "CSS",
+            "rating": 4,
+            "type": "hard",
+            "category": "Languages",
+            "description": "Taught as a George Brown IT tutor and used to style web projects, including this site.",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "dev"
+            ]
+        },
+        {
+            "title": "React",
+            "rating": 3,
+            "type": "hard",
+            "category": "Frameworks & Libraries",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "dev"
+            ]
+        },
+        {
+            "title": "Next.js",
+            "rating": 3,
+            "type": "hard",
+            "category": "Frameworks & Libraries",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "dev"
+            ]
+        },
+        {
+            "title": "Node.js",
+            "rating": 2,
+            "type": "hard",
+            "category": "Frameworks & Libraries",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "dev"
+            ]
+        },
+        {
+            "title": "Express",
+            "rating": 2,
+            "type": "hard",
+            "category": "Frameworks & Libraries",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "dev"
+            ]
+        },
+        {
+            "title": "jQuery",
+            "rating": 1,
+            "type": "hard",
+            "category": "Frameworks & Libraries",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "dev"
+            ]
+        },
+        {
+            "title": "SQLite",
+            "rating": 3,
+            "type": "hard",
+            "category": "Databases",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "dev"
+            ]
+        },
+        {
+            "title": "MySQL",
+            "rating": 2,
+            "type": "hard",
+            "category": "Databases",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "dev"
+            ]
         },
         {
             "title": "SQL Server",
             "rating": 1,
             "type": "hard",
-            "category": "Technical",
-            "description": "Worked with SQL Server through the server-based applications I supported at DRIAS, and through database coursework.",
+            "category": "Databases",
+            "description": "",
             "keywords": [],
             "jobs": [],
-            "paragraphs": []
+            "paragraphs": [],
+            "resume": [
+                "dev"
+            ]
+        },
+        {
+            "title": "MongoDB",
+            "rating": 1,
+            "type": "hard",
+            "category": "Databases",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "dev"
+            ]
+        },
+        {
+            "title": "PostgreSQL (Supabase)",
+            "rating": 1,
+            "type": "hard",
+            "category": "Databases",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "dev"
+            ]
+        },
+        {
+            "title": "Firestore",
+            "rating": 1,
+            "type": "hard",
+            "category": "Databases",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "dev"
+            ]
+        },
+        {
+            "title": "Git",
+            "rating": 4,
+            "type": "hard",
+            "category": "Tools & Infrastructure",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "dev"
+            ]
+        },
+        {
+            "title": "Docker",
+            "rating": 2,
+            "type": "hard",
+            "category": "Tools & Infrastructure",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "dev"
+            ]
+        },
+        {
+            "title": "Jira",
+            "rating": 4,
+            "type": "hard",
+            "category": "Tools & Infrastructure",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "dev"
+            ]
+        },
+        {
+            "title": "Postman",
+            "rating": 2,
+            "type": "hard",
+            "category": "Tools & Infrastructure",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "dev"
+            ]
+        },
+        {
+            "title": "Figma",
+            "rating": 3,
+            "type": "hard",
+            "category": "Tools & Infrastructure",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "dev"
+            ]
+        },
+        {
+            "title": "DigitalOcean",
+            "rating": 4,
+            "type": "hard",
+            "category": "Tools & Infrastructure",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "dev"
+            ]
+        },
+        {
+            "title": "Netlify",
+            "rating": 4,
+            "type": "hard",
+            "category": "Tools & Infrastructure",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "dev"
+            ]
+        },
+        {
+            "title": "cPanel",
+            "rating": 4,
+            "type": "hard",
+            "category": "Tools & Infrastructure",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "dev"
+            ]
+        },
+        {
+            "title": "Linux/Apache",
+            "rating": 3,
+            "type": "hard",
+            "category": "Tools & Infrastructure",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "dev"
+            ]
+        },
+        {
+            "title": "REST APIs",
+            "rating": 3,
+            "type": "hard",
+            "category": "APIs & Integrations",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "dev"
+            ]
+        },
+        {
+            "title": "OpenAI/ChatGPT API",
+            "rating": 2,
+            "type": "hard",
+            "category": "APIs & Integrations",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "dev"
+            ]
+        },
+        {
+            "title": "SendGrid",
+            "rating": 1,
+            "type": "hard",
+            "category": "APIs & Integrations",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "dev"
+            ]
+        },
+        {
+            "title": "OAuth and JWT authentication",
+            "rating": 2,
+            "type": "hard",
+            "category": "APIs & Integrations",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "dev"
+            ]
+        },
+        {
+            "title": "Automation",
+            "rating": 4,
+            "type": "hard",
+            "category": "Specialties",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "dev"
+            ]
+        },
+        {
+            "title": "SFTP/SSH/PGP Encryption",
+            "rating": 5,
+            "type": "hard",
+            "category": "Specialties",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "dev"
+            ]
+        },
+        {
+            "title": "QA Testing",
+            "rating": 2,
+            "type": "hard",
+            "category": "Specialties",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "dev"
+            ]
+        },
+        {
+            "title": "Technical Documentation",
+            "rating": 4,
+            "type": "hard",
+            "category": "Specialties",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "dev"
+            ]
+        },
+        {
+            "title": "Customer Service",
+            "rating": 5,
+            "type": "soft",
+            "category": "Specialties",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "dev"
+            ]
+        },
+        {
+            "title": "Appium",
+            "rating": 1,
+            "type": "hard",
+            "category": "Learning",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "dev"
+            ]
+        },
+        {
+            "title": "Cypress",
+            "rating": 1,
+            "type": "hard",
+            "category": "Learning",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "dev"
+            ]
+        },
+        {
+            "title": "Tenor Trombone",
+            "rating": 5,
+            "type": "hard",
+            "category": "Instruments",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "music"
+            ]
+        },
+        {
+            "title": "Bass Trombone",
+            "rating": 4,
+            "type": "hard",
+            "category": "Instruments",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "music"
+            ]
+        },
+        {
+            "title": "Baritone Horn / Euphonium",
+            "rating": 3,
+            "type": "hard",
+            "category": "Instruments",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "music"
+            ]
+        },
+        {
+            "title": "Orchestral",
+            "rating": 5,
+            "type": "hard",
+            "category": "Genres",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "music"
+            ]
+        },
+        {
+            "title": "Brass Band",
+            "rating": 5,
+            "type": "hard",
+            "category": "Genres",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "music"
+            ]
+        },
+        {
+            "title": "Concert Band",
+            "rating": 4,
+            "type": "hard",
+            "category": "Genres",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "music"
+            ]
+        },
+        {
+            "title": "Chamber Music",
+            "rating": 5,
+            "type": "hard",
+            "category": "Genres",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "music"
+            ]
+        },
+        {
+            "title": "Latin / Salsa",
+            "rating": 3,
+            "type": "hard",
+            "category": "Genres",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "music"
+            ]
+        },
+        {
+            "title": "Baroque",
+            "rating": 2,
+            "type": "hard",
+            "category": "Genres",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "music"
+            ]
+        },
+        {
+            "title": "Jazz",
+            "rating": 2,
+            "type": "hard",
+            "category": "Genres",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "music"
+            ]
+        },
+        {
+            "title": "Solo Performance",
+            "rating": 5,
+            "type": "hard",
+            "category": "Performance",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "music"
+            ]
+        },
+        {
+            "title": "Section Leadership / Principal Chair",
+            "rating": 4,
+            "type": "hard",
+            "category": "Performance",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "music"
+            ]
+        },
+        {
+            "title": "Substitute / Freelance Playing",
+            "rating": 5,
+            "type": "hard",
+            "category": "Performance",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "music"
+            ]
+        },
+        {
+            "title": "Studio Recording",
+            "rating": 5,
+            "type": "hard",
+            "category": "Performance",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "music"
+            ]
+        },
+        {
+            "title": "Touring",
+            "rating": 5,
+            "type": "hard",
+            "category": "Performance",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "music"
+            ]
+        },
+        {
+            "title": "Sight-Reading",
+            "rating": 4,
+            "type": "hard",
+            "category": "Performance",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "music"
+            ]
+        },
+        {
+            "title": "Private Brass Instruction",
+            "rating": 3,
+            "type": "hard",
+            "category": "Teaching",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "music"
+            ]
+        },
+        {
+            "title": "Music Theory",
+            "rating": 2,
+            "type": "hard",
+            "category": "Teaching",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "music"
+            ]
+        },
+        {
+            "title": "Audition Preparation / Mentoring",
+            "rating": 3,
+            "type": "soft",
+            "category": "Teaching",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "music"
+            ]
+        },
+        {
+            "title": "Time Management",
+            "rating": 5,
+            "type": "soft",
+            "category": "Soft Skills",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "music"
+            ]
+        },
+        {
+            "title": "Collaboration / Ensemble Awareness",
+            "rating": 4,
+            "type": "soft",
+            "category": "Soft Skills",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "music"
+            ]
+        },
+        {
+            "title": "Adaptability",
+            "rating": 4,
+            "type": "soft",
+            "category": "Soft Skills",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "music"
+            ]
+        },
+        {
+            "title": "Working Under Pressure",
+            "rating": 4,
+            "type": "soft",
+            "category": "Soft Skills",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "music"
+            ]
+        },
+        {
+            "title": "Discipline / Practice Habits",
+            "rating": 3,
+            "type": "soft",
+            "category": "Soft Skills",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "music"
+            ]
+        },
+        {
+            "title": "Communication",
+            "rating": 2,
+            "type": "soft",
+            "category": "Soft Skills",
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": [],
+            "resume": [
+                "music"
+            ]
         }
     ]
 }

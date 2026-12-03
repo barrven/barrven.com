@@ -120,3 +120,5 @@ a.chip-link:hover { border-color: var(--accent); color: var(--accent); }
 .resume-placeholder { text-align: center; padding: 3rem 1.5rem; }
 .resume-placeholder p { margin: 0; }
 @media (max-width: 480px) { .resume-tabs { display: flex; } .resume-tab { flex: 1; padding-inline: .5rem; } }
+
+.resume-chips { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; margin: 0; padding: 0; }

@@ -2,35 +2,61 @@
     "experience": [
         {
             "id": "tech-support-analyst",
-            "title": "Technical Support Analyst",
+            "title": "Technical Support Analyst / IT Generalist",
             "company": "DRIAS International Ltd",
             "location": "Mississauga, ON",
             "start": "2022-09",
             "end": null,
             "duties": [
-                "Performed admin duties for Office 365, on-prem AD/AzureAD user accounts, network permissions, security/distribution groups, and mobile device management.",
-                "Performed onboarding and offboarding of users, and ran quarterly user access reports for executive team & auditors.",
-                "Resolved 100+ tier 2, (in-person and remote) administrative, software, network, and server-related support tickets per month. Researched / implemented solutions.",
-                "Supervised tier 1 support staff. Conducted in-person and remote onboarding sessions for 250+ users resulting in a 20% reduction in helpdesk tickets per month.",
-                "Implemented the rollout of multi-factor authentication, and VPN software for 500+ users. Created training documentation resulting in an 80% improvement in security survey results.",
-                "Created and documented 100+ automation scripts to improve efficiency of daily operations by 80%.",
-                "Managed deployment, configuration, & support of 20+ desktop/server-based applications. Assisted with data center migration and OS upgrade for 20+ virtual servers."
+                "Tier 2 Technical Support: Provide IT Generalist support for 250+ users and resolve 100+ escalated incidents monthly across Windows/macOS endpoints, applications, VPNs, networking, and server access while meeting SLAs; supervise Tier 1 staff.",
+                "Cloud & Identity Administration: Administer Microsoft 365 and Azure AD (user, shared, and external accounts; security and distribution groups; access controls) in line with organizational policies.",
+                "Security & Remote Access: Led MFA and VPN deployments for 200+ users, coordinating rollout, user communication, and post-implementation support.",
+                "Onboarding, Offboarding & Audits: Provision accounts, set up macOS and Windows systems, and manage permissions; conduct quarterly access audits for executives and auditors to maintain an audit-ready security posture.",
+                "Infrastructure Projects: Participate in VMware vSphere virtual server migrations, operating system upgrades, and data center transitions.",
+                "Automation & Scripting: Developed and documented 150+ scripts (PowerShell, VBA, Python) for file transfers, encryption (PGP/SSH), and error handling, improving operational efficiency by approximately 80%.",
+                "Application & SFTP Management: Support 20+ business-critical desktop and server-based applications across on-prem and cloud-hosted environments; manage 23+ secure SFTP connections, collaborating with 25+ client IT teams to keep data workflows stable.",
+                "Documentation & Training: Produce SOPs and user guides; deliver onboarding sessions that reduced recurring support requests by approximately 20%.",
+                "Asset & Vendor Coordination: Maintain IT asset inventory, track licensing, plan hardware refreshes, and coordinate with vendors."
             ],
-            "description": ""
+            "description": "",
+            "resume": [
+                "it"
+            ]
         },
         {
             "id": "help-desk-technician",
-            "title": "Help Desk Technician",
+            "title": "IT Support Specialist / Help Desk Technician",
             "company": "DRIAS International Ltd",
             "location": "Mississauga, ON",
             "start": "2021-06",
             "end": "2022-09",
             "duties": [
-                "Provided desktop/remote technical support involving software, hardware, printers, and VOIP phones.",
-                "Resolved 200+ tickets per month, resulting in a 97% satisfaction rate. Escalated tickets to tier 2 support if necessary.",
-                "Managed 300+ IT assets, produced reports. Developed 50+ knowledge base articles, and maintained incident resolution log improving helpdesk support efficiency by 50%."
+                "High-Volume Tier 1 Support: Resolved 200+ tickets monthly for Windows and macOS systems, applications, printers, and VOIP phones with a 97% end-user satisfaction rating.",
+                "User Provisioning: Configured 100+ user accounts, permissions, and security settings in accordance with corporate audit requirements.",
+                "Knowledge Management: Authored 50+ knowledge base articles and incident resolution records, improving first-contact resolution and reducing repeat incidents by approximately 50%.",
+                "Endpoint & Asset Management: Installed, configured, and maintained end-user hardware and software; managed the lifecycle of 300+ IT assets; assisted with LAN troubleshooting (DNS, DHCP, TCP/IP).",
+                "Incident Escalation: Documented and escalated complex technical issues to Tier 2 teams while maintaining detailed incident history."
             ],
-            "description": ""
+            "description": "",
+            "resume": [
+                "it"
+            ]
+        },
+        {
+            "id": "coding-english-tutor",
+            "title": "Coding & English Tutor",
+            "company": "George Brown College",
+            "location": "Toronto, ON",
+            "start": "2019-09",
+            "end": "2021-04",
+            "duties": [
+                "Technical Instruction: Delivered one-on-one and group tutoring in programming, system configuration, troubleshooting, data structures, and systematic debugging.",
+                "Communication Training: Coached students in technical writing, presentation skills, and grammar, strengthening documentation and communication skills."
+            ],
+            "description": "",
+            "resume": [
+                "it"
+            ]
         },
         {
             "id": "it-tutor",
@@ -44,7 +70,8 @@
                 "Led study sessions, provided personalized study material, and exam prep to fellow students in order to help them achieve their academic and professional goals.",
                 "Instructed IT students in configuring command line tools, installing, and configuring required software such as IDE’s, programming languages, and frameworks such as such as Laravel, Django, and ASP.Net."
             ],
-            "description": "Web profile for Mobihelp: https://gbc.mobihelp.ca/app/user/profile/283"
+            "description": "Web profile for Mobihelp: https://gbc.mobihelp.ca/app/user/profile/283",
+            "resume": []
         },
         {
             "id": "english-tutor",
@@ -58,7 +85,8 @@
                 "Wrote reports to track work completed during tutoring sessions.",
                 "Promoted the Tutoring and Learning Center through in-class presentations."
             ],
-            "description": ""
+            "description": "",
+            "resume": []
         },
         {
             "id": "media-administrator",
@@ -72,21 +100,91 @@
                 "Communicate with media partners obtain credit for ad spots that did not follow contract guidelines and document acceptable changes.",
                 "Note changes in DPS system to reflect changes before next billing cycle."
             ],
-            "description": ""
+            "description": "",
+            "resume": []
         },
         {
             "id": "music-teacher",
-            "title": "Music Teacher",
+            "title": "Music Teacher (Brass)",
             "company": "Cosmo Music",
             "location": "Richmond Hill, ON",
-            "start": "2017-05",
-            "end": "2019-04",
+            "start": "2017",
+            "end": "2023",
             "duties": [
-                "Instruct students in the principles of playing brass instruments, music theory, and performance practices.",
-                "Provide progress reports, set goals, and track attendance using online web portal.",
-                "Individually tailor lesson plans for each student in order to ensure customer satisfaction."
+                "Taught private brass lessons to high school students, covering technique, music theory, history, and literature.",
+                "Mentored students in performance practice and audition preparation."
             ],
-            "description": "Example video: https://youtu.be/TCAqjXcLMZM?si=hACH7Dn0RLdep4De"
+            "description": "Example video: https://youtu.be/TCAqjXcLMZM?si=hACH7Dn0RLdep4De",
+            "resume": [
+                "music"
+            ]
+        },
+        {
+            "id": "dev-automations-developer",
+            "title": "Automations Developer",
+            "company": "DRIAS International Ltd (Direct Response Insurance Administrative Services)",
+            "location": "Mississauga, ON",
+            "start": "2024-01",
+            "end": null,
+            "duties": [
+                "Automation & Scripting: Developed and documented 150+ scripts (PowerShell, VBA, Python) for file transfers, encryption (PGP/SSH), and error handling, improving daily operational efficiency by 80%.",
+                "SFTP & Encryption: Established, tested, and integrated new SFTP connections into existing automation workflows (23+ connections across 25+ client IT teams); managed and updated SSH and PGP keys with client development teams.",
+                "QA & Development Collaboration: Partnered with internal developers to QA test software solutions and enhance the end-user experience.",
+                "Reporting & Data: Authored and maintained SQL queries for administrative, asset management, and security reports.",
+                "Documentation: Produced technical documentation, SOPs, and user guides to standardize processes."
+            ],
+            "description": "",
+            "resume": [
+                "dev"
+            ]
+        },
+        {
+            "id": "dev-tech-support-specialist",
+            "title": "Technical Support Specialist",
+            "company": "DRIAS International Ltd",
+            "location": "Mississauga, ON",
+            "start": "2021-06",
+            "end": "2023-12",
+            "duties": [
+                "Tier 1–2 Support: Supported 250+ users, resolving 200+ tickets monthly at Tier 1 with a 97% satisfaction rating and 100+ escalated incidents monthly at Tier 2; supervised Tier 1 staff.",
+                "Systems Administration: Administered Microsoft 365 and Azure AD, led MFA/VPN deployments for 200+ users, and supported 20+ business-critical applications and VMware vSphere migrations.",
+                "Knowledge Management: Authored 50+ knowledge base articles and SOPs, reducing repeat incidents by approximately 50% and recurring support requests by 20%."
+            ],
+            "description": "",
+            "resume": [
+                "dev"
+            ]
+        },
+        {
+            "id": "dev-tutor",
+            "title": "Information Technology & English Tutor",
+            "company": "George Brown College",
+            "location": "Toronto, ON",
+            "start": "2019-09",
+            "end": "2021-04",
+            "duties": [
+                "Technical Instruction: Taught Java, Python, JavaScript, C#, Android, HTML/CSS, SQL, and MongoDB, plus OOP, data structures, algorithms, and debugging; assisted with IDE setup, command-line tools, and frameworks such as Laravel, Django, and ASP.NET.",
+                "Communication & Outreach: Taught technical writing and presentation skills; led exam prep sessions and promoted campus tutoring services."
+            ],
+            "description": "",
+            "resume": [
+                "dev"
+            ]
+        },
+        {
+            "id": "music-tutor",
+            "title": "Coding & English Tutor",
+            "company": "George Brown College",
+            "location": "Toronto, ON",
+            "start": "2019-09",
+            "end": "2021-04",
+            "duties": [
+                "Peer tutoring in programming and in written and verbal communication."
+            ],
+            "description": "",
+            "resume": [
+                "music"
+            ]
         }
     ]
 }

@@ -1,0 +1,204 @@
+{
+    "it": {
+        "summary": "IT Generalist with 5 years of experience supporting end-user environments across Windows, macOS, Linux, cloud, networking, and virtualized infrastructure. Owns technical issues end-to-end, from client consultation and problem definition through implementation and follow-up, in remote and onsite environments. Strong background in Microsoft 365, Active Directory (Azure and on-prem), VPNs, VMware vSphere, PowerShell/VBA/Python automation, and secure file transfer (SFTP, PGP/SSH), with exposure to AWS-hosted environments. Recognized for clear client communication, thorough documentation, and proactive problem solving in SLA-driven and MSP-style support contexts, with a technical tutoring background.",
+        "certifications": [
+            {
+                "title": "CompTIA A+",
+                "issuer": "CompTIA",
+                "issued": "2025-07",
+                "expires": "2028",
+                "description": "Covers hardware, operating systems, networking, and troubleshooting fundamentals.",
+                "url": "https://www.credly.com/badges/a188da80-a0bb-4edf-b9ae-ea000a039f18"
+            }
+        ],
+        "education": [
+            {
+                "title": "Computer Programmer Analyst (3.9 GPA)",
+                "school": "George Brown College",
+                "location": "Toronto, ON",
+                "start": "2018-09",
+                "end": "2021-04"
+            },
+            {
+                "title": "Bachelor of Music Performance (Honors)",
+                "school": "University of Toronto",
+                "location": "Toronto, ON",
+                "start": "2008-09",
+                "end": "2012-04"
+            }
+        ]
+    },
+    "dev": {
+        "summary": "Software developer with 7 years of development experience and 5 years in IT support and automation. Builds PowerShell, VBA, and Python automation, full-stack web applications (PHP, Next.js/React, Node.js), and API integrations, including LLM-powered features. Proven track record of collaborating across departments to troubleshoot complex issues, QA test software, and continuously improve the end-user experience.",
+        "certifications": [
+            {
+                "title": "CompTIA A+",
+                "issuer": "CompTIA",
+                "issued": "2025-07",
+                "expires": "2028",
+                "description": "Covers hardware, operating systems, networking, and troubleshooting fundamentals.",
+                "url": "https://www.credly.com/badges/a188da80-a0bb-4edf-b9ae-ea000a039f18"
+            }
+        ],
+        "education": [
+            {
+                "title": "Computer Programmer Analyst (3.9 GPA)",
+                "school": "George Brown College",
+                "location": "Toronto, ON",
+                "start": "2018-09",
+                "end": "2021-04"
+            },
+            {
+                "title": "Bachelor of Music Performance (Honors)",
+                "school": "University of Toronto",
+                "location": "Toronto, ON",
+                "start": "2008-09",
+                "end": "2012-04"
+            }
+        ],
+        "projects": [
+            {
+                "id": "proj-personal",
+                "title": "Full Stack Web Developer",
+                "org": "Personal Projects",
+                "start": "2020-05",
+                "end": null,
+                "duties": [
+                    "Barrven.com (PHP MVC Site): Built a modular PHP site with dynamic UI (filtering, modals), OpenAI-powered quiz generation, and SendGrid email delivery; tested frontend/backend integration and API handling; deployed via Git.",
+                    "JAMstack Auth Site (Netlify → Next.js + Firebase): Tested and iterated on auth flows (email/OAuth), API routes (via Postman), and database interactions (Supabase/Postgres → Firestore); validated SendGrid email workflows.",
+                    "MyCatGPT (Full Stack GPT Prototype): Defined and partially tested the API structure for a chat system (CRUD, session/state handling) with modular endpoints for LLM integration.",
+                    "Vanilla WAMP Full Stack App: Tested core authentication (login/registration), session handling, and SQLite database interactions in an MVC structure; basic test scaffolding with PHPUnit.",
+                    "StallionAI Real Estate Scraper: Tested data extraction, parsing, and storage workflows from external sources, validating data integrity and scheduled job execution.",
+                    "Production Deployments: Deployed production sites on cPanel (LAMP) and Netlify (Next.js, serverless Node.js, PlanetScale MySQL), letting 200+ users manage guest data and RSVPs."
+                ]
+            },
+            {
+                "id": "proj-group-maker",
+                "title": "Team Lead, Product Owner & Developer",
+                "org": "Group Maker (Academic Project)",
+                "start": "2020-09",
+                "end": "2021-04",
+                "duties": [
+                    "Agile Leadership: Led a remote development team through the full SDLC to build a web and mobile app for student collaboration and group project administration, translating stakeholder requirements into product features and managing the roadmap.",
+                    "Full-Cycle Development: Built front-end components in React, plus authentication/authorization with Node.js, Express, MongoDB, and JWTs; tested and resolved defects."
+                ]
+            }
+        ]
+    },
+    "music": {
+        "summary_title": "Performer's Profile",
+        "experience_title": "Teaching",
+        "summary": "Toronto-based trombonist with 20 years of professional performing experience across orchestral, brass band, chamber, and Latin/salsa settings. Principal baritone of Hannaford Street Silver Band and a member of iTromboni, with international touring and recording credits. Holds a Bachelor of Music in Performance (Honors) from the University of Toronto and has studied privately with Joseph Alessi, Andrew Poirier, and Michael Clayville. Experienced teacher and mentor.",
+        "performance": [
+            {
+                "title": "iTromboni",
+                "role": "Tenor & Bass Trombone",
+                "dates": "2012 – Present"
+            },
+            {
+                "title": "Hannaford Street Silver Band",
+                "role": "Principal Baritone",
+                "dates": "2016 – Present"
+            },
+            {
+                "title": "Venabrass",
+                "role": "Tenor Trombone"
+            },
+            {
+                "title": "Luis Franco Worldwide Salsa Band",
+                "role": "Trombone",
+                "note": "Regular engagements at Lula Lounge; featured performer at Salsa on St. Clair festival (2025)"
+            },
+            {
+                "title": "New York Staff Band",
+                "role": "1st Trombone (substitute)"
+            },
+            {
+                "title": "Intrada Brass of Oakville",
+                "role": "Principal Trombone, Bass Trombone, Soloist",
+                "dates": "2006 – 2025"
+            },
+            {
+                "title": "Rose Orchestra Brampton",
+                "role": "Bass Trombone",
+                "dates": "2014 – 2016"
+            },
+            {
+                "title": "Freelance & Substitute",
+                "role": "",
+                "note": "Ontario Philharmonic (second trombone); Hamilton Philharmonic; National Ballet of Canada (second trombone); Trillium Brass Quintet; Toronto Sinfonietta (first trombone, bass trombone); Toronto Concert Orchestra (second trombone); Huntsville Festival Orchestra (second trombone)"
+            }
+        ],
+        "repertoire_title": "Selected Orchestral Repertoire (Principal Trombone)",
+        "repertoire": [
+            "Beethoven: Symphony No. 9",
+            "Tchaikovsky: Symphony No. 4",
+            "Shostakovich: Symphony No. 5",
+            "Mozart: Requiem",
+            "Dvořák: Symphony No. 9",
+            "Ravel: Boléro"
+        ],
+        "tours": [
+            "iTromboni, Atlantic Canada & BC (2025/2026)",
+            "New York Staff Band Australia Tour: Melbourne, Sydney, Brisbane, Perth (2026)"
+        ],
+        "recordings": [
+            "iTromboni: T’Anguish (2018)",
+            "Hannaford Street Silver Band: Journey in Brass (2017)"
+        ],
+        "conductors": [
+            "Bramwell Tovey",
+            "Julian Pellicano",
+            "Jean-Michel Malouf",
+            "Lydia Adams",
+            "Kathleen Allan",
+            "Patrick Sheridan",
+            "James Gourlay",
+            "Kerry Stratton",
+            "David Briskin"
+        ],
+        "ensembles": [
+            {
+                "title": "Hannaford Street Silver Band",
+                "description": "Canada’s premier professional brass band, renowned for virtuosity and contemporary innovation."
+            },
+            {
+                "title": "iTromboni",
+                "description": "A versatile quintet covering Baroque to Jazz, known as “Team Canada of Trombones.”"
+            },
+            {
+                "title": "Venabrass",
+                "description": "An elite brass ensemble rooted in family tradition and high-caliber musicianship."
+            },
+            {
+                "title": "Luis Franco Worldwide Salsa",
+                "description": "High-energy “Salsa Brava” specializing in traditional salsa sonority."
+            }
+        ],
+        "certifications": [],
+        "projects": [],
+        "education": [
+            {
+                "title": "Bachelor of Music in Performance (Honors)",
+                "school": "University of Toronto",
+                "location": "Toronto, ON",
+                "start": "2010",
+                "end": "2012",
+                "notes": [
+                    "Primary instructor: Jeff Hall (Toronto Symphony Orchestra)."
+                ]
+            },
+            {
+                "title": "BA Music (incomplete)",
+                "school": "Messiah College",
+                "location": "Grantham, PA",
+                "start": "2008",
+                "end": "2010",
+                "notes": [
+                    "Daniel Volmer Scholarship recipient; studied with Michael Clayville (Alarm Will Sound).",
+                    "Private Study: Joseph Alessi (New York Philharmonic), Andrew Poirier (Vancouver Symphony Orchestra), Michael Clayville (Alarm Will Sound)"
+                ]
+            }
+        ]
+    }
+}

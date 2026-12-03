@@ -39,13 +39,35 @@
         });
     });
 
-    var toggle = document.getElementById('skills-filter-toggle');
-    var panel = document.getElementById('skills-filters');
-    var list = document.getElementById('skill-list');
-    var pills = list.querySelectorAll('.skill-pill');
     var overlay = document.getElementById('skill-dialog');
-    var empty = document.getElementById('skill-empty');
-    if (!toggle || !panel) return;
+    function text(id, value) { document.getElementById(id).textContent = value; }
+
+    function el(tag, cls, txt) {
+        var n = document.createElement(tag);
+        if (cls) n.className = cls;
+        if (txt !== undefined) n.textContent = txt;
+        return n;
+    }
+
+    // Fill a section's <ul> and show the section only when there are items.
+    function fill(id, items, build) {
+        var sec = document.getElementById(id);
+        var ul = sec.querySelector('ul');
+        ul.textContent = '';
+        items.forEach(function (it) { ul.appendChild(build(it)); });
+        sec.hidden = items.length === 0;
+    }
+
+    // Each resume panel has its own skills block with its own filters and sort.
+    document.querySelectorAll('.resume-panel').forEach(setupSkills);
+
+    function setupSkills(root) {
+    var toggle = root.querySelector('.filter-toggle');
+    var panel = root.querySelector('.skill-filters');
+    var list = root.querySelector('.skill-list');
+    if (!toggle || !panel || !list) return;
+    var pills = list.querySelectorAll('.skill-pill');
+    var empty = root.querySelector('.skill-empty');
 
     toggle.addEventListener('click', function () {
         var open = panel.classList.toggle('is-open');
@@ -85,7 +107,7 @@
         apply();
     });
 
-    var sortKey = null;
+    var sortKey = 'rating'; // matches the server-rendered default order
     var sortBtns = panel.querySelectorAll('.filter-sort');
     sortBtns.forEach(function (b) {
         b.addEventListener('click', function () {
@@ -101,24 +123,6 @@
             items.forEach(function (li) { list.appendChild(li); });
         });
     });
-
-    function text(id, value) { document.getElementById(id).textContent = value; }
-
-    function el(tag, cls, txt) {
-        var n = document.createElement(tag);
-        if (cls) n.className = cls;
-        if (txt !== undefined) n.textContent = txt;
-        return n;
-    }
-
-    // Fill a section's <ul> and show the section only when there are items.
-    function fill(id, items, build) {
-        var sec = document.getElementById(id);
-        var ul = sec.querySelector('ul');
-        ul.textContent = '';
-        items.forEach(function (it) { ul.appendChild(build(it)); });
-        sec.hidden = items.length === 0;
-    }
 
     list.addEventListener('click', function (event) {
         var pill = event.target.closest('.skill-pill');
@@ -155,4 +159,5 @@
 
         site.dialog.open(overlay);
     });
+    }
 })();

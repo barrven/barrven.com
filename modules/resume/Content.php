@@ -11,15 +11,26 @@ namespace Modules\Resume;
 final class Content
 {
     /** @return list<array{title:string,rating:int,type:string,category:string,description:string}> */
-    public static function skills(): array
+    public static function skills(string $resume = 'it'): array
     {
-        return self::load('skills.json', 'skills');
+        return self::forResume(self::load('skills.json', 'skills'), $resume);
     }
 
     /** @return list<array{title:string,company:string,location:string,start:string,end:?string,duties:list<string>,description:string}> */
-    public static function experience(): array
+    public static function experience(string $resume = 'it'): array
     {
-        return self::load('experience.json', 'experience');
+        return self::forResume(self::load('experience.json', 'experience'), $resume);
+    }
+
+    /**
+     * Summary, certifications and education for one resume version (data/profile.json).
+     *
+     * @return array<string,mixed> summary, projects, certifications, education, plus optional music sections
+     */
+    public static function profile(string $resume = 'it'): array
+    {
+        $p = self::load('profile.json', $resume);
+        return $p + ['summary' => '', 'certifications' => [], 'projects' => [], 'education' => []];
     }
 
     /**
@@ -34,7 +45,7 @@ final class Content
     public static function skillLinks(array $skill): array
     {
         $byId = [];
-        foreach (self::experience() as $job) {
+        foreach (self::load('experience.json', 'experience') as $job) {
             if (isset($job['id'])) {
                 $byId[$job['id']] = $job;
             }
@@ -59,10 +70,16 @@ final class Content
         return ['jobs' => $jobs, 'paragraphs' => $paragraphs, 'keywords' => array_values($skill['keywords'] ?? [])];
     }
 
-    /** Distinct values of a skill field, for the filter dropdowns. */
-    public static function skillValues(string $field): array
+    /** Keep entries whose "resume" list includes this version. */
+    private static function forResume(array $items, string $resume): array
     {
-        $values = array_values(array_unique(array_column(self::skills(), $field)));
+        return array_values(array_filter($items, static fn (array $i): bool => in_array($resume, $i['resume'] ?? [], true)));
+    }
+
+    /** Distinct values of a skill field, for the filter dropdowns. */
+    public static function skillValues(string $field, string $resume = 'it'): array
+    {
+        $values = array_values(array_unique(array_column(self::skills($resume), $field)));
         sort($values);
         return $values;
     }
