@@ -1,5 +1,5 @@
 ---
-title: Announcing BasicPDF, a PDF editor that stays in its lane
+title: Announcing Basic PDF, a PDF editor that stays in its lane
 date: 2026-12-03
 tags: [pdf, tools, release]
 summary: A lightweight, local PDF editor for the things I actually do with PDFs, built because I got tired of being sold features I never asked for.
@@ -7,7 +7,7 @@ summary: A lightweight, local PDF editor for the things I actually do with PDFs,
 
 I really dislike Adobe. Probably because they could be so great. Their software is amazing and has a lot of features, unfortunately they are relentlessly trying to sell me all these features and I don't want them. I just want to open a PDF, maybe delete, add, or rearrange some pages, make some annotations, add a signature, fill out some forms. All in an app that runs locally, is lightweight, and cross-platform. And doesn't overstep its boundaries.
 
-That's why I made **BasicPDF**.
+That's why I made **Basic PDF**.
 
 It's free, MIT licensed, and the code is on GitHub: [barrven/Basic-PDF](https://github.com/barrven/Basic-PDF). The current release is [v3.1.2](https://github.com/barrven/Basic-PDF/releases/tag/v3.1.2).
 
@@ -40,7 +40,7 @@ The whole feature list is the list of things I wanted, and not much else.
 
 - Light, dark or system display mode
 - A sidebar outline built from the PDF's bookmarks, or from headings detected by text size
-- Open a PDF by double-clicking it when BasicPDF is your default reader. Every file gets its own window
+- Open a PDF by double-clicking it when Basic PDF is your default reader. Every file gets its own window
 - A prompt before you discard unsaved changes, including when you close the window
 
 ## Stays responsive
@@ -49,7 +49,7 @@ Large PDFs are where a lot of lightweight tools fall over, so pages and thumbnai
 
 ## How it's built
 
-BasicPDF is a [Tauri](https://tauri.app/) app: a small Rust shell around the system WebView, rather than a bundled copy of a whole browser. That's a big part of why it's lightweight, and Tauri itself runs on Windows, macOS and Linux.
+Basic PDF is a [Tauri](https://tauri.app/) app: a small Rust shell around the system WebView, rather than a bundled copy of a whole browser. That's a big part of why it's lightweight, and Tauri itself runs on Windows, macOS and Linux.
 
 The shell handles the things only the operating system can do: file dialogs, reading and writing files, native prompts, settings, and holding the signing keys. The interface itself is **vanilla JavaScript with native ES modules**: no bundler and no framework.
 
@@ -83,7 +83,7 @@ There are more in the README, and a right-click on any thumbnail gives you delet
 - **XFA forms aren't supported.** Standard AcroForm forms are.
 - **One cryptographic signature per document**, and no timestamp is added.
 - **Self-signed certificates aren't trusted by other people's readers.** They show the signature as intact but the signer as unverified.
-- **Saving a PDF that's already digitally signed removes that signature**, because saving rebuilds the file. BasicPDF warns you when you open one.
+- **Saving a PDF that's already digitally signed removes that signature**, because saving rebuilds the file. Basic PDF warns you when you open one.
 - **Only a Windows installer exists for now.** The signing keys are protected with Windows DPAPI. The Tauri foundation is cross-platform, but I haven't built or tested other platforms yet.
 
 ## Tested

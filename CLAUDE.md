@@ -1,8 +1,8 @@
 # barrven.com
 
 Personal PHP website hosting small apps ("modules"): a homepage, a scale
-randomizer, a drone/metronome, a tier list maker, and placeholder resume and
-blog pages. See `README.md` for setup and deployment.
+randomizer, a drone/metronome, a tier list maker, a quiz generator, a
+data-driven resume page, and a Markdown-backed blog. See `README.md` for setup and deployment.
 
 ## Stack
 
@@ -42,6 +42,10 @@ blog pages. See `README.md` for setup and deployment.
   - `data/` holds module data (e.g. randomizer's 426 MusicXML files).
   - Controller classes (namespace `Modules\<Name>\`, autoloaded from this
     folder), `views/`, `migrations/NNN_*.sql`, `data/`, `docs/`.
+- Resume: content lives in `modules/resume/data/*.json`, read by
+  `Modules\Resume\Content` (skills link to jobs/duties by id).
+- Older practice projects are static pages in `public/assets/older/`, linked
+  from `/projects`.
 - Blog: posts are `modules/blog/posts/<slug>.md` with front matter (`title`,
   `date`, `summary`, `tags`, `draft`, `updated`), rendered by `Core\Markdown`
   (safe: raw HTML is escaped) and parsed by `Core\FrontMatter`. Only
