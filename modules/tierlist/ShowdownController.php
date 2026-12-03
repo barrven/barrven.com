@@ -45,9 +45,13 @@ final class ShowdownController
             return Response::redirect('/tierlist/lists/' . (int) $list['list_id']);
         }
 
+        $showdown = $this->showdowns->byCode($open['room_code']);
+
         return View::page('tierlist', 'showdown_host', [
             'list' => $list,
             'code' => $open['room_code'],
+            'voting' => (int) $open['voting_started'] === 1,
+            'isVoter' => $showdown !== null && $this->sessionVoter($showdown) !== null,
             'items' => $this->showdowns->itemNames((int) $open['showdown_id']),
         ], [
             'title' => 'Final Showdown',
@@ -64,6 +68,20 @@ final class ShowdownController
         $this->showdowns->start((int) $list['list_id']);
 
         return Response::json(['success' => true, 'url' => url('/tierlist/lists/' . (int) $list['list_id'] . '/showdown')]);
+    }
+
+    /** Locks the lobby: nobody else can join, and everyone who has joined can rank. */
+    public function startVoting(array $params): Response
+    {
+        $user = $this->requireUser();
+        $list = $this->store->ownedList((int) $params['id'], $user['id']);
+        $open = $this->showdowns->openForList((int) $list['list_id']) ?? throw new HttpException(404, 'No showdown is open for this list.');
+
+        if ((int) $open['voting_started'] !== 1 && !$this->showdowns->startVoting((int) $open['showdown_id'])) {
+            throw new HttpException(400, 'Wait for at least one person to join before starting voting.');
+        }
+
+        return Response::json(['success' => true]);
     }
 
     /** Ends the showdown now, counting only the rankings submitted so far. */
@@ -115,8 +133,16 @@ final class ShowdownController
 
         $error = null;
         $showdown = preg_match('/^[A-Z0-9]{6}$/', $code) ? $this->showdowns->byCode($code) : null;
+
+        // Someone already in (this browser) just goes back to their room, even after the lobby locks
+        if ($showdown !== null && $showdown['status'] === 'open' && $this->sessionVoter($showdown) !== null) {
+            return Response::redirect('/tierlist/showdown/' . $code);
+        }
+
         if ($showdown === null || $showdown['status'] !== 'open') {
             $error = $showdown === null ? 'No showdown found with that room code.' : 'That showdown has already ended.';
+        } elseif ((int) $showdown['voting_started'] === 1) {
+            $error = 'Voting has already started, so no one else can join.';
         } elseif (!preg_match('/^.{1,30}$/us', $name)) {
             $error = 'Your name must be between 1 and 30 characters.';
         }
@@ -127,10 +153,7 @@ final class ShowdownController
             return $response;
         }
 
-        // Rejoining from the same browser keeps the same voter (and any submitted ranking)
-        if ($this->sessionVoter($showdown) === null) {
-            $_SESSION['showdown_voters'][$showdown['showdown_id']] = $this->showdowns->addVoter((int) $showdown['showdown_id'], $name);
-        }
+        $_SESSION['showdown_voters'][$showdown['showdown_id']] = $this->showdowns->addVoter((int) $showdown['showdown_id'], $name);
 
         return Response::redirect('/tierlist/showdown/' . $code);
     }
@@ -155,7 +178,8 @@ final class ShowdownController
             'showdown' => $showdown,
             'voter' => $voter,
             'closed' => $closed,
-            'items' => $closed ? [] : $this->showdowns->itemNames($id),
+            'lobby' => !$closed && (int) $showdown['voting_started'] !== 1,
+            'items' => $closed || (int) $showdown['voting_started'] !== 1 ? [] : $this->showdowns->itemNames($id),
             'results' => $closed ? $this->resultSections($id) : null,
             'fileBase' => url('/tierlist/showdown/' . $showdown['room_code'] . '/files'),
         ], [
@@ -192,6 +216,7 @@ final class ShowdownController
 
         return Response::json([
             'status' => $showdown['status'],
+            'voting' => (int) $showdown['voting_started'] === 1,
             'list_url' => url('/tierlist/lists/' . (int) $showdown['list_id']),
             'voters' => $this->showdowns->voters((int) $showdown['showdown_id']),
         ]);

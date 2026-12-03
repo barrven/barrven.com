@@ -76,16 +76,37 @@
             errorEl.hidden = false;
         }
 
-        document.getElementById('endNowBtn').addEventListener('click', async function () {
-            errorEl.hidden = true;
-            if (!confirm('End the showdown now? Only rankings already submitted will count.')) return;
-            try {
-                await site.postJson(api + '/showdown/end');
-                window.location.href = listUrl;
-            } catch (error) {
-                fail(error.message);
-            }
-        });
+        // Lobby phase: the host locks the room and opens voting
+        var startBtn = document.getElementById('startVotingBtn');
+        if (startBtn) {
+            startBtn.addEventListener('click', async function () {
+                errorEl.hidden = true;
+                if (!confirm('Start voting? Nobody else will be able to join.')) return;
+                startBtn.disabled = true;
+                try {
+                    await site.postJson(api + '/showdown/start-voting');
+                    window.location.reload();
+                } catch (error) {
+                    fail(error.message);
+                    startBtn.disabled = false;
+                }
+            });
+        }
+
+        // Voting phase: the host can end early, counting only submitted rankings
+        var endBtn = document.getElementById('endNowBtn');
+        if (endBtn) {
+            endBtn.addEventListener('click', async function () {
+                errorEl.hidden = true;
+                if (!confirm('End the showdown now? Only rankings already submitted will count.')) return;
+                try {
+                    await site.postJson(api + '/showdown/end');
+                    window.location.href = listUrl;
+                } catch (error) {
+                    fail(error.message);
+                }
+            });
+        }
 
         document.getElementById('cancelBtn').addEventListener('click', async function () {
             errorEl.hidden = true;
@@ -102,6 +123,16 @@
             if (state.status === 'closed') {
                 window.location.href = state.list_url;
                 return;
+            }
+            // Voting was started from another tab: show the locked view
+            if (state.voting !== (root.dataset.voting === '1')) {
+                window.location.reload();
+                return;
+            }
+            if (startBtn) {
+                var n = state.voters.length;
+                startBtn.disabled = n === 0;
+                startBtn.textContent = n ? 'Start voting (' + n + ' joined)' : 'Start voting';
             }
             renderVoters(state.voters);
         }, function () { window.location.href = listUrl; });
@@ -369,6 +400,15 @@
         function reload() { window.location.reload(); }
 
         if (state === 'closed') return;
+
+        // Waiting in the lobby: show who's here, and reload into the ranking once voting starts
+        if (state === 'lobby') {
+            poll(function (s) {
+                if (s.status === 'closed' || s.voting) { reload(); return; }
+                renderVoters(s.voters);
+            }, reload);
+            return;
+        }
 
         var votePanel = document.getElementById('votePanel');
         var waitPanel = document.getElementById('waitPanel');

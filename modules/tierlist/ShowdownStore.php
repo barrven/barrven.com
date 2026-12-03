@@ -28,11 +28,11 @@ final class ShowdownStore
 
     // ---- Rooms ----
 
-    /** @return array{showdown_id: int, list_id: int, room_code: string, status: string, user_id: int, list_name: string}|null */
+    /** @return array{showdown_id: int, list_id: int, room_code: string, status: string, voting_started: int, user_id: int, list_name: string}|null */
     public function byCode(string $code): ?array
     {
         $stmt = $this->db->prepare(
-            'SELECT s.showdown_id, s.list_id, s.room_code, s.status, l.user_id, l.list_name
+            'SELECT s.showdown_id, s.list_id, s.room_code, s.status, s.voting_started, l.user_id, l.list_name
              FROM showdowns s JOIN lists l ON l.list_id = s.list_id WHERE s.room_code = ?'
         );
         $stmt->execute([$code]);
@@ -43,7 +43,7 @@ final class ShowdownStore
     /** The list's open showdown, if any. */
     public function openForList(int $listId): ?array
     {
-        $stmt = $this->db->prepare("SELECT showdown_id, room_code FROM showdowns WHERE list_id = ? AND status = 'open'");
+        $stmt = $this->db->prepare("SELECT showdown_id, room_code, voting_started FROM showdowns WHERE list_id = ? AND status = 'open'");
         $stmt->execute([$listId]);
 
         return $stmt->fetch() ?: null;
@@ -105,11 +105,35 @@ final class ShowdownStore
 
     // ---- Voters ----
 
+    /** Adds a voter while the lobby is open; a 409 once voting has started (or the showdown ended). */
     public function addVoter(int $showdownId, string $name): int
     {
-        $this->db->prepare('INSERT INTO showdown_voters (showdown_id, voter_name) VALUES (?, ?)')->execute([$showdownId, $name]);
+        $insert = $this->db->prepare(
+            "INSERT INTO showdown_voters (showdown_id, voter_name)
+             SELECT ?, ? WHERE EXISTS (SELECT 1 FROM showdowns WHERE showdown_id = ? AND status = 'open' AND voting_started = 0)"
+        );
+        $insert->execute([$showdownId, $name, $showdownId]);
+        if ($insert->rowCount() !== 1) {
+            throw new HttpException(409, 'Voting has already started, so no one else can join.');
+        }
 
         return (int) $this->db->lastInsertId();
+    }
+
+    /**
+     * Locks the lobby and opens voting. Returns false if it was already
+     * started, ended, or has no voters yet.
+     */
+    public function startVoting(int $showdownId): bool
+    {
+        $stmt = $this->db->prepare(
+            "UPDATE showdowns SET voting_started = 1
+             WHERE showdown_id = ? AND status = 'open' AND voting_started = 0
+               AND EXISTS (SELECT 1 FROM showdown_voters WHERE showdown_id = ?)"
+        );
+        $stmt->execute([$showdownId, $showdownId]);
+
+        return $stmt->rowCount() === 1;
     }
 
     /** @return array{voter_id: int, voter_name: string, submitted: bool}|null */
@@ -146,17 +170,21 @@ final class ShowdownStore
      */
     public function submit(int $showdownId, int $voterId, array $order): bool
     {
-        $items = $this->itemNames($showdownId);
-        if (count($order) !== count($items) || array_diff($items, $order) !== [] || count(array_unique($order)) !== count($order)) {
-            throw new HttpException(400, 'Your ranking must include every item exactly once.');
-        }
-
         $this->db->beginTransaction();
         try {
-            $status = $this->db->prepare('SELECT status FROM showdowns WHERE showdown_id = ?');
-            $status->execute([$showdownId]);
-            if ($status->fetchColumn() !== 'open') {
+            $state = $this->db->prepare('SELECT status, voting_started FROM showdowns WHERE showdown_id = ?');
+            $state->execute([$showdownId]);
+            $row = $state->fetch();
+            if (!$row || $row['status'] !== 'open') {
                 throw new HttpException(409, 'This showdown has already ended.');
+            }
+            if ((int) $row['voting_started'] !== 1) {
+                throw new HttpException(409, 'Voting has not started yet. Wait for the host to start it.');
+            }
+
+            $items = $this->itemNames($showdownId);
+            if (count($order) !== count($items) || array_diff($items, $order) !== [] || count(array_unique($order)) !== count($order)) {
+                throw new HttpException(400, 'Your ranking must include every item exactly once.');
             }
 
             $mark = $this->db->prepare(

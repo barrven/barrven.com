@@ -5,6 +5,7 @@ declare(strict_types=1);
  * @var array{showdown_id: int, list_id: int, room_code: string, status: string, list_name: string} $showdown
  * @var array{voter_id: int, voter_name: string, submitted: bool}|null $voter
  * @var bool $closed
+ * @var bool $lobby   the host hasn't started voting yet
  * @var list<string> $items
  * @var array|null $results
  * @var string $fileBase
@@ -12,7 +13,7 @@ declare(strict_types=1);
 $code = $showdown['room_code'];
 ?>
 <div class="showdown" id="showdown" data-mode="room"
-     data-state="<?= $closed ? 'closed' : (($voter['submitted'] ?? false) ? 'waiting' : 'voting') ?>"
+     data-state="<?= $closed ? 'closed' : ($lobby ? 'lobby' : (($voter['submitted'] ?? false) ? 'waiting' : 'voting')) ?>"
      data-file-base="<?= e($fileBase) ?>"
      data-status-url="<?= e(url('/tierlist/api/showdown/' . $code . '/status')) ?>"
      data-rank-url="<?= e(url('/tierlist/api/showdown/' . $code . '/rank')) ?>">
@@ -26,6 +27,12 @@ $code = $showdown['room_code'];
     <?php else: ?>
         <?= \Core\View::render('tierlist', '_results', ['results' => $results, 'fileBase' => $fileBase]) ?>
     <?php endif; ?>
+<?php elseif ($lobby): ?>
+    <section class="card" id="lobbyPanel">
+        <p><strong>You're in.</strong> Waiting for the host to start voting&hellip;</p>
+        <p class="muted">The ranking appears here as soon as voting starts.</p>
+        <ul class="showdown-voters" id="voterList"></ul>
+    </section>
 <?php else: ?>
     <section class="card" id="votePanel" <?= ($voter['submitted'] ?? false) ? 'hidden' : '' ?>>
         <p>Rank these from your favourite (top) to your least favourite (bottom), then submit.</p>

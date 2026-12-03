@@ -40,6 +40,7 @@ return [
         ['POST', "$list/tiers", [Controller::class, 'saveTiers']],
         ['POST', "$list/tiers/reset", [Controller::class, 'resetTiers']],
         ['POST', "$list/showdown/start", [ShowdownController::class, 'start']],
+        ['POST', "$list/showdown/start-voting", [ShowdownController::class, 'startVoting']],
         ['POST', "$list/showdown/end", [ShowdownController::class, 'end']],
         ['POST', "$list/showdown/cancel", [ShowdownController::class, 'cancel']],
         ['GET', '/tierlist/api/showdown/{code:[A-Za-z0-9]{6}}/status', [ShowdownController::class, 'status']],
