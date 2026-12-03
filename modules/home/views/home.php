@@ -96,6 +96,6 @@ declare(strict_types=1);
 <section class="home-section">
     <div class="card callout">
         <h3>Away from the keyboard</h3>
-        <p>When I'm not working or making music, you'll find me playing sports, hitting the gym, or spending time with my family as a husband and father. Additional roles include son, brother, and nephew haha.</p>
+        <p>When I'm not working or making music, you'll find me playing sports, hitting the gym, or spending time with my family as a husband and father. Additional roles include son, brother, uncle and nephew!</p>
     </div>
 </section>
