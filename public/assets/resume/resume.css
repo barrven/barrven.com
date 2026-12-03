@@ -90,15 +90,8 @@ select[data-filter="rating"] option[value="1"], select[data-filter="rating"][dat
 .job-duties { margin: .25rem 0 0; padding-left: 1.2rem; }
 .job-duties li { margin-bottom: .4rem; }
 
-/* Skill dialog: meta row (rating dots + chips), description, linked sections. */
+/* Skill dialog: meta row (chips), description, linked sections. */
 .skill-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: 1rem; }
-.skill-rating { display: inline-flex; gap: 4px; margin-right: .25rem; --lvl: var(--lvl-5); }
-.skill-rating[data-rating="4"] { --lvl: var(--lvl-4); }
-.skill-rating[data-rating="3"] { --lvl: var(--lvl-3); }
-.skill-rating[data-rating="2"] { --lvl: var(--lvl-2); }
-.skill-rating[data-rating="1"] { --lvl: var(--lvl-1); }
-.skill-rating i { width: 10px; height: 10px; border-radius: 50%; background: var(--surface-2); border: 1px solid var(--border); }
-.skill-rating i.on { background: var(--lvl); border-color: transparent; }
 .chip {
     display: inline-block; padding: .15rem .65rem; font-size: .8rem; line-height: 1.4;
     color: var(--text-dim); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-pill);
@@ -115,3 +108,15 @@ a.chip-link:hover { border-color: var(--accent); color: var(--accent); }
 .skill-paras a:hover { color: var(--accent); }
 .skill-paras .muted { display: block; font-size: .8rem; margin-top: .15rem; }
 .job-note { margin: .5rem 0 0; font-size: .9rem; color: var(--text-dim); overflow-wrap: anywhere; }
+
+/* Resume version tabs */
+.resume-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
+.resume-top h1 { margin: 0; }
+.resume-tabs { display: inline-flex; gap: .25rem; padding: .25rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); max-width: 100%; }
+.resume-tab { text-decoration: none; font: inherit; font-size: .9rem; color: var(--text-dim); background: none; border: 1px solid transparent; border-radius: var(--radius-sm); padding: .4rem .9rem; cursor: pointer; transition: color .2s, background .2s; }
+.resume-tab:hover { color: var(--text); }
+.resume-tab.is-active { color: var(--on-accent); background: var(--accent-gradient); border-color: var(--accent); }
+.resume-panel[hidden] { display: none; }
+.resume-placeholder { text-align: center; padding: 3rem 1.5rem; }
+.resume-placeholder p { margin: 0; }
+@media (max-width: 480px) { .resume-tabs { display: flex; } .resume-tab { flex: 1; padding-inline: .5rem; } }

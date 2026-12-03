@@ -6,10 +6,29 @@ use Modules\Resume\Content;
 
 $skills = Content::skills();
 $experience = Content::experience();
+$tab = $tab ?? 'it';
+$tabs = ['it' => ['IT support', '/resume/it-support'], 'dev' => ['Developer', '/resume/developer'], 'music' => ['Music', '/resume/music']];
 ?>
 <section class="resume">
+    <div class="resume-top">
     <h1>Resume</h1>
 
+    <?php /* Rough-in: the existing content is shown under "IT support" for now. */ ?>
+    <div class="resume-tabs" role="tablist" aria-label="Resume version">
+        <?php foreach ($tabs as $key => [$label, $path]) : ?>
+            <a class="resume-tab<?= $key === $tab ? ' is-active' : '' ?>" role="tab" id="tab-<?= $key ?>" href="<?= e(url($path)) ?>" aria-selected="<?= $key === $tab ? 'true' : 'false' ?>" aria-controls="resume-<?= $key ?>" data-resume="<?= $key ?>"<?= $key === $tab ? '' : ' tabindex="-1"' ?>><?= e($label) ?></a>
+        <?php endforeach; ?>
+    </div>
+    </div>
+
+    <div class="resume-panel card resume-block resume-placeholder" role="tabpanel" id="resume-dev" aria-labelledby="tab-dev"<?= $tab === 'dev' ? '' : ' hidden' ?>>
+        <p class="muted">Developer resume coming soon.</p>
+    </div>
+    <div class="resume-panel card resume-block resume-placeholder" role="tabpanel" id="resume-music" aria-labelledby="tab-music"<?= $tab === 'music' ? '' : ' hidden' ?>>
+        <p class="muted">Music resume coming soon.</p>
+    </div>
+
+    <div class="resume-panel" role="tabpanel" id="resume-it" aria-labelledby="tab-it"<?= $tab === 'it' ? '' : ' hidden' ?>>
     <div class="card resume-block" id="skills">
         <div class="resume-head">
             <h2>Skills</h2>
@@ -94,6 +113,7 @@ $experience = Content::experience();
             </article>
         <?php endforeach; ?>
     </div>
+    </div>
 </section>
 
 <div class="dialog-overlay" id="skill-dialog" hidden>
@@ -103,7 +123,7 @@ $experience = Content::experience();
             <button type="button" class="dialog-close" data-close-dialog aria-label="Close">&times;</button>
         </div>
         <div class="skill-meta">
-            <span class="skill-rating" id="skill-dialog-rating" role="img"></span>
+            <span class="chip" id="skill-dialog-rating"></span>
             <span class="chip" id="skill-dialog-type"></span>
             <span class="chip" id="skill-dialog-category"></span>
         </div>

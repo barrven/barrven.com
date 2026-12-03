@@ -1,6 +1,44 @@
 (function () {
     'use strict';
 
+    // Resume version tabs (IT support / developer / music).
+    var tabs = Array.prototype.slice.call(document.querySelectorAll('.resume-tab'));
+    function selectTab(tab, focus) {
+        tabs.forEach(function (t) {
+            var on = t === tab;
+            t.classList.toggle('is-active', on);
+            t.setAttribute('aria-selected', String(on));
+            t.tabIndex = on ? 0 : -1;
+            document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+        });
+        if (focus) tab.focus();
+    }
+    // Each tab is a real link (/resume/developer, ...), so the server renders the right one
+    // on load; on click we switch in place and update the address bar.
+    function remember(tab) { history.pushState({ resume: tab.dataset.resume }, '', tab.href); }
+    function tabFor(key) { return tabs.filter(function (t) { return t.dataset.resume === key; })[0]; }
+    window.addEventListener('popstate', function () {
+        var path = location.pathname.replace(/\/$/, '');
+        selectTab(tabs.filter(function (t) { return new URL(t.href).pathname === path; })[0] || tabFor('it'));
+    });
+
+    tabs.forEach(function (t, i) {
+        t.addEventListener('click', function (event) {
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.button) return;
+            event.preventDefault();
+            selectTab(t);
+            remember(t);
+        });
+        t.addEventListener('keydown', function (event) {
+            var d = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+            if (!d) return;
+            event.preventDefault();
+            var next = tabs[(i + d + tabs.length) % tabs.length];
+            selectTab(next, true);
+            remember(next);
+        });
+    });
+
     var toggle = document.getElementById('skills-filter-toggle');
     var panel = document.getElementById('skills-filters');
     var list = document.getElementById('skill-list');
@@ -90,11 +128,7 @@
         var desc = document.getElementById('skill-dialog-desc');
 
         text('skill-dialog-title', d.title);
-        var rating = document.getElementById('skill-dialog-rating');
-        rating.textContent = '';
-        rating.dataset.rating = d.rating;
-        rating.setAttribute('aria-label', 'Rating ' + d.rating + ' of 5');
-        for (var i = 1; i <= 5; i++) rating.appendChild(el('i', i <= +d.rating ? 'on' : ''));
+        text('skill-dialog-rating', 'Rating: ' + d.rating);
         text('skill-dialog-type', d.type.charAt(0).toUpperCase() + d.type.slice(1) + ' skill');
         text('skill-dialog-category', d.category);
         desc.textContent = d.description;

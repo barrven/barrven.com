@@ -113,6 +113,49 @@
         return el;
     }
 
+    // ---------------------------------------------------------------------
+    // Drag and drop (content grid <-> tiers, tier <-> tier)
+    // ---------------------------------------------------------------------
+
+    var draggedUrl = null;
+
+    function makeDraggable(media, url) {
+        media.draggable = true;
+        media.addEventListener('dragstart', function (event) {
+            draggedUrl = url;
+            event.dataTransfer.effectAllowed = 'move';
+            event.dataTransfer.setData('text/plain', url);
+            media.classList.add('dragging');
+        });
+        media.addEventListener('dragend', function () {
+            draggedUrl = null;
+            media.classList.remove('dragging');
+            document.querySelectorAll('.drag-over').forEach(function (el) { el.classList.remove('drag-over'); });
+        });
+    }
+
+    function makeDropZone(zone, tierKey) {
+        zone.addEventListener('dragover', function (event) {
+            if (!draggedUrl) return;
+            event.preventDefault();
+            event.dataTransfer.dropEffect = 'move';
+            zone.classList.add('drag-over');
+        });
+        zone.addEventListener('dragleave', function (event) {
+            if (!zone.contains(event.relatedTarget)) zone.classList.remove('drag-over');
+        });
+        zone.addEventListener('drop', function (event) {
+            if (!draggedUrl) return;
+            event.preventDefault();
+            zone.classList.remove('drag-over');
+            var url = draggedUrl;
+            draggedUrl = null;
+            if (tierArrays[tierKey].indexOf(url) !== -1) return;
+            moveImageToTier(url, tierKey);
+            if (!viewer.hidden) updateViewer();
+        });
+    }
+
     function populateTierRows() {
         ['S', 'A', 'B', 'C', 'D'].forEach(function (letter) {
             var container = tierContents[letter];
@@ -120,11 +163,17 @@
 
             tierArrays[letter].forEach(function (url, index) {
                 var media = createMediaElement(url, true);
-                media.addEventListener('click', function () {
-                    activeListKey = letter;
-                    currentImageIndex = index;
-                    showViewerWithMedia(url);
-                });
+                if (deleteMode) {
+                    if (selectedFiles.indexOf(url) !== -1) media.classList.add('gi-delete-selected');
+                    media.addEventListener('click', function () { toggleDeleteSelection(url, media); });
+                } else {
+                    media.addEventListener('click', function () {
+                        activeListKey = letter;
+                        currentImageIndex = index;
+                        showViewerWithMedia(url);
+                    });
+                    makeDraggable(media, url);
+                }
                 container.appendChild(media);
             });
         });
@@ -145,6 +194,7 @@
                     currentImageIndex = index;
                     showViewerWithMedia(url);
                 });
+                makeDraggable(media, url);
             }
 
             grid.appendChild(media);
@@ -250,7 +300,9 @@
         exitDeleteBtn.hidden = !on;
         deleteSelectedBtn.hidden = !on;
         grid.classList.toggle('delete-mode', on);
+        document.querySelector('.tier-list').classList.toggle('delete-mode', on);
         populateImageGrid();
+        populateTierRows();
     }
 
     async function deleteSelectedFiles() {
@@ -274,6 +326,39 @@
 
     ['S', 'A', 'B', 'C', 'D'].forEach(function (letter) {
         tierContents[letter] = document.querySelector('.tier-row.tier-' + letter.toLowerCase() + ' .tier-content');
+        makeDropZone(tierContents[letter], letter);
+    });
+    makeDropZone(document.querySelector('.image-grid-section'), 'L');
+
+    var renameDialog = document.getElementById('renameDialog');
+    var renameForm = document.getElementById('renameForm');
+    var renameInput = document.getElementById('renameInput');
+    var renameError = renameForm.querySelector('[data-form-error]');
+    var listTitle = document.getElementById('listTitle');
+
+    document.getElementById('renameBtn').addEventListener('click', function () {
+        renameInput.value = listTitle.textContent;
+        renameError.hidden = true;
+        site.dialog.open(renameDialog);
+        renameInput.select();
+    });
+
+    renameForm.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        var submit = renameForm.querySelector('button[type="submit"]');
+        submit.disabled = true;
+        renameError.hidden = true;
+
+        try {
+            var result = await site.postJson(API + '/rename', { listName: renameInput.value });
+            document.title = document.title.replace(listTitle.textContent, result.list_name);
+            listTitle.textContent = result.list_name;
+            site.dialog.close(renameDialog);
+        } catch (err) {
+            renameError.textContent = err.message;
+            renameError.hidden = false;
+        }
+        submit.disabled = false;
     });
 
     document.getElementById('resetBtn').addEventListener('click', resetTierData);

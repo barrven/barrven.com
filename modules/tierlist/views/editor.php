@@ -14,9 +14,10 @@ $listId = (int) $list['list_id'];
     <div class="tierlist-toolbar">
         <div>
             <p class="eyebrow">Tier List Maker</p>
-            <h1 class="page-title"><?= e($list['list_name']) ?></h1>
+            <h1 class="page-title" id="listTitle"><?= e($list['list_name']) ?></h1>
         </div>
         <div class="btn-row">
+            <button type="button" id="renameBtn" class="btn btn-secondary btn-sm">Rename list</button>
             <button type="button" id="resetBtn" class="btn btn-secondary btn-sm">Reset tiers</button>
             <a class="btn btn-secondary btn-sm" href="<?= e(url('/tierlist')) ?>">Back to <?= e($user['username']) ?>'s lists</a>
         </div>
@@ -35,7 +36,7 @@ $listId = (int) $list['list_id'];
     <div class="btn-row file-controls">
         <button type="button" id="addFilesBtn" class="btn">Add files</button>
         <button type="button" id="deleteModeBtn" class="btn btn-secondary">Delete files</button>
-        <p id="editModeTxt" class="muted" hidden>Select files below to delete…</p>
+        <p id="editModeTxt" class="muted" hidden>Select items to delete...</p>
         <div class="btn-row delete-mode-actions">
             <button type="button" id="exitDeleteModeBtn" class="btn btn-secondary" hidden>Cancel</button>
             <button type="button" id="deleteSelectedFilesBtn" class="btn btn-danger" hidden>Delete</button>
@@ -62,6 +63,24 @@ $listId = (int) $list['list_id'];
             <?php endforeach; ?>
             <button type="button" class="tier-btn tier-l" data-tier="L">None</button>
         </div>
+    </div>
+</div>
+
+<!-- Rename list dialog -->
+<div class="dialog-overlay" id="renameDialog" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="renameTitle">
+        <div class="dialog-header">
+            <h2 id="renameTitle">Rename list</h2>
+            <button type="button" class="dialog-close" data-close-dialog aria-label="Close">&times;</button>
+        </div>
+        <form id="renameForm">
+            <div class="field">
+                <label for="renameInput">List name</label>
+                <input class="input" type="text" id="renameInput" maxlength="100" required value="<?= e($list['list_name']) ?>">
+            </div>
+            <p class="alert alert-error" data-form-error hidden></p>
+            <button type="submit" class="btn btn-block">Save</button>
+        </form>
     </div>
 </div>
 

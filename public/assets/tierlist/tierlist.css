@@ -115,6 +115,15 @@
     cursor: pointer;
 }
 
+/* ---- Drag and drop ---- */
+.dragging { opacity: 0.4; }
+.tier-content.drag-over,
+.image-grid-section.drag-over {
+    outline: 2px dashed var(--accent);
+    outline-offset: -4px;
+    background: var(--surface-2);
+}
+
 /* ---- Content (unranked) ---- */
 .file-controls { margin-bottom: 20px; }
 .file-controls #editModeTxt { margin: 0; }
@@ -138,9 +147,14 @@
     border: 3px solid transparent;
 }
 
-.image-grid.delete-mode .grid-image:hover { border-color: var(--border); }
+.thumbnail { border: 3px solid transparent; box-sizing: border-box; }
+
+.image-grid.delete-mode .grid-image:hover,
+.tier-list.delete-mode .thumbnail:hover { border-color: var(--border); }
 .grid-image.gi-delete-selected,
-.image-grid.delete-mode .grid-image.gi-delete-selected { border-color: var(--danger-strong); }
+.thumbnail.gi-delete-selected,
+.image-grid.delete-mode .grid-image.gi-delete-selected,
+.tier-list.delete-mode .thumbnail.gi-delete-selected { border-color: var(--danger-strong); }
 
 /* ---- Media viewer ---- */
 .media-viewer {
@@ -153,13 +167,23 @@
     background: #000000e6;
 }
 
+/* Not positioned, so the nav buttons anchor to the fixed viewer and stay put
+   however large the current media is. */
 .media-viewer-content {
-    position: relative;
     max-width: 90%;
     max-height: 90%;
     display: flex;
     flex-direction: column;
     align-items: center;
+}
+
+/* Fixed height (the media's max height) so the tier buttons below don't move
+   when photos of different sizes are shown. */
+#modalMediaContainer {
+    height: min(600px, 70vh);
+    display: flex;
+    align-items: center;
+    justify-content: center;
 }
 
 #modalMediaContainer img,
@@ -181,7 +205,7 @@
 
 .nav-btn {
     position: absolute;
-    top: 40%;
+    top: 50%;
     transform: translateY(-50%);
     width: 50px;
     height: 50px;
@@ -197,8 +221,8 @@
 }
 
 .nav-btn:hover { background: var(--surface-2); }
-.prev-btn { left: -80px; }
-.next-btn { right: -80px; }
+.prev-btn { left: 24px; }
+.next-btn { right: 24px; }
 
 .tier-buttons {
     margin-top: 28px;

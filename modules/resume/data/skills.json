@@ -5,7 +5,7 @@
             "rating": 4,
             "type": "hard",
             "category": "Administrative",
-            "description": "",
+            "description": "As a Technical Support Analyst at DRIAS International, I administered Office 365 for the organization: managing user accounts, licences, security and distribution groups, and mailbox and access requests.",
             "keywords": [],
             "jobs": [],
             "paragraphs": []
@@ -15,7 +15,7 @@
             "rating": 3,
             "type": "hard",
             "category": "Administrative",
-            "description": "",
+            "description": "As a Technical Support Analyst at DRIAS International, I managed user accounts, groups and permissions across on-prem AD and Azure AD, and helped roll out multi-factor authentication to 500+ users.",
             "keywords": [],
             "jobs": [],
             "paragraphs": []
@@ -25,7 +25,7 @@
             "rating": 3,
             "type": "hard",
             "category": "Administrative",
-            "description": "",
+            "description": "As a Technical Support Analyst at DRIAS International, I handled mailbox, distribution group and permission changes as part of day-to-day Office 365 and Exchange administration.",
             "keywords": [],
             "jobs": [],
             "paragraphs": []
@@ -35,7 +35,7 @@
             "rating": 5,
             "type": "hard",
             "category": "Technical",
-            "description": "",
+            "description": "Supported Windows 10 desktops daily across both DRIAS roles: troubleshooting, software installs, updates, configuration and onboarding of new users' machines.",
             "keywords": [],
             "jobs": [],
             "paragraphs": []
@@ -45,7 +45,7 @@
             "rating": 5,
             "type": "hard",
             "category": "Technical",
-            "description": "",
+            "description": "Supported Windows 11 workstations at DRIAS, including setup, configuration, upgrades and troubleshooting for users in the office and remotely.",
             "keywords": [],
             "jobs": [],
             "paragraphs": []
@@ -55,7 +55,7 @@
             "rating": 2,
             "type": "hard",
             "category": "Technical",
-            "description": "",
+            "description": "As a Technical Support Analyst at DRIAS International, I supported server-based applications and helped with a data center migration and OS upgrade for 20+ virtual servers.",
             "keywords": [],
             "jobs": [],
             "paragraphs": []
@@ -65,7 +65,7 @@
             "rating": 4,
             "type": "hard",
             "category": "Technical",
-            "description": "",
+            "description": "Helped users at DRIAS with Teams installation, sign-in, meetings, audio/video and collaboration issues, in person and remotely.",
             "keywords": [],
             "jobs": [],
             "paragraphs": []
@@ -75,7 +75,7 @@
             "rating": 3,
             "type": "hard",
             "category": "Technical",
-            "description": "",
+            "description": "As a Help Desk Technician at DRIAS International, I provided support for VOIP phones alongside desktop, printer and software issues, including setup and fault resolution.",
             "keywords": [],
             "jobs": [],
             "paragraphs": []
@@ -85,7 +85,7 @@
             "rating": 4,
             "type": "hard",
             "category": "Technical",
-            "description": "",
+            "description": "Provided in-person support at DRIAS for hardware, software, printers and peripherals, first as a Help Desk Technician (200+ tickets a month) and later at tier 2.",
             "keywords": [],
             "jobs": [],
             "paragraphs": []
@@ -95,7 +95,7 @@
             "rating": 4,
             "type": "hard",
             "category": "Technical",
-            "description": "",
+            "description": "Resolved remote tickets for users at DRIAS, and ran remote onboarding sessions for 250+ users as part of the tier 2 role.",
             "keywords": [],
             "jobs": [],
             "paragraphs": []
@@ -105,7 +105,7 @@
             "rating": 3,
             "type": "hard",
             "category": "Administrative",
-            "description": "",
+            "description": "As a Technical Support Analyst at DRIAS International, I managed mobile devices as part of admin duties: enrolment, policies, and access for company phones and tablets.",
             "keywords": [],
             "jobs": [],
             "paragraphs": []
@@ -115,7 +115,7 @@
             "rating": 3,
             "type": "hard",
             "category": "Administrative",
-            "description": "",
+            "description": "As a Help Desk Technician at DRIAS International, I managed 300+ IT assets, tracking hardware through its lifecycle and producing asset reports.",
             "keywords": [],
             "jobs": [],
             "paragraphs": []
@@ -125,7 +125,7 @@
             "rating": 5,
             "type": "hard",
             "category": "Communication",
-            "description": "",
+            "description": "Wrote 50+ knowledge base articles and an incident resolution log as a Help Desk Technician, then training guides for MFA and VPN rollouts and 100+ documented automation scripts as a Technical Support Analyst.",
             "keywords": [],
             "jobs": [],
             "paragraphs": []
@@ -135,7 +135,7 @@
             "rating": 4,
             "type": "soft",
             "category": "Communication",
-            "description": "",
+            "description": "Led onboarding sessions for 250+ users at DRIAS (cutting monthly helpdesk tickets by 20%), supervised tier 1 staff, and previously tutored students at George Brown College and taught music at Cosmo Music.",
             "keywords": [],
             "jobs": [],
             "paragraphs": []
@@ -145,7 +145,7 @@
             "rating": 4,
             "type": "soft",
             "category": "Administrative",
-            "description": "",
+            "description": "As a Technical Support Analyst at DRIAS International, I onboarded new users: accounts, groups, equipment and orientation sessions, which reduced helpdesk tickets by 20% a month.",
             "keywords": [],
             "jobs": [],
             "paragraphs": []
@@ -155,7 +155,7 @@
             "rating": 4,
             "type": "soft",
             "category": "Administrative",
-            "description": "",
+            "description": "As a Technical Support Analyst at DRIAS International, I handled offboarding: disabling accounts, removing access and group memberships, and recovering equipment, plus quarterly access reports for executives and auditors.",
             "keywords": [],
             "jobs": [],
             "paragraphs": []
@@ -165,7 +165,7 @@
             "rating": 4,
             "type": "hard",
             "category": "Operational",
-            "description": "",
+            "description": "Tickets were the core of the DRIAS support roles: logging, prioritizing, escalating and resolving 100-200+ tickets per month, and keeping resolution records.",
             "keywords": [],
             "jobs": [],
             "paragraphs": []
@@ -175,7 +175,7 @@
             "rating": 3,
             "type": "hard",
             "category": "Administrative",
-            "description": "",
+            "description": "Applied ITIL-style practices at DRIAS: incident handling, tiered escalation, a knowledge base, and resolution logging to improve helpdesk efficiency.",
             "keywords": [],
             "jobs": [],
             "paragraphs": []
@@ -185,7 +185,7 @@
             "rating": 4,
             "type": "hard",
             "category": "Technical",
-            "description": "",
+            "description": "Diagnosed and resolved software, network, server and administrative problems every day at DRIAS, and helped students debug code as a tutor.",
             "keywords": [],
             "jobs": [],
             "paragraphs": []
@@ -195,7 +195,7 @@
             "rating": 4,
             "type": "soft",
             "category": "Analytical",
-            "description": "",
+            "description": "Improved daily operations at DRIAS through automation scripts (about 80% more efficient), onboarding sessions that cut tickets, and knowledge base and incident log work (50% efficiency gain).",
             "keywords": [],
             "jobs": [],
             "paragraphs": []
@@ -205,7 +205,7 @@
             "rating": 5,
             "type": "soft",
             "category": "Communication",
-            "description": "",
+            "description": "Used daily in every role: explaining technical issues to non-technical users, writing documentation, tutoring one on one, and working with media partners at OMD.",
             "keywords": [],
             "jobs": [],
             "paragraphs": []
@@ -215,7 +215,7 @@
             "rating": 4,
             "type": "soft",
             "category": "Communication",
-            "description": "",
+            "description": "Worked with tier 1 staff, executives, auditors and other teams at DRIAS, with the Account Group at OMD, and with fellow students at George Brown.",
             "keywords": [],
             "jobs": [],
             "paragraphs": []
@@ -225,7 +225,7 @@
             "rating": 4,
             "type": "hard",
             "category": "Technical",
-            "description": "",
+            "description": "As a Technical Support Analyst at DRIAS International, I resolved network-related support tickets and supported the VPN rollout for 500+ users.",
             "keywords": [],
             "jobs": [],
             "paragraphs": []
@@ -235,7 +235,7 @@
             "rating": 3,
             "type": "hard",
             "category": "Technical",
-            "description": "",
+            "description": "Used while troubleshooting network connectivity and addressing issues for users and devices at DRIAS.",
             "keywords": [],
             "jobs": [],
             "paragraphs": []
@@ -245,7 +245,7 @@
             "rating": 3,
             "type": "hard",
             "category": "Technical",
-            "description": "",
+            "description": "Used while troubleshooting name resolution, connectivity and application access problems at DRIAS, and during server migration work.",
             "keywords": [],
             "jobs": [],
             "paragraphs": []
@@ -255,7 +255,7 @@
             "rating": 5,
             "type": "hard",
             "category": "Technical",
-            "description": "",
+            "description": "As a Technical Support Analyst at DRIAS International, I wrote and documented 100+ automation scripts for user management and daily operations, improving efficiency by about 80%.",
             "keywords": [],
             "jobs": [],
             "paragraphs": []
@@ -265,7 +265,7 @@
             "rating": 5,
             "type": "hard",
             "category": "Technical",
-            "description": "",
+            "description": "Used for scripting and automation at DRIAS, and taught to students one on one as an IT tutor at George Brown College.",
             "keywords": [],
             "jobs": [],
             "paragraphs": []
@@ -275,7 +275,7 @@
             "rating": 3,
             "type": "hard",
             "category": "Technical",
-            "description": "",
+            "description": "Taught Java and object-oriented programming concepts as an IT tutor at George Brown College, and studied it in coursework.",
             "keywords": [],
             "jobs": [],
             "paragraphs": []
@@ -285,7 +285,7 @@
             "rating": 5,
             "type": "hard",
             "category": "Technical",
-            "description": "",
+            "description": "Taught as an IT tutor at George Brown College, and used in personal web projects including this site.",
             "keywords": [],
             "jobs": [],
             "paragraphs": []
@@ -295,7 +295,7 @@
             "rating": 4,
             "type": "hard",
             "category": "Technical",
-            "description": "",
+            "description": "Taught as a George Brown IT tutor and used to build web projects, including this site.",
             "keywords": [],
             "jobs": [],
             "paragraphs": []
@@ -305,7 +305,7 @@
             "rating": 4,
             "type": "hard",
             "category": "Technical",
-            "description": "",
+            "description": "Taught as a George Brown IT tutor and used to style web projects, including this site.",
             "keywords": [],
             "jobs": [],
             "paragraphs": []
@@ -315,7 +315,7 @@
             "rating": 4,
             "type": "hard",
             "category": "Technical",
-            "description": "",
+            "description": "Used to build this site and its modules, and to help students set up PHP frameworks such as Laravel as an IT tutor at George Brown College.",
             "keywords": [],
             "jobs": [],
             "paragraphs": []
@@ -325,7 +325,7 @@
             "rating": 4,
             "type": "hard",
             "category": "Technical",
-            "description": "",
+            "description": "Used to automate spreadsheet and Office tasks, including reporting and billing workflows.",
             "keywords": [],
             "jobs": [],
             "paragraphs": []
@@ -335,7 +335,7 @@
             "rating": 4,
             "type": "hard",
             "category": "Technical",
-            "description": "",
+            "description": "As a Technical Support Analyst at DRIAS International, I created and documented 100+ automation scripts, improving the efficiency of daily operations by about 80%.",
             "keywords": [],
             "jobs": [],
             "paragraphs": []
@@ -345,7 +345,7 @@
             "rating": 4,
             "type": "hard",
             "category": "Technical",
-            "description": "",
+            "description": "Used for automation and for configuring command line tools, including helping students set up their development environments as a tutor.",
             "keywords": [],
             "jobs": [],
             "paragraphs": []
@@ -355,7 +355,7 @@
             "rating": 2,
             "type": "hard",
             "category": "Technical",
-            "description": "",
+            "description": "Taught SQL basics as an IT tutor at George Brown College, and used it in personal projects.",
             "keywords": [],
             "jobs": [],
             "paragraphs": []
@@ -365,7 +365,7 @@
             "rating": 1,
             "type": "hard",
             "category": "Technical",
-            "description": "",
+            "description": "Worked with SQL Server through the server-based applications I supported at DRIAS, and through database coursework.",
             "keywords": [],
             "jobs": [],
             "paragraphs": []

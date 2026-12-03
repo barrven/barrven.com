@@ -79,6 +79,14 @@ final class Store
         return (int) $this->db->lastInsertId();
     }
 
+    public function renameList(int $listId, int $userId, string $name): void
+    {
+        $this->ownedList($listId, $userId);
+
+        $stmt = $this->db->prepare('UPDATE lists SET list_name = ? WHERE list_id = ? AND user_id = ?');
+        $stmt->execute([$name, $listId, $userId]);
+    }
+
     /** Deletes the list, its file records (via ON DELETE CASCADE) and the files on disk. */
     public function deleteList(int $listId, int $userId): void
     {

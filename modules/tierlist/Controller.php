@@ -137,6 +137,20 @@ final class Controller
         return Response::json(['success' => true, 'list_id' => $listId] + $result);
     }
 
+    public function renameList(array $params): Response
+    {
+        $user = $this->requireUser();
+
+        $name = trim((string) (Request::json()['listName'] ?? ''));
+        if (!preg_match('/^.{1,100}$/us', $name)) {
+            throw new HttpException(400, 'List name must be between 1 and 100 characters');
+        }
+
+        $this->store->renameList((int) $params['id'], $user['id'], $name);
+
+        return Response::json(['success' => true, 'list_name' => $name]);
+    }
+
     public function deleteList(array $params): Response
     {
         $user = $this->requireUser();
