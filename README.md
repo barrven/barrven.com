@@ -1,79 +1,96 @@
 # barrven.com
 
-Personal PHP website
+Personal PHP website that hosts a few small apps ("modules"): a homepage, a
+scale randomizer, a drone/metronome and a tier list maker. Conventions and
+security rules for contributors live in [`CLAUDE.md`](CLAUDE.md).
 
-## Projects
+## Modules
 
-The homepage renders its project cards from [`data/projects.json`](data/projects.json).
-
-| Project | Entry point | Description |
+| Module | URL | Description |
 | --- | --- | --- |
-| Scale Randomizer | `public/randomizer.php` | Shows four scales at a time to play from memory, with suggested articulations and a matching arpeggio. Renders notation with [OpenSheetMusicDisplay](https://opensheetmusicdisplay.org/) (loaded from a CDN). Tracks completed scales and flagged "problem" scales in `localStorage`, has a scale filter, and shows a progress bar. |
-| Drone + Metronome | `public/drone-app` | Single-file HTML app (no `.php` extension) for long tones, scales and arpeggios. Piano or circle-of-fifths note selection, metronome, and keyboard shortcuts for octave, volume and note. |
-| Tier List Maker | `public/tierlist.php` | Upload images and sort them into tiers. See the note on symlinks below. |
+| Home | `/`, `/projects` | Homepage and an auto-generated project list built from each module's `module.php`. |
+| Tier List Maker | `/tierlist` | Upload images or video and sort them into S/A/B/C/D tiers. Username-only sign-in (no password) by design. SQLite-backed; uploads are served only to their owner. |
+| Drone + Metronome | `/drone` | Drone for long tones, scales and arpeggios. Piano or circle-of-fifths note selection, metronome, keyboard shortcuts. Old `/drone-app` redirects here. |
+| Scale Randomizer | `/randomizer` | Shows four scales at a time to play from memory, with suggested articulations and a matching arpeggio. Renders notation with a vendored copy of [OpenSheetMusicDisplay](https://opensheetmusicdisplay.org/). Progress and "problem" scales are kept in `localStorage`. |
+| Resume, Blog | `/resume`, `/blog` | Placeholder pages that appear in the nav. |
 
 ## Stack
 
-- PHP, no framework and no dependency manager (no `composer.json`).
-- Config comes from a git-ignored `.env`, parsed by hand in
-  [`app-config.php`](app-config.php) into constants.
-- No database layer is wired up yet. `.gitignore` reserves `data/*.sqlite`,
-  and `app-config.php` defines `DB_*` constants, but nothing reads them.
+- PHP 8.2+ (8.3 in production), no framework, no Composer.
+- Apache with mod_php in production; PHP's built-in server for local dev.
+- SQLite, one file per module at `storage/db/<module>.sqlite`. Schema changes
+  are `modules/<name>/migrations/NNN_*.sql`, applied automatically once each
+  (tracked with `PRAGMA user_version`).
+- Config from a git-ignored `.env`, parsed by hand in `src/config.php`.
+- No inline scripts and no CDNs: the CSP is `script-src 'self'`.
 
 ## Layout
 
 ```
-app.php             Bootstrap (config, error handling, timezone, session) + homepage HTML/CSS
-app-config.php      Loads .env, defines APP_*, DB_*, *_ROOT constants
-data/
-  projects.json     Project cards shown on the homepage
-  mxml/             ~426 MusicXML files (scales, arpeggios, articulation patterns)
-public/             Web root
-  index.php         Entry point; only requires ../app.php
-  randomizer.php    Scale Randomizer (also serves ../data/mxml files via ?mxml=NAME)
-  drone-app         Drone + Metronome app
-  tierlist.php, css, js, public   Symlinks to the tier list project (see below)
-  uploads/          Git-ignored runtime upload storage
-logs/               Git-ignored; php-error.log is written when APP_DEBUG is false
+public/             Web root: index.php (front controller) and assets/
+  assets/core/      Shared site.css (design tokens, components) and site.js
+  assets/<module>/  Per-module CSS/JS (and vendored libraries)
+src/                Core: bootstrap, config, helpers, Core\* classes, templates
+modules/<name>/     module.php (routes, nav), controllers, views/, migrations/, data/
+storage/            Git-ignored runtime data: db/, uploads/, logs/, backups/
+deploy/             install.sh (server provisioning) and apache-vhost.conf
+dev-server.php      Router script for `php -S`
+serve.bat           Windows shortcut to start the dev server
+projects/drone-app  Original standalone drone app (separate repo, gitlink)
 ```
 
-### MusicXML files
+Every request goes through `public/index.php` -> `Core\App::run()`, which
+starts the session, sends security headers, checks CSRF on POSTs, loads every
+`modules/*/module.php` and dispatches the route. See `src/Core/Modules.php`
+for the module definition format and `CLAUDE.md` for how to add one.
 
-`data/mxml/` holds one file per scale/arpeggio, named like
-`B-flat-minor-harmonic-2-slurred-2-tongued.musicxml` or
-`F-sharp-dom7.musicxml`. It sits outside the web root, so
-`randomizer.php?mxml=<file>` serves it. The handler validates the name against
-`[A-Za-z0-9.-]+\.musicxml`, resolves it with `realpath`, and checks the file is
-directly inside `data/mxml/`.
+## Running locally
 
-## Setup
+The app builds root-absolute URLs, so it must be served from a domain root,
+not from a subfolder of XAMPP's `htdocs`. Use PHP's built-in server:
 
-1. Serve `public/` as the document root (for example with XAMPP).
-2. Create a `.env` in the repo root. All keys are optional:
+```
+serve.bat                    # Windows, http://localhost:8000
+php -S localhost:8000 -t public dev-server.php
+```
+
+1. Create the runtime folders (git ignores their contents):
+   `mkdir storage/db storage/uploads storage/logs`
+2. Optionally create a `.env` in the repo root (all keys optional):
 
    ```
    APP_ENV=local
    APP_DEBUG=true
-   APP_URL=http://localhost
-   DB_HOST=127.0.0.1
-   DB_NAME=
-   DB_USER=
-   DB_PASS=
+   APP_URL=http://localhost:8000
    ```
 
-   With `APP_DEBUG=true` errors display in the browser. Otherwise they are
-   logged to `logs/php-error.log`, so create `logs/` and make it writable.
-3. Open the site. `public/index.php` loads `app.php`.
+   With `APP_DEBUG=true` errors are shown in the browser. Otherwise they are
+   logged to `storage/logs/`.
+
+## Deploying
+
+`deploy/install.sh` provisions an Ubuntu 24.04 server (Apache, PHP, SQLite,
+vhost, PHP limits, permissions, `.env`) and is safe to re-run:
+
+```
+sudo bash /var/www/barrven.com/deploy/install.sh
+```
+
+If run from a terminal it also prompts for a Cloudflare origin certificate and
+key (checks they match) and enables HTTPS on :443; without them it serves HTTP
+only, for Cloudflare "Flexible" SSL. `deploy/apache-vhost.conf` is a copy of
+the live vhost; keep it in sync. On the live server the working tree is the
+site, so edits go live immediately.
 
 ## Notes
 
-- Timezone is hard-coded to `America/New_York` in `app.php`.
-- `public/css`, `public/js`, `public/public` and `public/tierlist.php` are
-  symlinks to `/var/www/html/projects/tierlist/...` on the production server.
-  Git on Windows checks them out as plain text files containing the target
-  path, so the Tier List Maker only works on the server. `/projects` is also
-  git-ignored.
-- Per project convention, all site code (PHP, JS, CSS, HTML) lives in
-  `app.php`, and every PHP file starts with `declare(strict_types=1);`.
-  `public/index.php` stays a bare entry point.
+- Timezone is `America/New_York` (`APP_TIMEZONE` in `src/config.php`).
+- Tier list uploads: images and video are accepted, type-sniffed by content,
+  stored under `storage/uploads/tierlist/<user_id>/` with random names. Upload
+  size limits come from PHP (`upload_max_filesize` / `post_max_size`; 32M/40M
+  as set by `install.sh`).
+- The randomizer's 426 MusicXML files are in `modules/randomizer/data/mxml/`,
+  named like `B-flat-minor-harmonic-2-slurred-2-tongued.musicxml`, and are
+  served by `/randomizer/mxml/<file>` (name restricted by the route and
+  checked with `realpath`).
 - Remote: `git@github.com:barrven/barrven.com.git` (`master`).

@@ -49,7 +49,7 @@ apt-get install -y \
     apache2 \
     php libapache2-mod-php php-cli php-sqlite3 php-mbstring php-xml php-curl \
     sqlite3 \
-    ca-certificates
+    ca-certificates openssl
 
 # --- Apache modules ----------------------------------------------------------
 log "Enabling Apache modules"
@@ -61,6 +61,66 @@ if [[ -e /etc/apache2/mods-enabled/mpm_event.load ]]; then
     a2enmod mpm_prefork >/dev/null
 fi
 a2enmod "php$(php -r 'echo PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION;')" >/dev/null 2>&1 || true
+
+# --- Cloudflare origin certificate -------------------------------------------
+# Prompts on the terminal (/dev/tty), so it also works when the script is piped.
+# Paste the PEM block, ending with its -----END ...----- line. Empty first line skips.
+read_pem() {  # read_pem <silent:0|1> <outfile>
+    local silent="$1" out="$2" line first=1 flags=(-r)
+    [[ $silent == 1 ]] && flags+=(-s)
+    : > "$out"
+    while IFS= read "${flags[@]}" line; do
+        line="${line%$'\r'}"
+        if [[ $first -eq 1 && -z "$line" ]]; then return 1; fi
+        first=0
+        printf '%s\n' "$line" >> "$out"
+        [[ "$line" == -----END* ]] && break
+    done </dev/tty
+    [[ $silent == 1 ]] && echo >&2
+    [[ -s "$out" ]]
+}
+
+ask_pem() {  # ask_pem <label> <path> <silent> <openssl-check...>
+    local label="$1" path="$2" silent="$3"; shift 3
+    local tmp reply
+    if [[ -f "$path" ]]; then
+        read -r -p "$label already exists at $path. Update it? [y/N] " reply </dev/tty || return 0
+        [[ "$reply" =~ ^[Yy]$ ]] || return 0
+    else
+        echo "$label not found at $path."
+    fi
+    tmp="$(mktemp)"
+    while true; do
+        echo "Paste the $label (PEM, including BEGIN/END lines). Press Enter on an empty line to skip:"
+        if ! read_pem "$silent" "$tmp"; then
+            echo "Skipped $label."
+            rm -f "$tmp"; return 0
+        fi
+        if "$@" < "$tmp" >/dev/null 2>&1; then
+            install -D -m "$([[ $silent == 1 ]] && echo 600 || echo 644)" "$tmp" "$path"
+            rm -f "$tmp"
+            echo "Saved $path"
+            return 0
+        fi
+        echo "That doesn't look like a valid $label. Try again." >&2
+    done
+}
+
+if [[ -r /dev/tty ]] && { : </dev/tty; } 2>/dev/null; then
+    log "Cloudflare origin certificate"
+    ask_pem "Cloudflare origin certificate (public)" "$CF_CERT" 0 openssl x509 -noout
+    ask_pem "Cloudflare origin private key" "$CF_KEY" 1 openssl pkey -noout
+    if [[ -f "$CF_CERT" && -f "$CF_KEY" ]]; then
+        cert_pub="$(openssl x509 -in "$CF_CERT" -noout -pubkey 2>/dev/null || true)"
+        key_pub="$(openssl pkey -in "$CF_KEY" -pubout 2>/dev/null || true)"
+        if [[ -z "$cert_pub" || "$cert_pub" != "$key_pub" ]]; then
+            echo "ERROR: the certificate and private key do not match. Fix them and re-run." >&2
+            exit 1
+        fi
+    fi
+else
+    echo "No terminal available: keeping existing Cloudflare cert/key (if any)."
+fi
 
 # --- Virtual host ------------------------------------------------------------
 log "Writing virtual host for $DOMAIN -> $PROJECT_DIR/public"

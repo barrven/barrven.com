@@ -1,11 +1,13 @@
 # barrven.com
 
 Personal PHP website hosting small apps ("modules"): a homepage, a scale
-randomizer, a drone/metronome, and a tier list maker.
+randomizer, a drone/metronome, a tier list maker, and placeholder resume and
+blog pages. See `README.md` for setup and deployment.
 
 ## Stack
 
-- PHP 8.3, no framework, no Composer. Apache (mod_php) on Ubuntu.
+- PHP 8.2+ (8.3 in production), no framework, no Composer. Apache (mod_php) on
+  Ubuntu; PHP's built-in server locally.
 - SQLite, one database file per module (`storage/db/<module>.sqlite`).
 - Config from a git-ignored `.env` (`APP_ENV`, `APP_DEBUG`, `APP_URL`), parsed
   by hand in `src/config.php` into constants.
@@ -30,10 +32,12 @@ randomizer, a drone/metronome, and a tier list maker.
     `HttpException.php`.
   - `templates/layout.php` (the one page shell), `templates/error.php`.
   - `helpers.php`: `e()`, `url()`, `asset()`, `csrf_token()`, `csrf_field()`.
-- `modules/<name>/`: one folder per module.
+- `modules/<name>/`: one folder per module (`home`, `tierlist`, `drone`,
+  `randomizer`, `resume`, `blog`).
   - `module.php` returns its definition: title, description, nav, url,
     project flag, order, routes, redirects (format documented in
     `src/Core/Modules.php`).
+  - `data/` holds module data (e.g. randomizer's 426 MusicXML files).
   - Controller classes (namespace `Modules\<Name>\`, autoloaded from this
     folder), `views/`, `migrations/NNN_*.sql`, `data/`, `docs/`.
 - `storage/`: git-ignored, not web-accessible. `db/`, `uploads/<module>/`,
@@ -42,6 +46,14 @@ randomizer, a drone/metronome, and a tier list maker.
   (`/etc/apache2/sites-available/000-default-le-ssl.conf`). Apache rewrites
   every request that isn't a real file under `public/` to `/index.php`.
   Keep the copy in sync if the vhost changes.
+- `deploy/install.sh`: idempotent Ubuntu 24.04 provisioning (Apache, PHP,
+  SQLite, vhost, PHP limits, permissions, `.env`). From a terminal it prompts
+  for a Cloudflare origin cert/key and enables HTTPS on :443.
+- `dev-server.php` + `serve.bat`: local dev via `php -S localhost:8000 -t
+  public dev-server.php`. The app uses root-absolute URLs, so it can't be
+  served from a subfolder of XAMPP's `htdocs`. On a fresh checkout create
+  `storage/db`, `storage/uploads` and `storage/logs` first (nothing creates
+  them; `install.sh` does on the server).
 - `projects/drone-app/`: a separate git repo (`barrven/drone-app`) embedded as
   a gitlink. It's the drone's original standalone version. The live drone is
   `modules/drone` + `public/assets/drone`, split out of it.
