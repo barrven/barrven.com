@@ -22,6 +22,43 @@ final class Content
         return self::load('experience.json', 'experience');
     }
 
+    /**
+     * Resolve a skill's links into display data. In skills.json:
+     *   "jobs":       list of job ids (experience.json "id")
+     *   "paragraphs": list of {"job": <job id>, "duty": <0-based index into that job's duties>}
+     *   "keywords":   list of strings (for the later automatic match search)
+     * Unknown ids / indexes are dropped silently.
+     *
+     * @return array{jobs:list<array{id:string,title:string,company:string}>,paragraphs:list<array{job:string,title:string,text:string}>,keywords:list<string>}
+     */
+    public static function skillLinks(array $skill): array
+    {
+        $byId = [];
+        foreach (self::experience() as $job) {
+            if (isset($job['id'])) {
+                $byId[$job['id']] = $job;
+            }
+        }
+
+        $jobs = [];
+        foreach ($skill['jobs'] ?? [] as $id) {
+            if (isset($byId[$id])) {
+                $jobs[] = ['id' => $id, 'title' => $byId[$id]['title'], 'company' => $byId[$id]['company']];
+            }
+        }
+
+        $paragraphs = [];
+        foreach ($skill['paragraphs'] ?? [] as $ref) {
+            $job = $byId[$ref['job'] ?? ''] ?? null;
+            $text = $job['duties'][$ref['duty'] ?? -1] ?? null;
+            if ($job !== null && $text !== null) {
+                $paragraphs[] = ['job' => $ref['job'], 'title' => $job['title'], 'text' => $text];
+            }
+        }
+
+        return ['jobs' => $jobs, 'paragraphs' => $paragraphs, 'keywords' => array_values($skill['keywords'] ?? [])];
+    }
+
     /** Distinct values of a skill field, for the filter dropdowns. */
     public static function skillValues(string $field): array
     {

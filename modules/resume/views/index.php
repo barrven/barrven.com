@@ -20,7 +20,7 @@ $experience = Content::experience();
                     <option value="">Any</option>
                     <option value="5">5</option>
                     <?php foreach ([4, 3, 2, 1] as $n) : ?>
-                        <option value="<?= $n ?>"><?= $n ?> &amp; up</option>
+                        <option value="<?= $n ?>"><?= $n ?>+</option>
                     <?php endforeach; ?>
                 </select>
             </div>
@@ -48,6 +48,12 @@ $experience = Content::experience();
             </button>
         </div>
 
+        <div class="skill-body">
+        <div class="skill-key" role="img" aria-label="Colour key: rating from 5 (top) to 1 (bottom)">
+            <span class="skill-key-label">5</span>
+            <span class="skill-key-bar"></span>
+            <span class="skill-key-label">1</span>
+        </div>
         <ul class="skill-list" id="skill-list">
             <?php foreach ($skills as $i => $s) : ?>
                 <li class="skill-item" data-i="<?= (int) $i ?>">
@@ -56,17 +62,19 @@ $experience = Content::experience();
                         data-rating="<?= (int) $s['rating'] ?>"
                         data-type="<?= e($s['type']) ?>"
                         data-category="<?= e($s['category']) ?>"
-                        data-description="<?= e($s['description']) ?>"><?= e($s['title']) ?></button>
+                        data-description="<?= e($s['description']) ?>"
+                        data-links="<?= e(json_encode(Content::skillLinks($s), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)) ?>"><?= e($s['title']) ?></button>
                 </li>
             <?php endforeach; ?>
         </ul>
+        </div>
         <p class="muted skill-empty" id="skill-empty" hidden>No skills match those filters.</p>
     </div>
 
     <div class="card resume-block" id="experience">
         <div class="resume-head"><h2>Work Experience</h2></div>
         <?php foreach ($experience as $job) : ?>
-            <article class="job">
+            <article class="job" id="job-<?= e($job['id']) ?>">
                 <div class="job-row job-title">
                     <h3><?= e($job['title']) ?></h3>
                     <span class="job-dates"><?= e(Content::month($job['start'])) ?> – <?= e(Content::month($job['end'] ?? null)) ?></span>
@@ -94,11 +102,23 @@ $experience = Content::experience();
             <h2 id="skill-dialog-title"></h2>
             <button type="button" class="dialog-close" data-close-dialog aria-label="Close">&times;</button>
         </div>
-        <p class="skill-desc muted" id="skill-dialog-desc" hidden></p>
-        <table class="skill-table">
-            <tr><th scope="row">Rating (1-5)</th><td id="skill-dialog-rating"></td></tr>
-            <tr><th scope="row">Skill (hard/soft)</th><td id="skill-dialog-type"></td></tr>
-            <tr><th scope="row">Category</th><td id="skill-dialog-category"></td></tr>
-        </table>
+        <div class="skill-meta">
+            <span class="skill-rating" id="skill-dialog-rating" role="img"></span>
+            <span class="chip" id="skill-dialog-type"></span>
+            <span class="chip" id="skill-dialog-category"></span>
+        </div>
+        <p class="skill-desc" id="skill-dialog-desc" hidden></p>
+        <section class="skill-sec" id="skill-dialog-jobs" hidden>
+            <h3>Used in</h3>
+            <ul class="skill-jobs"></ul>
+        </section>
+        <section class="skill-sec" id="skill-dialog-paras" hidden>
+            <h3>In practice</h3>
+            <ul class="skill-paras"></ul>
+        </section>
+        <section class="skill-sec" id="skill-dialog-keywords" hidden>
+            <h3>Keywords</h3>
+            <ul class="skill-kw"></ul>
+        </section>
     </div>
 </div>

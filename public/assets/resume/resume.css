@@ -47,15 +47,39 @@
     background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-pill);
     padding: .3rem .8rem; font-size: .9rem;
 }
-/* Level colour: solid fills sampled along the site gradient, teal/cyan (high) to violet to pink (low). */
-.skill-pill { --pink: #f472b6; transition: border-color .2s, filter .2s; }
+/* Level colour: solid fills sampled along the site gradient, cyan (high) to violet to pink (low). */
+.resume {
+    --lvl-5: var(--accent);
+    --lvl-4: color-mix(in srgb, var(--accent) 60%, var(--accent-2));
+    --lvl-3: var(--accent-2);
+    --lvl-2: color-mix(in srgb, var(--accent-2) 55%, #f472b6);
+    --lvl-1: #f472b6;
+}
+/* Colour key: vertical bar left of the pills, stretching to the list's height. */
+.skill-body { display: flex; gap: .9rem; align-items: stretch; }
+.skill-body .skill-list { flex: 1; min-width: 0; align-content: flex-start; }
+.skill-key { display: flex; flex-direction: column; align-items: center; gap: .3rem; flex: none; font-size: .75rem; color: var(--text-dim); }
+.skill-key-bar {
+    flex: 1; width: 6px; min-height: 3rem; border-radius: var(--radius-pill);
+    background: linear-gradient(to bottom, var(--lvl-5), var(--lvl-4), var(--lvl-3), var(--lvl-2), var(--lvl-1));
+}
+.skill-pill { transition: transform .15s ease, box-shadow .15s ease; }
 .skill-pill[data-rating] { color: var(--on-accent); border-color: transparent; font-weight: 500; background: var(--lvl); }
-.skill-pill[data-rating="5"] { --lvl: var(--accent); }
-.skill-pill[data-rating="4"] { --lvl: color-mix(in srgb, var(--accent) 60%, var(--accent-2)); }
-.skill-pill[data-rating="3"] { --lvl: var(--accent-2); }
-.skill-pill[data-rating="2"] { --lvl: color-mix(in srgb, var(--accent-2) 55%, var(--pink)); }
-.skill-pill[data-rating="1"] { --lvl: var(--pink); }
-.skill-pill:hover { filter: brightness(1.15); }
+.skill-pill[data-rating="5"] { --lvl: var(--lvl-5); }
+.skill-pill[data-rating="4"] { --lvl: var(--lvl-4); }
+.skill-pill[data-rating="3"] { --lvl: var(--lvl-3); }
+.skill-pill[data-rating="2"] { --lvl: var(--lvl-2); }
+.skill-pill[data-rating="1"] { --lvl: var(--lvl-1); }
+/* Hover keeps the fill untouched: lift and add a ring in the pill's own colour. */
+.skill-pill:hover { transform: translateY(-2px); box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--lvl, var(--accent)); }
+
+/* Rating dropdown: options and the closed select take the level colours. */
+select[data-filter="rating"] option { background: var(--surface-2); color: var(--text); }
+select[data-filter="rating"] option[value="5"], select[data-filter="rating"][data-level="5"] { background: var(--lvl-5); color: var(--on-accent); }
+select[data-filter="rating"] option[value="4"], select[data-filter="rating"][data-level="4"] { background: var(--lvl-4); color: var(--on-accent); }
+select[data-filter="rating"] option[value="3"], select[data-filter="rating"][data-level="3"] { background: var(--lvl-3); color: var(--on-accent); }
+select[data-filter="rating"] option[value="2"], select[data-filter="rating"][data-level="2"] { background: var(--lvl-2); color: var(--on-accent); }
+select[data-filter="rating"] option[value="1"], select[data-filter="rating"][data-level="1"] { background: var(--lvl-1); color: var(--on-accent); }
 
 .job { padding: 1rem 0; border-top: 1px solid var(--border); }
 .job:first-of-type { border-top: 0; padding-top: 0; }
@@ -66,8 +90,28 @@
 .job-duties { margin: .25rem 0 0; padding-left: 1.2rem; }
 .job-duties li { margin-bottom: .4rem; }
 
-.skill-table { width: 100%; border-collapse: collapse; }
-.skill-table th, .skill-table td { padding: .5rem .6rem; border-top: 1px solid var(--border); text-align: left; }
-.skill-table th { font-weight: 500; color: var(--text-dim); width: 50%; }
+/* Skill dialog: meta row (rating dots + chips), description, linked sections. */
+.skill-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: 1rem; }
+.skill-rating { display: inline-flex; gap: 4px; margin-right: .25rem; --lvl: var(--lvl-5); }
+.skill-rating[data-rating="4"] { --lvl: var(--lvl-4); }
+.skill-rating[data-rating="3"] { --lvl: var(--lvl-3); }
+.skill-rating[data-rating="2"] { --lvl: var(--lvl-2); }
+.skill-rating[data-rating="1"] { --lvl: var(--lvl-1); }
+.skill-rating i { width: 10px; height: 10px; border-radius: 50%; background: var(--surface-2); border: 1px solid var(--border); }
+.skill-rating i.on { background: var(--lvl); border-color: transparent; }
+.chip {
+    display: inline-block; padding: .15rem .65rem; font-size: .8rem; line-height: 1.4;
+    color: var(--text-dim); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-pill);
+}
+a.chip-link { color: var(--text); text-decoration: none; }
+a.chip-link:hover { border-color: var(--accent); color: var(--accent); }
 .skill-desc { margin: 0 0 1rem; }
+.skill-sec { margin-top: 1rem; padding-top: .75rem; border-top: 1px solid var(--border); }
+.skill-sec h3 { margin: 0 0 .5rem; font-size: .75rem; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--text-dim); }
+.skill-sec ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .4rem; }
+.skill-paras { flex-direction: column; flex-wrap: nowrap; gap: .6rem; }
+.skill-paras li { padding-left: .75rem; border-left: 2px solid var(--accent); font-size: .9rem; }
+.skill-paras a { color: var(--text); text-decoration: none; }
+.skill-paras a:hover { color: var(--accent); }
+.skill-paras .muted { display: block; font-size: .8rem; margin-top: .15rem; }
 .job-note { margin: .5rem 0 0; font-size: .9rem; color: var(--text-dim); overflow-wrap: anywhere; }

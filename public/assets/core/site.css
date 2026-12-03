@@ -39,7 +39,12 @@
 /* ---- Base ---- */
 *, *::before, *::after { box-sizing: border-box; }
 
-html { scroll-behavior: smooth; }
+html {
+    scroll-behavior: smooth;
+    /* Reserve scrollbar space so the header doesn't shift between pages that
+       do and don't scroll. */
+    scrollbar-gutter: stable;
+}
 
 body {
     margin: 0;

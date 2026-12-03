@@ -1,6 +1,7 @@
 {
     "experience": [
         {
+            "id": "tech-support-analyst",
             "title": "Technical Support Analyst",
             "company": "DRIAS International Ltd",
             "location": "Mississauga, ON",
@@ -18,6 +19,7 @@
             "description": ""
         },
         {
+            "id": "help-desk-technician",
             "title": "Help Desk Technician",
             "company": "DRIAS International Ltd",
             "location": "Mississauga, ON",
@@ -31,6 +33,7 @@
             "description": ""
         },
         {
+            "id": "it-tutor",
             "title": "Information Technology Tutor",
             "company": "George Brown College",
             "location": "Toronto, ON",
@@ -44,6 +47,7 @@
             "description": "Web profile for Mobihelp: https://gbc.mobihelp.ca/app/user/profile/283"
         },
         {
+            "id": "english-tutor",
             "title": "English Tutor",
             "company": "George Brown College",
             "location": "Toronto, ON",
@@ -57,6 +61,7 @@
             "description": ""
         },
         {
+            "id": "media-administrator",
             "title": "Media Administrator",
             "company": "OMD Media",
             "location": "Toronto, ON",
@@ -70,6 +75,7 @@
             "description": ""
         },
         {
+            "id": "music-teacher",
             "title": "Music Teacher",
             "company": "Cosmo Music",
             "location": "Richmond Hill, ON",

@@ -5,259 +5,370 @@
             "rating": 4,
             "type": "hard",
             "category": "Administrative",
-            "description": ""
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": []
         },
         {
             "title": "Azure Active Directory",
             "rating": 3,
             "type": "hard",
             "category": "Administrative",
-            "description": ""
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": []
         },
         {
             "title": "MS Exchange Admin",
             "rating": 3,
             "type": "hard",
             "category": "Administrative",
-            "description": ""
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": []
         },
         {
             "title": "Windows 10",
             "rating": 5,
             "type": "hard",
             "category": "Technical",
-            "description": ""
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": []
         },
         {
             "title": "Windows 11",
             "rating": 5,
             "type": "hard",
             "category": "Technical",
-            "description": ""
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": []
         },
         {
             "title": "Windows Server",
             "rating": 2,
             "type": "hard",
             "category": "Technical",
-            "description": ""
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": []
         },
         {
             "title": "MS Teams support",
             "rating": 4,
             "type": "hard",
             "category": "Technical",
-            "description": ""
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": []
         },
         {
             "title": "VOIP support",
             "rating": 3,
             "type": "hard",
             "category": "Technical",
-            "description": ""
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": []
         },
         {
             "title": "Desktop support",
             "rating": 4,
             "type": "hard",
             "category": "Technical",
-            "description": ""
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": []
         },
         {
             "title": "Remote support",
             "rating": 4,
             "type": "hard",
             "category": "Technical",
-            "description": ""
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": []
         },
         {
             "title": "Mobile Device Management",
             "rating": 3,
             "type": "hard",
             "category": "Administrative",
-            "description": ""
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": []
         },
         {
             "title": "IT Asset Management",
             "rating": 3,
             "type": "hard",
             "category": "Administrative",
-            "description": ""
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": []
         },
         {
             "title": "Documentation",
             "rating": 5,
             "type": "hard",
             "category": "Communication",
-            "description": ""
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": []
         },
         {
             "title": "Training",
             "rating": 4,
             "type": "soft",
             "category": "Communication",
-            "description": ""
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": []
         },
         {
             "title": "Onboarding",
             "rating": 4,
             "type": "soft",
             "category": "Administrative",
-            "description": ""
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": []
         },
         {
             "title": "Offboarding",
             "rating": 4,
             "type": "soft",
             "category": "Administrative",
-            "description": ""
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": []
         },
         {
             "title": "JIRA Ticketing",
             "rating": 4,
             "type": "hard",
             "category": "Operational",
-            "description": ""
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": []
         },
         {
             "title": "ITIL Service Knowledge",
             "rating": 3,
             "type": "hard",
             "category": "Administrative",
-            "description": ""
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": []
         },
         {
             "title": "Troubleshooting",
             "rating": 4,
             "type": "hard",
             "category": "Technical",
-            "description": ""
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": []
         },
         {
             "title": "Process Improvement",
             "rating": 4,
             "type": "soft",
             "category": "Analytical",
-            "description": ""
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": []
         },
         {
             "title": "Communication",
             "rating": 5,
             "type": "soft",
             "category": "Communication",
-            "description": ""
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": []
         },
         {
             "title": "Collaboration",
             "rating": 4,
             "type": "soft",
             "category": "Communication",
-            "description": ""
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": []
         },
         {
             "title": "TCP/IP",
             "rating": 4,
             "type": "hard",
             "category": "Technical",
-            "description": ""
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": []
         },
         {
             "title": "DHCP",
             "rating": 3,
             "type": "hard",
             "category": "Technical",
-            "description": ""
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": []
         },
         {
             "title": "DNS",
             "rating": 3,
             "type": "hard",
             "category": "Technical",
-            "description": ""
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": []
         },
         {
             "title": "PowerShell",
             "rating": 5,
             "type": "hard",
             "category": "Technical",
-            "description": ""
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": []
         },
         {
             "title": "Python",
             "rating": 5,
             "type": "hard",
             "category": "Technical",
-            "description": ""
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": []
         },
         {
             "title": "Java",
             "rating": 3,
             "type": "hard",
             "category": "Technical",
-            "description": ""
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": []
         },
         {
             "title": "JavaScript",
             "rating": 5,
             "type": "hard",
             "category": "Technical",
-            "description": ""
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": []
         },
         {
             "title": "HTML",
             "rating": 4,
             "type": "hard",
             "category": "Technical",
-            "description": ""
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": []
         },
         {
             "title": "CSS",
             "rating": 4,
             "type": "hard",
             "category": "Technical",
-            "description": ""
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": []
         },
         {
             "title": "PHP",
             "rating": 4,
             "type": "hard",
             "category": "Technical",
-            "description": ""
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": []
         },
         {
             "title": "VBA",
             "rating": 4,
             "type": "hard",
             "category": "Technical",
-            "description": ""
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": []
         },
         {
             "title": "Automation",
             "rating": 4,
             "type": "hard",
             "category": "Technical",
-            "description": ""
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": []
         },
         {
             "title": "Shell scripting",
             "rating": 4,
             "type": "hard",
             "category": "Technical",
-            "description": ""
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": []
         },
         {
             "title": "SQL",
             "rating": 2,
             "type": "hard",
             "category": "Technical",
-            "description": ""
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": []
         },
         {
             "title": "SQL Server",
             "rating": 1,
             "type": "hard",
             "category": "Technical",
-            "description": ""
+            "description": "",
+            "keywords": [],
+            "jobs": [],
+            "paragraphs": []
         }
     ]
 }
