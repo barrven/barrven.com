@@ -105,9 +105,15 @@ final class Controller
 
         $list = $this->store->ownedList((int) $params['id'], $user['id']);
 
+        // The list is locked while a Final Showdown runs; send editors to its room
+        if ($this->store->openShowdownCode((int) $list['list_id']) !== null) {
+            return Response::redirect('/tierlist/lists/' . (int) $list['list_id'] . '/showdown');
+        }
+
         return View::page('tierlist', 'editor', [
             'user' => $user,
             'list' => $list,
+            'results' => (new ShowdownStore())->latestResultsForList((int) $list['list_id']),
         ], [
             'title' => $list['list_name'],
             'styles' => self::STYLES,
@@ -165,6 +171,7 @@ final class Controller
         $this->guardUploadSize();
 
         $list = $this->store->ownedList((int) $params['id'], $user['id']);
+        $this->store->assertUnlocked((int) $list['list_id']);
         $result = $this->storeUploads((int) $list['list_id'], $user['id']);
 
         return Response::json(['success' => true, 'list_id' => (int) $list['list_id']] + $result);
@@ -197,8 +204,11 @@ final class Controller
             return Response::json(['unchanged' => true]);
         }
 
+        $showdown = $this->store->openShowdownCode((int) $list['list_id']) !== null
+            ? url('/tierlist/lists/' . (int) $list['list_id'] . '/showdown') : null;
+
         return Response::json($this->store->tierData((int) $list['list_id'])
-            + ['list_name' => $list['list_name'], 'rev' => $rev]);
+            + ['list_name' => $list['list_name'], 'rev' => $rev, 'showdown_url' => $showdown]);
     }
 
     public function listLists(): Response
@@ -260,7 +270,13 @@ final class Controller
             throw new HttpException(404, 'File not found');
         }
 
-        $path = Store::uploadDir($user['id']) . '/' . $name;
+        return self::mediaResponse($user['id'], $name);
+    }
+
+    /** Streams an upload from a user's folder (already authorised by the caller). */
+    public static function mediaResponse(int $ownerId, string $name): Response
+    {
+        $path = Store::uploadDir($ownerId) . '/' . basename($name);
         $mime = is_file($path) ? Upload::detectType($path) : null;
 
         // Only ever serve types a browser renders as plain media

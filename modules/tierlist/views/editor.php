@@ -4,6 +4,7 @@ declare(strict_types=1);
 /**
  * @var array{id: int, username: string} $user
  * @var array{list_id: int, list_name: string} $list
+ * @var array{top: list<array>, others: list<array>}|null $results  latest Final Showdown results
  */
 $listId = (int) $list['list_id'];
 ?>
@@ -11,12 +12,18 @@ $listId = (int) $list['list_id'];
      data-api-base="<?= e(url('/tierlist/api/lists/' . $listId)) ?>"
      data-file-base="<?= e(url('/tierlist/files')) ?>">
 
+    <p class="eyebrow">Tier List Maker</p>
+
+    <?php if ($results !== null): ?>
+        <?= \Core\View::render('tierlist', '_results', ['results' => $results, 'fileBase' => url('/tierlist/files')]) ?>
+    <?php endif; ?>
+
     <div class="tierlist-toolbar">
         <div>
-            <p class="eyebrow">Tier List Maker</p>
             <h1 class="page-title" id="listTitle"><?= e($list['list_name']) ?></h1>
         </div>
         <div class="btn-row">
+            <button type="button" id="showdownBtn" class="btn btn-sm silver-shimmer">Final Showdown</button>
             <button type="button" id="renameBtn" class="btn btn-secondary btn-sm">Rename list</button>
             <button type="button" id="resetBtn" class="btn btn-secondary btn-sm">Reset tiers</button>
             <a class="btn btn-secondary btn-sm" href="<?= e(url('/tierlist')) ?>">Back to <?= e($user['username']) ?>'s lists</a>

@@ -254,3 +254,86 @@
     #modalMediaContainer img,
     #modalMediaContainer video { min-height: 200px; }
 }
+
+/* .btn comes later in site.css and would win over .silver-shimmer, so re-assert it */
+.btn.silver-shimmer {
+    background: var(--silver-gradient);
+    background-size: 250% 250%;
+    animation: silver-shimmer 4s ease-in-out infinite;
+    box-shadow: inset 0 1px 1px #ffffffaa, inset 0 -1px 2px #00000066;
+}
+.btn.silver-shimmer:hover {
+    animation-duration: 1.5s;
+    transform: scale(1.06);
+    box-shadow: 0 0 12px 2px #dfe6f0aa, inset 0 1px 1px #ffffffcc, inset 0 -1px 2px #00000066;
+}
+@media (prefers-reduced-motion: reduce) {
+    .btn.silver-shimmer, .btn.silver-shimmer:hover { animation: none; }
+}
+
+/* ---- Final Showdown ---- */
+.showdown { display: grid; gap: 20px; }
+.showdown .tierlist-toolbar { margin-bottom: 0; }
+.showdown-heading { margin: 0 0 12px; font-size: 1.25rem; }
+.showdown-subheading { margin: 24px 0 12px; font-size: 1rem; color: var(--text-dim); }
+
+.showdown-code { text-align: center; }
+.showdown-code-value {
+    margin: 4px 0 12px;
+    font-size: clamp(2.5rem, 8vw, 4.5rem);
+    font-weight: 800;
+    letter-spacing: 0.25em;
+    padding-left: 0.25em;   /* balances the trailing letter-spacing */
+    background: var(--silver-gradient);
+    background-size: 250% 250%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: silver-shimmer 4s ease-in-out infinite;
+    user-select: all;
+}
+.showdown-code-input { text-transform: uppercase; letter-spacing: 0.2em; font-weight: 700; }
+
+.showdown-columns { display: grid; gap: 20px; grid-template-columns: minmax(220px, 1fr) 2fr; align-items: start; }
+@media (max-width: 720px) { .showdown-columns { grid-template-columns: 1fr; } }
+
+.showdown-voters { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.showdown-voters .is-done { color: var(--success); }
+.showdown-voters .is-pending { color: var(--text-dim); }
+
+.showdown-items { display: flex; flex-wrap: wrap; gap: 8px; }
+.showdown-items .showdown-media { width: 96px; height: 96px; }
+.showdown-media { object-fit: cover; border-radius: var(--radius-sm); background: var(--surface-2); display: block; }
+
+/* Voting */
+.showdown-rank-list { list-style: none; margin: 16px 0; padding: 0; display: grid; gap: 10px; }
+.showdown-rank-item {
+    display: flex; align-items: center; gap: 14px;
+    padding: 8px 12px; background: var(--surface-2); border-radius: var(--radius-sm);
+}
+.showdown-rank-num { font-weight: 800; font-size: 1.25rem; width: 1.5rem; text-align: center; color: var(--text-dim); }
+.showdown-rank-item .showdown-media { width: 120px; height: 90px; }
+.showdown-rank-btns { margin-left: auto; display: flex; gap: 6px; }
+
+/* Results */
+.showdown-results { margin: 0 0 28px; padding: 20px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.showdown-podium { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.showdown-place, .showdown-other { position: relative; margin: 0; text-align: center; }
+.showdown-place .showdown-media { width: 100%; aspect-ratio: 1; border: 3px solid var(--border); }
+.showdown-place figcaption, .showdown-other figcaption { margin-top: 6px; color: var(--text-dim); font-size: 0.9rem; }
+.showdown-rank {
+    position: absolute; top: 8px; left: 8px; z-index: 1;
+    padding: 2px 10px; border-radius: var(--radius-pill);
+    font-weight: 800; background: var(--bg); color: var(--text);
+}
+.showdown-place-gold .showdown-media { border-color: #f5c542; box-shadow: 0 0 18px -4px #f5c542aa; }
+.showdown-place-silver .showdown-media { border-color: #c4c9d2; }
+.showdown-place-bronze .showdown-media { border-color: #c98a55; }
+.showdown-place-gold .showdown-rank { background: #f5c542; color: var(--on-accent); }
+.showdown-place-silver .showdown-rank { background: #c4c9d2; color: var(--on-accent); }
+.showdown-place-bronze .showdown-rank { background: #c98a55; color: var(--on-accent); }
+
+.showdown-others { display: flex; flex-wrap: wrap; gap: 12px; }
+.showdown-other { width: 110px; }
+.showdown-other .showdown-media { width: 110px; height: 110px; }
+.showdown-other .showdown-rank { font-size: 0.8rem; padding: 0 8px; }

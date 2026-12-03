@@ -62,6 +62,12 @@
     function applyServerState(data) {
         lastRev = data.rev || null;
 
+        // A Final Showdown started (here or in another tab): the list is locked
+        if (data.showdown_url) {
+            window.location.href = data.showdown_url;
+            return true;
+        }
+
         if (data.list_name && data.list_name !== listTitle.textContent) {
             document.title = document.title.replace(listTitle.textContent, data.list_name);
             listTitle.textContent = data.list_name;
@@ -134,6 +140,10 @@
                 }
             });
             lastRev = data.rev || null;
+            if (data.showdown_url) {
+                window.location.href = data.showdown_url;
+                return;
+            }
         } catch (error) {
             console.error('Error loading tier data:', error);
             alert('Could not load this list: ' + error.message);
@@ -439,6 +449,23 @@
             renameError.hidden = false;
         }
         submit.disabled = false;
+    });
+
+    document.getElementById('showdownBtn').addEventListener('click', async function () {
+        var count = tierArrays.S.length;
+        if (count < 2) {
+            alert('Put at least 2 items in the S tier to start a Final Showdown.');
+            return;
+        }
+        if (!confirm('Start a Final Showdown with the ' + count + ' items in S tier? ' +
+            'The list is locked from editing until it ends.')) return;
+
+        try {
+            var result = await site.postJson(API + '/showdown/start');
+            window.location.href = result.url;
+        } catch (error) {
+            alert(error.message);
+        }
     });
 
     document.getElementById('resetBtn').addEventListener('click', resetTierData);

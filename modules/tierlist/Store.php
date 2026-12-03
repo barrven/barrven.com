@@ -82,6 +82,7 @@ final class Store
     public function renameList(int $listId, int $userId, string $name): void
     {
         $this->ownedList($listId, $userId);
+        $this->assertUnlocked($listId);
 
         $stmt = $this->db->prepare('UPDATE lists SET list_name = ? WHERE list_id = ? AND user_id = ?');
         $stmt->execute([$name, $listId, $userId]);
@@ -91,6 +92,7 @@ final class Store
     public function deleteList(int $listId, int $userId): void
     {
         $this->ownedList($listId, $userId);
+        $this->assertUnlocked($listId);
         $files = $this->fileNames($listId);
 
         $stmt = $this->db->prepare('DELETE FROM lists WHERE list_id = ? AND user_id = ?');
@@ -120,6 +122,7 @@ final class Store
     public function deleteFiles(int $listId, int $userId, array $fileNames): int
     {
         $this->ownedList($listId, $userId);
+        $this->assertUnlocked($listId);
         $fileNames = array_values(array_intersect($this->fileNames($listId), $fileNames));
         if ($fileNames === []) {
             return 0;
@@ -166,6 +169,7 @@ final class Store
     /** @param array<string, list<string>> $tierData tier letter => file names */
     public function saveTiers(int $listId, array $tierData): int
     {
+        $this->assertUnlocked($listId);
         $stmt = $this->db->prepare('UPDATE list_files SET file_tier = ? WHERE list_id = ? AND file_name = ?');
         $updated = 0;
 
@@ -187,6 +191,26 @@ final class Store
         return $updated;
     }
 
+    // ---- Final Showdown lock ----
+
+    /** Room code of the list's open Final Showdown, or null. */
+    public function openShowdownCode(int $listId): ?string
+    {
+        $stmt = $this->db->prepare("SELECT room_code FROM showdowns WHERE list_id = ? AND status = 'open'");
+        $stmt->execute([$listId]);
+        $code = $stmt->fetchColumn();
+
+        return $code === false ? null : (string) $code;
+    }
+
+    /** Lists can't be changed while a Final Showdown is running over them. */
+    public function assertUnlocked(int $listId): void
+    {
+        if ($this->openShowdownCode($listId) !== null) {
+            throw new HttpException(409, 'A Final Showdown is in progress. The list cannot be edited until it ends.');
+        }
+    }
+
     // ---- Change detection (multi-instance sync) ----
 
     /**
@@ -202,7 +226,8 @@ final class Store
         );
         $stmt->execute([$listId]);
 
-        return md5(json_encode($stmt->fetchAll(PDO::FETCH_NUM)));
+        // The showdown code is included so editors notice one starting or ending
+        return md5(json_encode([$stmt->fetchAll(PDO::FETCH_NUM), $this->openShowdownCode($listId)]));
     }
 
     /** Fingerprint of a user's set of lists (ids and names), for the dashboard. */
@@ -213,6 +238,7 @@ final class Store
 
     public function resetTiers(int $listId): void
     {
+        $this->assertUnlocked($listId);
         $stmt = $this->db->prepare('UPDATE list_files SET file_tier = NULL WHERE list_id = ?');
         $stmt->execute([$listId]);
     }
