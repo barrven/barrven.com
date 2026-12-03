@@ -38,7 +38,6 @@ storage/            Git-ignored runtime data: db/, uploads/, logs/, backups/
 deploy/             install.sh (server/dev setup) and apache-vhost.conf
 dev-server.php      Router script for `php -S`
 serve.sh            Cross-platform bash script to start the dev server (finds PHP 8.2+)
-projects/drone-app  Original standalone drone app (separate repo, gitlink)
 ```
 
 Every request goes through `public/index.php` -> `Core\App::run()`, which

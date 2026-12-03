@@ -6,7 +6,7 @@ declare(strict_types=1);
 <section>
     <p class="eyebrow">Code</p>
     <h1>Projects</h1>
-    <p class="lede">Here are some fun things I made that are also maybe useful.</p>
+    <p class="lede">Here are some fun things I made.</p>
 
     <?php if ($projects === []): ?>
         <p class="lede">No projects listed yet.</p>
@@ -33,7 +33,7 @@ $olderProjects = [
 ];
 ?>
 <section class="older-projects">
-    <h2>Older projects</h2>
+    <h2>Older projects (2020 - 2022)</h2>
     <p class="lede">Early front-end practice projects, built with plain HTML, CSS and JavaScript.</p>
 
     <div class="card-grid">
@@ -57,7 +57,7 @@ $olderProjects = [
 <?php
 $demos = [
     [
-        'title' => 'RSVP Form',
+        'title' => 'RSVP Form (2023)',
         'intro' => null,
         'items' => [
             'Access invitation with a four-digit code',
@@ -70,7 +70,7 @@ $demos = [
         'video' => 'iV9a8iK1_fg',
     ],
     [
-        'title' => 'Expense Tracker Using Python and Tkinter GUI',
+        'title' => 'Expense Tracker Using Python and Tkinter GUI (2020)',
         'intro' => null,
         'items' => [
             'Enter and store expenses per category per month',
@@ -85,7 +85,7 @@ $demos = [
         'video' => 'oZlvMcfwYgU',
     ],
     [
-        'title' => 'Client Notification Manager',
+        'title' => 'Client Notification Manager (2019)',
         'intro' => [
             'This app could be used to notify clients about due dates that could be monthly, quarterly or annually. This application keeps track of clients and notifications that are assigned to them. It sets a schedule for each client and can send an automatic notification, either email or SMS on the appropriate date',
             'This application has the following modules:',
@@ -117,14 +117,14 @@ $demos = [
         'video' => 'gXufhSRqsBc',
     ],
     [
-        'title' => 'React CRUD With Springboot API',
+        'title' => 'React CRUD With Springboot API (2021)',
         'intro' => ['Simple CRUD app with Bootstrap styling that uses rest API running with Springboot and SQL.'],
         'items' => [],
         'repo' => 'https://github.com/barrven/101189284_lab_assignment_1',
         'video' => '4s-neuKYrZ4',
     ],
     [
-        'title' => 'Points of Interest Android App',
+        'title' => 'Points of Interest Android App (2021)',
         'intro' => null,
         'items' => [
             'Create Retrieve, Update and Delete information about points on a map, and people in your team',

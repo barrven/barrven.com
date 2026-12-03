@@ -33,7 +33,7 @@ data-driven resume page, and a Markdown-backed blog. See `README.md` for setup a
     `HttpException.php`.
   - `templates/layout.php` (the one page shell), `templates/error.php`.
   - `helpers.php`: `e()`, `url()`, `asset()`, `csrf_token()`, `csrf_field()`.
-- `modules/<name>/`: one folder per module (`home`, `tierlist`, `drone`,
+- `modules/<name>/`: one folder per module (`home`, `projects`, `tierlist`, `drone`,
   `randomizer`, `quiz`, `resume`, `blog`). `modules/quiz` has its own
   `CLAUDE.md`, `docs/` and `tests/run.php`.
   - `module.php` returns its definition: title, description, nav, url,
@@ -68,9 +68,6 @@ data-driven resume page, and a Markdown-backed blog. See `README.md` for setup a
   which creates `storage/{db,uploads,logs}` and runs `php -S localhost:8000
   -t public dev-server.php`. The app uses root-absolute URLs, so it can't be
   served from a subfolder of XAMPP's `htdocs`.
-- `projects/drone-app/`: a separate git repo (`barrven/drone-app`) embedded as
-  a gitlink. It's the drone's original standalone version. The live drone is
-  `modules/drone` + `public/assets/drone`, split out of it.
 
 ## Adding a module
 
