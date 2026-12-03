@@ -113,12 +113,17 @@ a.chip-link:hover { border-color: var(--accent); color: var(--accent); }
 .resume-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
 .resume-top h1 { margin: 0; }
 .resume-tabs { display: inline-flex; gap: .25rem; padding: .25rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); max-width: 100%; }
-.resume-tab { text-decoration: none; font: inherit; font-size: .9rem; color: var(--text-dim); background: none; border: 1px solid transparent; border-radius: var(--radius-sm); padding: .4rem .9rem; cursor: pointer; transition: color .2s, background .2s; }
+.resume-tab { min-width: 6rem; display: flex; align-items: center; justify-content: center; text-align: center; line-height: 1.2; white-space: nowrap; text-decoration: none; font: inherit; font-size: .9rem; color: var(--text-dim); background: none; border: 1px solid transparent; border-radius: var(--radius-sm); padding: .4rem .9rem; cursor: pointer; transition: color .2s, background .2s; }
 .resume-tab:hover { color: var(--text); }
 .resume-tab.is-active { color: var(--on-accent); background: var(--accent-gradient); border-color: var(--accent); }
 .resume-panel[hidden] { display: none; }
 .resume-placeholder { text-align: center; padding: 3rem 1.5rem; }
 .resume-placeholder p { margin: 0; }
-@media (max-width: 480px) { .resume-tabs { display: flex; } .resume-tab { flex: 1; padding-inline: .5rem; } }
+/* Narrow screens: tabs fill the row as equal-width, equal-height cells; long labels wrap and stay centred. */
+@media (max-width: 480px) {
+    .resume-top { align-items: stretch; }
+    .resume-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
+    .resume-tab { min-width: 0; white-space: normal; padding: .45rem .25rem; font-size: .85rem; }
+}
 
 .resume-chips { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; margin: 0; padding: 0; }
