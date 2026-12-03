@@ -13,7 +13,7 @@ return [
     ],
     'order' => 0,
     'routes' => [
-        ['GET', '/', static fn (): Core\Response => View::page('home', 'home')],
+        ['GET', '/', static fn (): Core\Response => View::page('home', 'home', [], ['styles' => ['home/home.css']])],
         ['GET', '/projects', static fn (): Core\Response => View::page('home', 'projects', [
             'projects' => Modules::projects(),
         ], ['title' => 'Projects'])],
