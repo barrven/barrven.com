@@ -50,12 +50,20 @@
     // the dimmed backdrop.
     var dialog = {
         open: function (overlay) {
+            clearTimeout(overlay._t);
+            overlay.classList.remove('is-closing');
             overlay.hidden = false;
             var first = overlay.querySelector('input, select, textarea, button:not(.dialog-close)');
             if (first) first.focus();
         },
         close: function (overlay) {
-            overlay.hidden = true;
+            if (overlay.hidden) return;
+            overlay.classList.add('is-closing');
+            clearTimeout(overlay._t);
+            overlay._t = setTimeout(function () {
+                overlay.hidden = true;
+                overlay.classList.remove('is-closing');
+            }, 150);
         }
     };
 
@@ -77,6 +85,29 @@
 
     // ---- Mobile nav ----
     document.addEventListener('DOMContentLoaded', function () {
+        // Projects dropdown
+        var ddToggle = document.querySelector('.nav-dropdown-toggle');
+        var ddMenu = document.getElementById('projectsMenu');
+        if (ddToggle && ddMenu) {
+            var setDropdown = function (open) {
+                ddMenu.hidden = !open;
+                ddToggle.setAttribute('aria-expanded', String(open));
+            };
+            ddToggle.addEventListener('click', function (event) {
+                event.stopPropagation();
+                setDropdown(ddMenu.hidden);
+            });
+            document.addEventListener('click', function (event) {
+                if (!ddMenu.hidden && !ddMenu.contains(event.target)) setDropdown(false);
+            });
+            document.addEventListener('keydown', function (event) {
+                if (event.key === 'Escape' && !ddMenu.hidden) {
+                    setDropdown(false);
+                    ddToggle.focus();
+                }
+            });
+        }
+
         var toggle = document.getElementById('navToggle');
         var list = document.getElementById('navLinks');
         if (!toggle || !list) return;

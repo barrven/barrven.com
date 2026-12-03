@@ -1,0 +1,73 @@
+.resume-block { margin-bottom: 1.5rem; padding: 1.25rem 1.5rem; }
+.resume-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.resume-head h2 { margin: 0; }
+
+.skill-filters {
+    display: flex; align-items: center; gap: .75rem; margin-left: auto;
+    max-width: 0; opacity: 0; overflow: hidden; white-space: nowrap;
+    transform: translateX(12px);
+    transition: max-width .4s cubic-bezier(.4, 0, .2, 1), opacity .3s ease, transform .4s cubic-bezier(.4, 0, .2, 1);
+}
+.skill-filters.is-open { max-width: 40rem; opacity: 1; transform: none; }
+.skill-filters { padding: 4px 2px; }
+.skill-filters select:focus, .skill-filters select:focus-visible { outline: none; border-color: var(--accent); }
+.filter-group { display: flex; align-items: stretch; font-size: .85rem; }
+.filter-sort {
+    background: var(--surface-2); color: var(--text-dim); font: inherit; cursor: pointer;
+    border: 1px solid var(--border); border-right: 0; border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+    padding: 0 .7rem; transition: color .2s, background .2s, border-color .2s;
+}
+.filter-sort:hover { color: var(--text); }
+.filter-sort[aria-pressed="true"] { color: var(--on-accent); background: var(--accent-gradient); border-color: var(--accent); }
+.skill-filters .filter-group select { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+.filter-group:has(.filter-sort[aria-pressed="true"]) select { border-color: var(--accent); }
+.filter-toggle { padding: .45rem; line-height: 0; transition: background .2s, color .2s, transform .3s; }
+.filter-toggle[aria-expanded="true"] { color: var(--accent); transform: rotate(-8deg); }
+@media (max-width: 720px) {
+    .resume-head { flex-wrap: wrap; }
+    .skill-filters { order: 3; flex-basis: 100%; margin-left: 0; flex-wrap: wrap; white-space: normal; transform: translateY(-6px); }
+    .skill-filters.is-open { max-width: none; max-height: 12rem; }
+    .skill-filters:not(.is-open) { max-height: 0; }
+    .skill-filters { transition-property: max-height, opacity, transform; }
+}
+.skill-filters select {
+    background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: .4rem .6rem; font: inherit;
+}
+
+.skill-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .5rem; }
+.skill-item[hidden] { display: none; }
+.skill-item { transition: opacity .25s ease, transform .25s ease; }
+.skill-item.is-fading { opacity: 0; transform: scale(.85); }
+@media (prefers-reduced-motion: reduce) {
+    .skill-filters, .skill-item, .filter-toggle { transition: none; }
+}
+.skill-pill {
+    cursor: pointer; color: var(--text); font: inherit;
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-pill);
+    padding: .3rem .8rem; font-size: .9rem;
+}
+/* Level colour: solid fills sampled along the site gradient, teal/cyan (high) to violet to pink (low). */
+.skill-pill { --pink: #f472b6; transition: border-color .2s, filter .2s; }
+.skill-pill[data-rating] { color: var(--on-accent); border-color: transparent; font-weight: 500; background: var(--lvl); }
+.skill-pill[data-rating="5"] { --lvl: var(--accent); }
+.skill-pill[data-rating="4"] { --lvl: color-mix(in srgb, var(--accent) 60%, var(--accent-2)); }
+.skill-pill[data-rating="3"] { --lvl: var(--accent-2); }
+.skill-pill[data-rating="2"] { --lvl: color-mix(in srgb, var(--accent-2) 55%, var(--pink)); }
+.skill-pill[data-rating="1"] { --lvl: var(--pink); }
+.skill-pill:hover { filter: brightness(1.15); }
+
+.job { padding: 1rem 0; border-top: 1px solid var(--border); }
+.job:first-of-type { border-top: 0; padding-top: 0; }
+.job-row { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.job-title h3 { margin: 0; font-size: 1.05rem; }
+.job-dates { color: var(--accent); font-size: .9rem; white-space: nowrap; }
+.job-meta { font-size: .9rem; font-style: italic; margin-bottom: .5rem; }
+.job-duties { margin: .25rem 0 0; padding-left: 1.2rem; }
+.job-duties li { margin-bottom: .4rem; }
+
+.skill-table { width: 100%; border-collapse: collapse; }
+.skill-table th, .skill-table td { padding: .5rem .6rem; border-top: 1px solid var(--border); text-align: left; }
+.skill-table th { font-weight: 500; color: var(--text-dim); width: 50%; }
+.skill-desc { margin: 0 0 1rem; }
+.job-note { margin: .5rem 0 0; font-size: .9rem; color: var(--text-dim); overflow-wrap: anywhere; }

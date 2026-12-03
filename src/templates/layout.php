@@ -42,7 +42,32 @@ $currentPath = Core\Request::path();
     $isActive = $item['url'] === '/'
         ? $currentPath === '/'
         : ($currentPath === $item['url'] || str_starts_with($currentPath, $item['url'] . '/'));
+    if ($item['url'] === '/projects'):
+        $projects = Core\Modules::projects();
+        $inProject = false;
+        foreach ($projects as $project) {
+            if ($project['name'] === $activeModule) {
+                $inProject = true;
+            }
+        }
+        $isActive = $isActive || $inProject;
 ?>
+                <li class="nav-dropdown">
+                    <div class="nav-dropdown-group<?= $isActive ? ' active' : '' ?>">
+                        <a href="<?= e($item['url']) ?>"<?= $isActive ? ' class="active"' : '' ?><?= $currentPath === $item['url'] ? ' aria-current="page"' : '' ?>><?= e($item['label']) ?></a>
+                        <button class="nav-dropdown-toggle silver-shimmer<?= $isActive ? ' active' : '' ?>" type="button" aria-label="Show projects" aria-expanded="false" aria-haspopup="true" aria-controls="projectsMenu">
+                            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 5.5 8 11.5l5-6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        </button>
+                    </div>
+                    <ul class="nav-dropdown-menu" id="projectsMenu" hidden>
+<?php foreach ($projects as $project):
+    $projectActive = $project['name'] === $activeModule;
+?>
+                        <li><a href="<?= e($project['url']) ?>"<?= $projectActive ? ' class="active" aria-current="page"' : '' ?>><?= e($project['title']) ?></a></li>
+<?php endforeach; ?>
+                    </ul>
+                </li>
+<?php continue; endif; ?>
                 <li><a href="<?= e($item['url']) ?>"<?= $isActive ? ' class="active" aria-current="page"' : '' ?>><?= e($item['label']) ?></a></li>
 <?php endforeach; ?>
             </ul>

@@ -28,6 +28,7 @@
     --radius-sm: 8px;
     --radius-pill: 999px;
     --shadow: 0 10px 30px -12px #000000aa;
+    --silver-gradient: linear-gradient(115deg, #8b919b 0%, #e9ecf0 22%, #ffffff 32%, #b4bac4 46%, #7d838d 60%, #dfe3e8 78%, #9aa0aa 100%);
 
     --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     --header-h: 64px;
@@ -138,8 +139,111 @@ img, video { max-width: 100%; }
 .nav-links a:hover { color: var(--text); background: #ffffff0d; }
 .nav-links a.active { color: var(--on-accent); background: var(--accent-gradient); }
 
+/* ---- Silver shimmer ----
+   Reusable shiny-silver surface with a slow sweeping highlight and a hover
+   effect. Add class="silver-shimmer" to any element (best on small circles
+   and pills). Text/icons on it use a dark colour. */
+.silver-shimmer {
+    background: var(--silver-gradient);
+    background-size: 250% 250%;
+    animation: silver-shimmer 4s ease-in-out infinite;
+    box-shadow: inset 0 1px 1px #ffffffaa, inset 0 -1px 2px #00000066;
+    color: var(--on-accent);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.silver-shimmer:hover {
+    transform: scale(1.12);
+    animation-duration: 1.5s;
+    box-shadow: 0 0 12px 2px #dfe6f0aa, inset 0 1px 1px #ffffffcc, inset 0 -1px 2px #00000066;
+}
+
+@keyframes silver-shimmer {
+    0%, 100% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .silver-shimmer, .silver-shimmer:hover { animation: none; }
+}
+
+/* Projects dropdown: one pill (link + chevron) with a menu below it */
+.nav-dropdown { position: relative; }
+
+.nav-dropdown-group {
+    display: inline-flex;
+    align-items: center;
+    border-radius: var(--radius-pill);
+    transition: color 0.2s ease, background 0.2s ease;
+}
+
+.nav-dropdown-group:hover { background: #ffffff0d; }
+.nav-dropdown-group.active,
+.nav-dropdown-group.active:hover { background: var(--accent-gradient); }
+
+.nav-links .nav-dropdown-group a,
+.nav-links .nav-dropdown-group a:hover,
+.nav-links .nav-dropdown-group a.active {
+    background: none;
+    padding-right: 4px;
+}
+
+.nav-dropdown-group.active a { color: var(--on-accent); }
+
+.nav-dropdown-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    margin: 0 7px 0 2px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    cursor: pointer;
+}
+
+.nav-dropdown-toggle svg { transition: transform 0.2s ease; }
+.nav-dropdown-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+
+.nav-dropdown-menu {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    min-width: 220px;
+    list-style: none;
+    margin: 0;
+    padding: 6px;
+    background: #0b0d12f2;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    box-shadow: 0 12px 32px #00000066;
+    backdrop-filter: blur(10px);
+}
+
+.nav-dropdown-menu[hidden] { display: none; }
+
+.nav-dropdown-menu a {
+    display: block;
+    width: 100%;
+    border-radius: var(--radius-sm);
+    white-space: nowrap;
+}
+
 @media (max-width: 720px) {
     .nav-toggle { display: inline-flex; }
+
+    .nav-dropdown-group { display: flex; width: 100%; border-radius: var(--radius-sm); }
+    .nav-dropdown-group a { flex: 1; }
+
+    .nav-dropdown-menu {
+        position: static;
+        box-shadow: none;
+        border: 0;
+        background: none;
+        backdrop-filter: none;
+        padding: 2px 0 2px 16px;
+    }
 
     .nav-links {
         position: absolute;
@@ -349,7 +453,15 @@ input[type="file"].input::file-selector-button {
     justify-content: center;
     padding: 24px;
     background: #000000b3;
+    animation: dialog-fade .2s ease-out;
 }
+
+.dialog-overlay.is-closing { animation: dialog-fade .15s ease-in reverse forwards; }
+.dialog-overlay.is-closing .dialog { animation: dialog-pop .15s ease-in reverse forwards; }
+
+@keyframes dialog-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes dialog-pop { from { opacity: 0; transform: translateY(10px) scale(.97); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .dialog-overlay, .dialog { animation: none !important; } }
 
 .dialog {
     width: 100%;
@@ -361,6 +473,7 @@ input[type="file"].input::file-selector-button {
     border-radius: var(--radius);
     box-shadow: var(--shadow);
     padding: 24px;
+    animation: dialog-pop .25s cubic-bezier(.2, .8, .2, 1);
 }
 
 .dialog-header {
@@ -398,3 +511,14 @@ input[type="file"].input::file-selector-button {
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
 }
+
+.older-projects-repo { margin-top: 24px; }
+.older-projects { margin-top: 48px; }
+
+.demo-videos { margin-top: 48px; }
+.demo { padding: 28px 0; border-top: 1px solid var(--border); }
+.demo h3 { margin: 0 0 10px; }
+.demo ul { color: var(--text-dim); padding-left: 1.2rem; }
+.demo p { color: var(--text-dim); }
+.video-frame { position: relative; aspect-ratio: 16 / 9; max-width: 640px; margin: 16px 0; border-radius: var(--radius); overflow: hidden; background: var(--surface); }
+.video-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }

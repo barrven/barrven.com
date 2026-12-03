@@ -53,6 +53,7 @@ final class Security
             "img-src 'self' data: blob:",
             "media-src 'self' blob:",
             "font-src 'self'",
+            "frame-src https://www.youtube.com",
             "connect-src 'self'",
             "object-src 'none'",
             "base-uri 'self'",

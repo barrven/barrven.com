@@ -10,6 +10,10 @@ return [
     'url' => '/resume',
     'order' => 40,
     'routes' => [
-        ['GET', '/resume', static fn (): Core\Response => View::page('resume', 'index', [], ['title' => 'Resume'])],
+        ['GET', '/resume', static fn (): Core\Response => View::page('resume', 'index', [], [
+            'title' => 'Resume',
+            'styles' => ['resume/resume.css'],
+            'scripts' => ['resume/resume.js'],
+        ])],
     ],
 ];

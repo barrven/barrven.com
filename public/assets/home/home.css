@@ -38,13 +38,27 @@
 .timeline li::before {
     content: "";
     position: absolute;
-    left: -27px;
-    top: 6px;
-    width: 12px;
-    height: 12px;
+    left: -28px;
+    top: 5px;
+    width: 14px;
+    height: 14px;
     border-radius: 50%;
-    background: var(--accent);
-    box-shadow: 0 0 0 4px var(--bg);
+    /* Shared silver look: token + keyframes live in core/site.css */
+    background: var(--silver-gradient);
+    background-size: 250% 250%;
+    animation: silver-shimmer 4s ease-in-out infinite;
+    box-shadow: 0 0 0 4px var(--bg), inset 0 1px 1px #ffffffaa, inset 0 -1px 2px #00000066;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.timeline li:hover::before {
+    transform: scale(1.35);
+    animation-duration: 1.5s;
+    box-shadow: 0 0 0 4px var(--bg), 0 0 12px 2px #dfe6f0aa, inset 0 1px 1px #ffffffcc, inset 0 -1px 2px #00000066;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .timeline li::before { animation: none; }
 }
 
 .timeline-year {

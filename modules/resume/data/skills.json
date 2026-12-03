@@ -1,0 +1,263 @@
+{
+    "skills": [
+        {
+            "title": "MS Office 365 Admin",
+            "rating": 4,
+            "type": "hard",
+            "category": "Administrative",
+            "description": ""
+        },
+        {
+            "title": "Azure Active Directory",
+            "rating": 3,
+            "type": "hard",
+            "category": "Administrative",
+            "description": ""
+        },
+        {
+            "title": "MS Exchange Admin",
+            "rating": 3,
+            "type": "hard",
+            "category": "Administrative",
+            "description": ""
+        },
+        {
+            "title": "Windows 10",
+            "rating": 5,
+            "type": "hard",
+            "category": "Technical",
+            "description": ""
+        },
+        {
+            "title": "Windows 11",
+            "rating": 5,
+            "type": "hard",
+            "category": "Technical",
+            "description": ""
+        },
+        {
+            "title": "Windows Server",
+            "rating": 2,
+            "type": "hard",
+            "category": "Technical",
+            "description": ""
+        },
+        {
+            "title": "MS Teams support",
+            "rating": 4,
+            "type": "hard",
+            "category": "Technical",
+            "description": ""
+        },
+        {
+            "title": "VOIP support",
+            "rating": 3,
+            "type": "hard",
+            "category": "Technical",
+            "description": ""
+        },
+        {
+            "title": "Desktop support",
+            "rating": 4,
+            "type": "hard",
+            "category": "Technical",
+            "description": ""
+        },
+        {
+            "title": "Remote support",
+            "rating": 4,
+            "type": "hard",
+            "category": "Technical",
+            "description": ""
+        },
+        {
+            "title": "Mobile Device Management",
+            "rating": 3,
+            "type": "hard",
+            "category": "Administrative",
+            "description": ""
+        },
+        {
+            "title": "IT Asset Management",
+            "rating": 3,
+            "type": "hard",
+            "category": "Administrative",
+            "description": ""
+        },
+        {
+            "title": "Documentation",
+            "rating": 5,
+            "type": "hard",
+            "category": "Communication",
+            "description": ""
+        },
+        {
+            "title": "Training",
+            "rating": 4,
+            "type": "soft",
+            "category": "Communication",
+            "description": ""
+        },
+        {
+            "title": "Onboarding",
+            "rating": 4,
+            "type": "soft",
+            "category": "Administrative",
+            "description": ""
+        },
+        {
+            "title": "Offboarding",
+            "rating": 4,
+            "type": "soft",
+            "category": "Administrative",
+            "description": ""
+        },
+        {
+            "title": "JIRA Ticketing",
+            "rating": 4,
+            "type": "hard",
+            "category": "Operational",
+            "description": ""
+        },
+        {
+            "title": "ITIL Service Knowledge",
+            "rating": 3,
+            "type": "hard",
+            "category": "Administrative",
+            "description": ""
+        },
+        {
+            "title": "Troubleshooting",
+            "rating": 4,
+            "type": "hard",
+            "category": "Technical",
+            "description": ""
+        },
+        {
+            "title": "Process Improvement",
+            "rating": 4,
+            "type": "soft",
+            "category": "Analytical",
+            "description": ""
+        },
+        {
+            "title": "Communication",
+            "rating": 5,
+            "type": "soft",
+            "category": "Communication",
+            "description": ""
+        },
+        {
+            "title": "Collaboration",
+            "rating": 4,
+            "type": "soft",
+            "category": "Communication",
+            "description": ""
+        },
+        {
+            "title": "TCP/IP",
+            "rating": 4,
+            "type": "hard",
+            "category": "Technical",
+            "description": ""
+        },
+        {
+            "title": "DHCP",
+            "rating": 3,
+            "type": "hard",
+            "category": "Technical",
+            "description": ""
+        },
+        {
+            "title": "DNS",
+            "rating": 3,
+            "type": "hard",
+            "category": "Technical",
+            "description": ""
+        },
+        {
+            "title": "PowerShell",
+            "rating": 5,
+            "type": "hard",
+            "category": "Technical",
+            "description": ""
+        },
+        {
+            "title": "Python",
+            "rating": 5,
+            "type": "hard",
+            "category": "Technical",
+            "description": ""
+        },
+        {
+            "title": "Java",
+            "rating": 3,
+            "type": "hard",
+            "category": "Technical",
+            "description": ""
+        },
+        {
+            "title": "JavaScript",
+            "rating": 5,
+            "type": "hard",
+            "category": "Technical",
+            "description": ""
+        },
+        {
+            "title": "HTML",
+            "rating": 4,
+            "type": "hard",
+            "category": "Technical",
+            "description": ""
+        },
+        {
+            "title": "CSS",
+            "rating": 4,
+            "type": "hard",
+            "category": "Technical",
+            "description": ""
+        },
+        {
+            "title": "PHP",
+            "rating": 4,
+            "type": "hard",
+            "category": "Technical",
+            "description": ""
+        },
+        {
+            "title": "VBA",
+            "rating": 4,
+            "type": "hard",
+            "category": "Technical",
+            "description": ""
+        },
+        {
+            "title": "Automation",
+            "rating": 4,
+            "type": "hard",
+            "category": "Technical",
+            "description": ""
+        },
+        {
+            "title": "Shell scripting",
+            "rating": 4,
+            "type": "hard",
+            "category": "Technical",
+            "description": ""
+        },
+        {
+            "title": "SQL",
+            "rating": 2,
+            "type": "hard",
+            "category": "Technical",
+            "description": ""
+        },
+        {
+            "title": "SQL Server",
+            "rating": 1,
+            "type": "hard",
+            "category": "Technical",
+            "description": ""
+        }
+    ]
+}
