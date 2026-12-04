@@ -40,7 +40,8 @@ declare(strict_types=1);
                 <label for="contactMessage">Message</label>
                 <textarea class="input" id="contactMessage" name="message" rows="5" maxlength="5000" required></textarea>
             </div>
-            <div class="contact-hp" aria-hidden="true">
+            <div class="field" id="contactCaptcha" data-sitekey="<?= e($turnstileKey ?? '') ?>"></div>
+            <div class="contact-hp"aria-hidden="true">
                 <label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
             </div>
             <p class="alert alert-error" data-form-error hidden></p>

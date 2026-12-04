@@ -44,16 +44,17 @@ final class Security
         }
 
         // Scripts only from this site: no inline <script>, no inline event
-        // handlers, no third-party CDNs. Inline styles stay allowed because
+        // handlers, no third-party CDNs (the one exception is Cloudflare
+        // Turnstile, used by the contact form). Inline styles stay allowed because
         // the sheet-music renderer and several views set element styles.
         $csp = implode('; ', [
             "default-src 'self'",
-            "script-src 'self'",
+            "script-src 'self' https://challenges.cloudflare.com",
             "style-src 'self' 'unsafe-inline'",
             "img-src 'self' data: blob:",
             "media-src 'self' blob:",
             "font-src 'self'",
-            "frame-src https://www.youtube.com",
+            "frame-src https://www.youtube.com https://challenges.cloudflare.com",
             "connect-src 'self'",
             "object-src 'none'",
             "base-uri 'self'",

@@ -10,7 +10,7 @@ return [
     'url' => '/',
     'order' => 0,
     'routes' => [
-        ['GET', '/', static fn (): Core\Response => View::page('home', 'home', [], [
+        ['GET', '/', static fn (): Core\Response => View::page('home', 'home', ['turnstileKey' => (string) getenv('TURNSTILE_SITE_KEY')], [
             'styles' => ['home/home.css'],
             'scripts' => ['home/contact.js'],
         ])],

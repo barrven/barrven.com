@@ -41,6 +41,8 @@ final class ContactController
             throw new HttpException(422, 'Please enter a message (5000 characters max).');
         }
 
+        self::verifyCaptcha($field('turnstile'));
+
         // Simple per-session throttle.
         $now = time();
         $recent = array_filter(
@@ -78,5 +80,54 @@ final class ContactController
         $_SESSION['contact_sent'] = array_values($recent);
 
         return Response::json(['ok' => true]);
+    }
+
+    /** Verifies a Cloudflare Turnstile token; fails closed if unconfigured or unreachable. */
+    private static function verifyCaptcha(string $token): void
+    {
+        $secret = (string) getenv('TURNSTILE_SECRET_KEY');
+        if ($secret === '') {
+            Log::error('Contact form: TURNSTILE_SECRET_KEY is not set.', 'contact');
+            throw new HttpException(503, 'Contact form is not available right now.');
+        }
+        if ($token === '' || strlen($token) > 2048) {
+            throw new HttpException(422, 'Please complete the "I\'m not a robot" check.');
+        }
+
+        $post = http_build_query([
+            'secret' => $secret,
+            'response' => $token,
+            'remoteip' => $_SERVER['REMOTE_ADDR'] ?? '',
+        ]);
+        $url = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
+
+        $raw = false;
+        if (function_exists('curl_init')) {
+            $ch = curl_init($url);
+            curl_setopt_array($ch, [
+                CURLOPT_POST => true,
+                CURLOPT_POSTFIELDS => $post,
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_TIMEOUT => 10,
+            ]);
+            $raw = curl_exec($ch);
+            curl_close($ch);
+        } else {
+            $raw = @file_get_contents($url, false, stream_context_create(['http' => [
+                'method' => 'POST',
+                'header' => 'Content-Type: application/x-www-form-urlencoded',
+                'content' => $post,
+                'timeout' => 10,
+            ]]));
+        }
+
+        $result = is_string($raw) ? json_decode($raw, true) : null;
+        if (!is_array($result)) {
+            Log::error('Contact form: Turnstile verification request failed.', 'contact');
+            throw new HttpException(502, 'Could not verify the robot check. Please try again.');
+        }
+        if (empty($result['success'])) {
+            throw new HttpException(422, 'The robot check failed. Please try again.');
+        }
     }
 }
