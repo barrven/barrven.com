@@ -81,3 +81,6 @@
 @media (max-width: 600px) {
     .timeline li { grid-template-columns: 1fr; gap: 4px; }
 }
+
+.contact-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+textarea.input { resize: vertical; }
