@@ -97,4 +97,4 @@ data-driven resume page, and a Markdown-backed blog. See `README.md` for setup a
   Anything else is logged and shown as a generic error, with details only when
   `APP_DEBUG` is on.
 - Scope data access to the current user (see `Modules\Tierlist\Store::ownedList`).
-- Tier list sign-in is username-only by design (no passwords).
+- Tier list accounts are username + password (bcrypt via `password_hash`) with email reset links (`ModulesTierlistAuthController`); register, login and forgot-password are gated by Cloudflare Turnstile (`CoreTurnstile`). Reset tokens are stored only as SHA-256 hashes.

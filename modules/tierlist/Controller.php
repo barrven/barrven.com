@@ -5,10 +5,8 @@ declare(strict_types=1);
 namespace Modules\Tierlist;
 
 use Core\HttpException;
-use Core\Log;
 use Core\Request;
 use Core\Response;
-use Core\Security;
 use Core\Upload;
 use Core\View;
 
@@ -53,49 +51,6 @@ final class Controller
         ]);
     }
 
-    public function loginForm(array $params = [], ?string $error = null, string $username = ''): Response
-    {
-        if ($this->currentUser() !== null) {
-            return Response::redirect('/tierlist');
-        }
-
-        return View::page('tierlist', 'login', [
-            'error' => $error,
-            'username' => $username,
-        ], [
-            'title' => 'Tier List Maker',
-            'styles' => self::STYLES,
-        ]);
-    }
-
-    public function login(): Response
-    {
-        $username = Request::post('username');
-
-        $error = $this->validateUsername($username);
-        if ($error !== null) {
-            $response = $this->loginForm([], $error, $username);
-            $response->status = 422;
-            return $response;
-        }
-
-        $user = $this->store->findUserByName($username);
-        $userId = $user !== null ? (int) $user['user_id'] : $this->store->createUser($username);
-
-        Security::regenerateSession();
-        $_SESSION['tierlist_user'] = ['id' => $userId, 'username' => $user['username'] ?? $username];
-
-        return Response::redirect('/tierlist');
-    }
-
-    public function logout(): Response
-    {
-        unset($_SESSION['tierlist_user']);
-        Security::regenerateSession();
-
-        return Response::redirect('/tierlist/login');
-    }
-
     public function editor(array $params): Response
     {
         $user = $this->currentUser();
@@ -138,6 +93,7 @@ final class Controller
         }
 
         $listId = $this->store->createList($user['id'], $name);
+        $this->log("List created: {$listId} '{$this->clean($name)}' by " . $this->who());
         $result = $this->storeUploads($listId, $user['id']);
 
         return Response::json(['success' => true, 'list_id' => $listId] + $result);
@@ -153,6 +109,7 @@ final class Controller
         }
 
         $this->store->renameList((int) $params['id'], $user['id'], $name);
+        $this->log("List renamed: {$params['id']} to '{$this->clean($name)}' by " . $this->who());
 
         return Response::json(['success' => true, 'list_name' => $name]);
     }
@@ -161,6 +118,7 @@ final class Controller
     {
         $user = $this->requireUser();
         $this->store->deleteList((int) $params['id'], $user['id']);
+        $this->log("List deleted: " . (int) $params['id'] . ' by ' . $this->who());
 
         return Response::json(['success' => true]);
     }
@@ -188,6 +146,7 @@ final class Controller
 
         $fileNames = array_map(static fn ($name): string => basename((string) $name), $fileNames);
         $deleted = $this->store->deleteFiles((int) $params['id'], $user['id'], $fileNames);
+        $this->log("Files deleted: $deleted of " . count($fileNames) . ' from list ' . (int) $params['id'] . ' by ' . $this->who());
 
         return Response::json(['success' => true, 'deleted' => $deleted]);
     }
@@ -309,16 +268,21 @@ final class Controller
         return $this->currentUser() ?? throw new HttpException(401, 'Not signed in');
     }
 
-    private function validateUsername(string $username): ?string
+    private function log(string $message): void
     {
-        if (strlen($username) < 3 || strlen($username) > 30) {
-            return 'Username must be between 3 and 30 characters.';
-        }
-        if (!preg_match('/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/', $username)) {
-            return 'Username can only contain letters, numbers, underscores, and hyphens, and must start with a letter or number.';
-        }
+        AuditLog::info($message);
+    }
 
-        return null;
+    private function who(): string
+    {
+        $user = $this->currentUser();
+
+        return $user !== null ? "'{$this->clean((string) $user['username'])}' (user {$user['id']})" : 'anonymous';
+    }
+
+    private function clean(string $value): string
+    {
+        return AuditLog::clean($value);
     }
 
     /**
@@ -329,6 +293,7 @@ final class Controller
     {
         $length = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
         if ($length > 0 && $_POST === [] && $_FILES === []) {
+            $this->log("Upload too large: $length bytes, " . $this->who());
             throw new HttpException(413, 'Upload too large. Try fewer or smaller files.');
         }
     }
@@ -339,21 +304,28 @@ final class Controller
         $uploaded = [];
         $skipped = [];
         $dir = Store::uploadDir($userId);
+        $received = 0;
 
         foreach (Upload::normalize($_FILES['filesInput'] ?? null) as $file) {
             if ($file['error'] === UPLOAD_ERR_NO_FILE) {
                 continue;
             }
 
+            $received++;
             $stored = Upload::store($file, $dir);
             if ($stored === null) {
                 $skipped[] = $file['name'];
-                Log::info("Rejected upload '{$file['name']}' (error {$file['error']}) for user $userId", 'tierlist');
+                $this->log("Upload rejected: '{$this->clean((string) $file['name'])}' (error {$file['error']}) for list $listId, " . $this->who());
                 continue;
             }
 
             $this->store->addFile($listId, $stored);
             $uploaded[] = $stored;
+            $this->log("Upload stored: '{$this->clean((string) $file['name'])}' as $stored ({$file['size']} bytes) in list $listId, " . $this->who());
+        }
+
+        if ($received > 0) {
+            $this->log(sprintf('Upload batch for list %d: %d stored, %d rejected, %s', $listId, count($uploaded), count($skipped), $this->who()));
         }
 
         return ['uploaded' => $uploaded, 'skipped' => $skipped];

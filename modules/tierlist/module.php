@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Modules\Tierlist\AuthController;
 use Modules\Tierlist\Controller;
 use Modules\Tierlist\ShowdownController;
 
@@ -17,9 +18,15 @@ return [
     'routes' => [
         // Pages
         ['GET', '/tierlist', [Controller::class, 'dashboard']],
-        ['GET', '/tierlist/login', [Controller::class, 'loginForm']],
-        ['POST', '/tierlist/login', [Controller::class, 'login']],
-        ['POST', '/tierlist/logout', [Controller::class, 'logout']],
+        ['GET', '/tierlist/login', [AuthController::class, 'loginForm']],
+        ['POST', '/tierlist/login', [AuthController::class, 'login']],
+        ['POST', '/tierlist/logout', [AuthController::class, 'logout']],
+        ['GET', '/tierlist/register', [AuthController::class, 'registerForm']],
+        ['POST', '/tierlist/register', [AuthController::class, 'register']],
+        ['GET', '/tierlist/forgot', [AuthController::class, 'forgotForm']],
+        ['POST', '/tierlist/forgot', [AuthController::class, 'forgot']],
+        ['GET', '/tierlist/reset', [AuthController::class, 'resetForm']],
+        ['POST', '/tierlist/reset', [AuthController::class, 'reset']],
         ['GET', '/tierlist/lists/{id:\d+}', [Controller::class, 'editor']],
         ['GET', '/tierlist/lists/{id:\d+}/showdown', [ShowdownController::class, 'host']],
 

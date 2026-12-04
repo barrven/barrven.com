@@ -9,7 +9,7 @@ security rules for contributors live in [`CLAUDE.md`](CLAUDE.md).
 | Module | URL | Description |
 | --- | --- | --- |
 | Home | `/`, `/projects` | Homepage and an auto-generated project list built from each module's `module.php`, plus links to older practice projects (`public/assets/older/`). |
-| Tier List Maker | `/tierlist` | Upload images or video and sort them into S/A/B/C/D tiers. Username-only sign-in (no password) by design. SQLite-backed; uploads are served only to their owner. |
+| Tier List Maker | `/tierlist` | Upload images or video and sort them into S/A/B/C/D tiers. Username + password accounts with email password reset and a Cloudflare Turnstile check. SQLite-backed; uploads are served only to their owner. |
 | Drone + Metronome | `/drone` | Drone for long tones, scales and arpeggios. Piano or circle-of-fifths note selection, metronome, keyboard shortcuts. Old `/drone-app` redirects here. |
 | Scale Randomizer | `/randomizer` | Shows four scales at a time to play from memory, with suggested articulations and a matching arpeggio. Renders notation with a vendored copy of [OpenSheetMusicDisplay](https://opensheetmusicdisplay.org/). Progress and "problem" scales are kept in `localStorage`. |
 | Infini Quiz | `/quiz` | Pick a course and lesson and get generated multiple-choice questions with explanations. Questions come from an LLM (OpenAI or Anthropic) using the lesson transcript; needs `QUIZ_API_KEY` (or `QUIZ_MODE=test` for a canned question). See `modules/quiz/README.md`. |

@@ -25,21 +25,94 @@ final class Store
 
     // ---- Users ----
 
+    private const USER_COLUMNS = 'user_id, username, email, password_hash, failed_logins, locked_until';
+
+    /** Case-insensitive, so "Sam" and "sam" are the same account. */
     public function findUserByName(string $username): ?array
     {
-        $stmt = $this->db->prepare('SELECT user_id, username FROM users WHERE username = ?');
+        $stmt = $this->db->prepare('SELECT ' . self::USER_COLUMNS . ' FROM users WHERE username = ? COLLATE NOCASE');
         $stmt->execute([$username]);
 
         return $stmt->fetch() ?: null;
     }
 
-    public function createUser(string $username): int
+    public function findUserByEmail(string $email): ?array
+    {
+        $stmt = $this->db->prepare('SELECT ' . self::USER_COLUMNS . ' FROM users WHERE email = ?');
+        $stmt->execute([strtolower($email)]);
+
+        return $stmt->fetch() ?: null;
+    }
+
+    public function createUser(string $username, string $email, string $passwordHash): int
     {
         // home_directory is a legacy NOT NULL column; files are stored by user ID now
-        $stmt = $this->db->prepare("INSERT INTO users (username, home_directory) VALUES (?, '')");
-        $stmt->execute([$username]);
+        $stmt = $this->db->prepare("INSERT INTO users (username, home_directory, email, password_hash) VALUES (?, '', ?, ?)");
+        $stmt->execute([$username, strtolower($email), $passwordHash]);
 
         return (int) $this->db->lastInsertId();
+    }
+
+    /** Gives a legacy username-only account its email and password. */
+    public function claimUser(int $userId, string $email, string $passwordHash): void
+    {
+        $stmt = $this->db->prepare('UPDATE users SET email = ?, password_hash = ? WHERE user_id = ? AND password_hash IS NULL');
+        $stmt->execute([strtolower($email), $passwordHash, $userId]);
+    }
+
+    public function setPassword(int $userId, string $passwordHash): void
+    {
+        $stmt = $this->db->prepare('UPDATE users SET password_hash = ?, failed_logins = 0, locked_until = 0 WHERE user_id = ?');
+        $stmt->execute([$passwordHash, $userId]);
+        $this->db->prepare('DELETE FROM password_resets WHERE user_id = ?')->execute([$userId]);
+    }
+
+    public function updatePasswordHash(int $userId, string $passwordHash): void
+    {
+        $this->db->prepare('UPDATE users SET password_hash = ? WHERE user_id = ?')->execute([$passwordHash, $userId]);
+    }
+
+    /** Counts a failed sign-in; locks the account for $lockSeconds after $maxFailures in a row. */
+    public function recordFailedLogin(int $userId, int $maxFailures, int $lockSeconds): void
+    {
+        $this->db->prepare(
+            'UPDATE users SET failed_logins = failed_logins + 1,
+                 locked_until = CASE WHEN failed_logins + 1 >= CAST(? AS INTEGER) THEN CAST(? AS INTEGER) ELSE locked_until END
+             WHERE user_id = ?'
+        )->execute([$maxFailures, time() + $lockSeconds, $userId]);
+    }
+
+    public function clearFailedLogins(int $userId): void
+    {
+        $this->db->prepare('UPDATE users SET failed_logins = 0, locked_until = 0 WHERE user_id = ?')->execute([$userId]);
+    }
+
+    // ---- Password resets ----
+
+    /** Stores a new reset token (hashed), replacing any older ones for the user. */
+    public function createReset(int $userId, string $tokenHash, int $ttlSeconds): void
+    {
+        $this->db->prepare('DELETE FROM password_resets WHERE user_id = ? OR expires_at < ?')->execute([$userId, time()]);
+        $this->db->prepare('INSERT INTO password_resets (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)')
+            ->execute([$tokenHash, $userId, time() + $ttlSeconds, time()]);
+    }
+
+    public function recentResetExists(int $userId, int $withinSeconds): bool
+    {
+        $stmt = $this->db->prepare('SELECT 1 FROM password_resets WHERE user_id = ? AND created_at > ?');
+        $stmt->execute([$userId, time() - $withinSeconds]);
+
+        return (bool) $stmt->fetchColumn();
+    }
+
+    /** The user id a valid, unexpired token belongs to. */
+    public function userIdForReset(string $tokenHash): ?int
+    {
+        $stmt = $this->db->prepare('SELECT user_id FROM password_resets WHERE token_hash = ? AND expires_at > ?');
+        $stmt->execute([$tokenHash, time()]);
+        $id = $stmt->fetchColumn();
+
+        return $id === false ? null : (int) $id;
     }
 
     public static function uploadDir(int $userId): string
