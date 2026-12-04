@@ -26,6 +26,7 @@ $currentPath = Core\Request::path();
     <link rel="stylesheet" href="<?= e(asset($style)) ?>">
 <?php endforeach; ?>
     <script src="<?= e(asset('core/site.js')) ?>" defer></script>
+    <script src="<?= e(asset('core/contact.js')) ?>" defer></script>
 <?php foreach ($scripts as $script): ?>
     <script src="<?= e(asset($script)) ?>" defer></script>
 <?php endforeach; ?>
@@ -70,6 +71,7 @@ $currentPath = Core\Request::path();
 <?php continue; endif; ?>
                 <li><a href="<?= e($item['url']) ?>"<?= $isActive ? ' class="active" aria-current="page"' : '' ?>><?= e($item['label']) ?></a></li>
 <?php endforeach; ?>
+                <li><button type="button" class="nav-contact" data-contact-open>Contact me</button></li>
             </ul>
         </nav>
     </header>
@@ -77,5 +79,8 @@ $currentPath = Core\Request::path();
     <main class="site-main site-main--<?= e($layout) ?>">
 <?= $content ?>
     </main>
+
+<?php require __DIR__ . '/contact-dialog.php'; ?>
+
 </body>
 </html>

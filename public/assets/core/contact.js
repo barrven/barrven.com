@@ -1,8 +1,7 @@
 (function () {
     var overlay = document.getElementById('contactDialog');
     var form = document.getElementById('contactForm');
-    var openBtn = document.getElementById('contactOpen');
-    if (!overlay || !form || !openBtn) return;
+    if (!overlay || !form) return;
 
     var errorEl = form.querySelector('[data-form-error]');
     var successEl = form.querySelector('[data-form-success]');
@@ -38,7 +37,9 @@
         if (widgetId !== null) turnstile.reset(widgetId);
     }
 
-    openBtn.addEventListener('click', function () {
+    // Any [data-contact-open] button (nav bar, home page) opens the dialog.
+    document.addEventListener('click', function (event) {
+        if (!event.target.closest('[data-contact-open]')) return;
         errorEl.hidden = true;
         successEl.hidden = true;
         site.dialog.open(overlay);
