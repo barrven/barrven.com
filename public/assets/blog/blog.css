@@ -5,12 +5,6 @@
 
 /* ---- Headline ---- */
 .blog .eyebrow, .blog-post .eyebrow { color: var(--accent-2); }
-.blog .page-title, .blog-post .page-title {
-    background: var(--accent-gradient);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-}
 .post-header { padding-bottom: 20px; border-bottom: 2px solid transparent; border-image: var(--accent-gradient) 1; }
 
 /* ---- Tags ---- */
@@ -19,13 +13,13 @@
 .tag {
     display: inline-block;
     padding: 3px 12px;
-    border: 1px solid color-mix(in srgb, var(--accent-2) 55%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
     border-radius: var(--radius-pill);
     font-size: 0.8rem;
-    color: var(--accent-2);
+    color: var(--accent);
     text-decoration: none;
 }
-.tag:hover { border-color: var(--accent-2); color: var(--accent-2); }
+.tag:hover { border-color: var(--accent); color: var(--accent); }
 .tag.is-active { background: var(--accent-gradient); color: var(--on-accent); border-color: transparent; }
 .tag-count { opacity: 0.6; margin-left: 2px; }
 
@@ -43,7 +37,6 @@
 /* ---- List ---- */
 .post-list { display: grid; gap: 16px; }
 .post-card {
-    --pc: var(--accent);
     position: relative;
     overflow: hidden;
     padding: 20px 24px 20px 28px;
@@ -53,13 +46,13 @@
     position: absolute;
     inset: 0 auto 0 0;
     width: 5px;
-    background: var(--pc);
+    background: var(--accent-2);
 }
 .post-card-title { margin: 0 0 4px; font-size: 1.3rem; }
 .post-card-title a { color: var(--text); text-decoration: none; }
 .post-card-title a:hover { color: var(--accent); }
 .post-meta { margin: 0 0 10px; font-size: 0.85rem; color: var(--text-dim); }
-.post-meta time { color: var(--pc, var(--accent-2)); font-weight: 600; }
+.post-meta time { color: var(--text); font-weight: 600; }
 .post-summary { margin: 0; color: var(--text-dim); }
 .post-feed { margin-top: 32px; font-size: 0.85rem; }
 
@@ -83,8 +76,8 @@
 .prose { font-size: 1.05rem; line-height: 1.75; overflow-wrap: anywhere; }
 .prose > :first-child { margin-top: 0; }
 .prose h2, .prose h3, .prose h4 { line-height: 1.25; margin: 2em 0 0.6em; scroll-margin-top: calc(var(--header-h) + 16px); }
-.prose h2 { font-size: 1.55rem; padding-bottom: 6px; color: var(--accent); border-bottom: 2px solid; border-image: linear-gradient(90deg, var(--accent), var(--accent-2) 55%, transparent) 1; }
-.prose h3 { font-size: 1.25rem; color: var(--accent-2); }
+.prose h2 { font-size: 1.55rem; padding-bottom: 6px; border-bottom: 2px solid; border-image: linear-gradient(90deg, var(--accent), var(--accent-2) 55%, transparent) 1; }
+.prose h3 { font-size: 1.25rem; }
 .prose strong { color: var(--text); }
 .prose li::marker { color: var(--accent); }
 .prose ol li::marker { color: var(--accent-2); font-weight: 600; }
@@ -157,10 +150,11 @@
 .prose pre:hover .copy-btn, .prose pre .copy-btn:focus-visible { opacity: 1; }
 
 .prose .table-wrap { overflow-x: auto; }
-.prose table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+.prose table { border-collapse: collapse; width: 100%; font-size: 0.95rem; overflow-wrap: normal; }
 .prose th, .prose td { padding: 8px 12px; border: 1px solid var(--border); text-align: left; }
 .prose th { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); color: var(--accent); }
 .prose tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--accent-2) 6%, transparent); }
+.prose th:first-child, .prose td:first-child { white-space: nowrap; }
 .prose .text-center { text-align: center; }
 .prose .text-right { text-align: right; }
 
