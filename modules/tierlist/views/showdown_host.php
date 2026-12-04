@@ -58,13 +58,13 @@ $listId = (int) $list['list_id'];
         </section>
         <section class="card">
             <h2 class="showdown-heading">S tier (<?= count($items) ?>)</h2>
-            <div class="showdown-items">
+            <div class="showdown-items" data-lightbox-group>
                 <?php foreach ($items as $name): ?>
                     <?php $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION)); ?>
                     <?php if (in_array($ext, ['mp4', 'webm', 'ogv', 'ogg', 'mov'], true)): ?>
-                        <video class="showdown-media" src="<?= e(url('/tierlist/showdown/' . $code . '/files/' . $name)) ?>" muted loop playsinline preload="metadata"></video>
+                        <video class="showdown-media" src="<?= e(url('/tierlist/showdown/' . $code . '/files/' . $name)) ?>" muted loop playsinline preload="metadata" tabindex="0" title="Click to expand"></video>
                     <?php else: ?>
-                        <img class="showdown-media" src="<?= e(url('/tierlist/showdown/' . $code . '/files/' . $name)) ?>" alt="" loading="lazy">
+                        <img class="showdown-media" src="<?= e(url('/tierlist/showdown/' . $code . '/files/' . $name)) ?>" alt="" loading="lazy" tabindex="0" title="Click to expand">
                     <?php endif; ?>
                 <?php endforeach; ?>
             </div>

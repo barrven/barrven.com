@@ -13,11 +13,11 @@ $media = static function (string $name) use ($fileBase): string {
     $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
 
     return in_array($ext, ['mp4', 'webm', 'ogv', 'ogg', 'mov'], true)
-        ? '<video src="' . $src . '" muted loop playsinline preload="metadata" class="showdown-media"></video>'
-        : '<img src="' . $src . '" alt="" loading="lazy" class="showdown-media">';
+        ? '<video src="' . $src . '" muted loop playsinline preload="metadata" class="showdown-media" tabindex="0" title="Click to expand"></video>'
+        : '<img src="' . $src . '" alt="" loading="lazy" class="showdown-media" tabindex="0" title="Click to expand">';
 };
 ?>
-<section class="showdown-results" aria-labelledby="showdownResultsTitle">
+<section class="showdown-results" aria-labelledby="showdownResultsTitle" data-lightbox-group>
     <h2 id="showdownResultsTitle" class="showdown-heading">Final Showdown results</h2>
 
     <div class="showdown-podium">

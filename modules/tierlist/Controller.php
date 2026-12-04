@@ -117,7 +117,7 @@ final class Controller
         ], [
             'title' => $list['list_name'],
             'styles' => self::STYLES,
-            'scripts' => ['tierlist/editor.js'],
+            'scripts' => ['tierlist/editor.js', 'tierlist/lightbox.js'],
             'layout' => 'wide',
         ]);
     }

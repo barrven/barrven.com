@@ -161,13 +161,14 @@
             el.loop = true;
             el.playsInline = true;
             el.preload = 'metadata';
-            el.controls = true;
         } else {
             el = document.createElement('img');
             el.src = src;
             el.alt = '';
         }
         el.className = 'showdown-media';
+        el.tabIndex = 0;                      // click or Enter expands it (see lightbox.js)
+        el.title = 'Click to expand';
         return el;
     }
 

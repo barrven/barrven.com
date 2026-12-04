@@ -36,7 +36,7 @@ $code = $showdown['room_code'];
 <?php else: ?>
     <section class="card" id="votePanel" <?= ($voter['submitted'] ?? false) ? 'hidden' : '' ?>>
         <p>Rank these from your favourite (top) to your least favourite (bottom), then submit.</p>
-        <ol class="showdown-rank-list" id="rankList" data-items="<?= e(json_encode($items)) ?>"></ol>
+        <ol class="showdown-rank-list" id="rankList" data-lightbox-group data-items="<?= e(json_encode($items)) ?>"></ol>
         <p class="alert alert-error" id="voteError" hidden></p>
         <button type="button" class="btn" id="submitRankBtn">Submit ranking</button>
     </section>
