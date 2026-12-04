@@ -8,6 +8,7 @@
     var submitBtn = form.querySelector('button[type="submit"]');
     var captchaEl = document.getElementById('contactCaptcha');
     var widgetId = null;
+    var captchaRequested = false;
     var token = '';
 
     function showError(message) {
@@ -16,8 +17,12 @@
     }
 
     // Cloudflare Turnstile is loaded only when the dialog is first opened.
+    // Guard on the request, not on widgetId: widgetId is only set once the
+    // script has loaded, so reopening the dialog before then would inject
+    // api.js a second time and render a second widget into the same box.
     function loadCaptcha() {
-        if (widgetId !== null || !captchaEl.dataset.sitekey) return;
+        if (captchaRequested || !captchaEl.dataset.sitekey) return;
+        captchaRequested = true;
         window.onTurnstileLoad = function () {
             widgetId = turnstile.render(captchaEl, {
                 sitekey: captchaEl.dataset.sitekey,
@@ -29,6 +34,11 @@
         var script = document.createElement('script');
         script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad';
         script.async = true;
+        // If it fails (offline, blocked), let the next open try again.
+        script.onerror = function () {
+            script.remove();
+            captchaRequested = false;
+        };
         document.head.appendChild(script);
     }
 
