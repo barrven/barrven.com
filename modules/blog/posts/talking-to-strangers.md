@@ -95,7 +95,7 @@ My first instinct when something looks plain is to decorate it. The second look 
 
 The last commit on Friday fixed my notes, not my code. The project's docs described a server setup that wasn't the real one anymore.
 
-That matters more than it used to. 24 of these 26 commits have a `Co-Authored-By: Claude` line. I've been building with an AI pair, and it reads the project's notes at the start of every session. Those notes are its map of the project, and when the map is wrong, everything built on it starts from the wrong place. Docs used to be something I'd get to eventually. Now they're closer to config, and stale docs are a bug.
+Stale docs are wrong quietly. Nothing complains until someone follows them, and then everything built on them starts from the wrong place. Docs used to be something I'd get to eventually. Now I treat wrong docs the same as wrong code: it's a bug.
 
 ## Saturday: seven lines from my phone
 
@@ -112,5 +112,5 @@ The lesson was in my request, not the CSS. I said *what* to change but not *wher
 - **Extract on the second caller**, not the first.
 - **Every door you open for strangers needs a lock.** The cheapest lock is not building the door.
 - **Fail closed.** When something breaks, it should keep people out, not let them in.
-- **Your notes are instructions now.** Keep them true.
+- **Stale docs are a bug.** Keep them true.
 - **Write commit messages that say why.** This whole post came from reading them back. If they'd all said "wording change", there'd have been nothing to write about.
