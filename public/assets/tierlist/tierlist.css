@@ -404,3 +404,5 @@ body.lightbox-open { overflow: hidden; }
 
 .tierlist-login .auth-links { margin: 20px 0 0; text-align: center; line-height: 1.8; }
 .tierlist-login .alert { margin-bottom: 16px; }
+
+.field.turnstile { align-items: center; }

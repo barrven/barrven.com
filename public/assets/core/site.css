@@ -531,6 +531,7 @@ input[type="file"].input::file-selector-button {
 /* ---- Contact dialog ---- */
 .contact-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 textarea.input { resize: vertical; }
+#contactCaptcha { align-items: center; }
 .nav-links .nav-contact {
     display: inline-block;
     padding: 8px 14px;
