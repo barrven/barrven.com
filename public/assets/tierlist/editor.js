@@ -491,8 +491,16 @@
         });
     });
 
+    document.getElementById('viewerCloseBtn').addEventListener('click', closeViewer);
+
+    // A tap on the empty space around the media closes it, not only on the
+    // viewer's own backdrop: on phones the media box fills most of the screen.
     viewer.addEventListener('click', function (event) {
-        if (event.target === viewer) closeViewer();
+        var t = event.target;
+        if (t === viewer || t.classList.contains('media-viewer-content') ||
+            t.classList.contains('media-viewer-stage') || t.id === 'modalMediaContainer') {
+            closeViewer();
+        }
     });
 
     document.addEventListener('keydown', function (event) {

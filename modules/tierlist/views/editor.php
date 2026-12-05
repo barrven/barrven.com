@@ -58,11 +58,21 @@ $listId = (int) $list['list_id'];
 
 <!-- Image/video viewer -->
 <div id="imageModal" class="media-viewer" hidden>
-    <div class="media-viewer-content">
-        <div id="modalMediaContainer"></div>
+    <button type="button" class="viewer-btn viewer-close" id="viewerCloseBtn" aria-label="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
 
-        <button type="button" class="nav-btn prev-btn" id="prevBtn" aria-label="Previous">&larr;</button>
-        <button type="button" class="nav-btn next-btn" id="nextBtn" aria-label="Next">&rarr;</button>
+    <div class="media-viewer-content">
+        <div class="media-viewer-stage">
+            <div id="modalMediaContainer"></div>
+
+            <button type="button" class="viewer-btn nav-btn prev-btn" id="prevBtn" aria-label="Previous">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+            </button>
+            <button type="button" class="viewer-btn nav-btn next-btn" id="nextBtn" aria-label="Next">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+            </button>
+        </div>
 
         <div class="tier-buttons">
             <?php foreach (['S', 'A', 'B', 'C', 'D'] as $tier): ?>
