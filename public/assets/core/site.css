@@ -236,6 +236,12 @@ img, video { max-width: 100%; }
 }
 
 @media (max-width: 720px) {
+    /* Solid header on mobile so page content doesn't show through it. */
+    .site-header {
+        background: var(--bg);
+        backdrop-filter: none;
+    }
+
     .nav-toggle { display: inline-flex; }
 
     .nav-dropdown-group { display: flex; width: 100%; border-radius: var(--radius-sm); }
@@ -258,7 +264,7 @@ img, video { max-width: 100%; }
         flex-direction: column;
         gap: 2px;
         padding: 0 16px;
-        background: #0b0d12f2;
+        background: var(--bg);
         border-bottom: 1px solid transparent;
         max-height: 0;
         overflow: hidden;
