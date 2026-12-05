@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 require dirname(__DIR__, 3) . '/src/bootstrap.php';
 
-use Modules\Quiz\ClientIp;
+use Core\ClientIp;
 use Modules\Quiz\Courses;
 use Modules\Quiz\Llm\Anthropic;
 use Modules\Quiz\Llm\Factory;

@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Modules\Quiz;
+namespace Core;
 
 /**
- * The visitor's IP address for rate limiting.
+ * The visitor's IP address (quiz rate limiting, visitor stats).
  *
  * The site sits behind Cloudflare, so REMOTE_ADDR is a Cloudflare edge address
  * shared by many visitors. Cloudflare passes the real address in

@@ -32,6 +32,8 @@ $currentPath = Core\Request::path();
 <?php endforeach; ?>
     <script src="<?= e(asset('core/site.js')) ?>" defer></script>
     <script src="<?= e(asset('core/contact.js')) ?>" defer></script>
+    <script src="<?= e(asset('core/consent.js')) ?>" defer></script>
+    <script src="<?= e(asset('core/visit.js')) ?>" defer></script>
 <?php foreach ($scripts as $script): ?>
     <script src="<?= e(asset($script)) ?>" defer></script>
 <?php endforeach; ?>
@@ -85,7 +87,19 @@ $currentPath = Core\Request::path();
 <?= $content ?>
     </main>
 
+<?php $showConsent = !str_starts_with($currentPath, '/admin'); // the owner never needs the banner ?>
+<?php if ($layout !== 'app'): ?>
+    <footer class="site-footer">
+        <a href="<?= e(url('/privacy')) ?>">Privacy</a>
+<?php if ($showConsent): ?>
+        <span aria-hidden="true">·</span>
+        <button type="button" data-consent-open>Cookie settings</button>
+<?php endif; ?>
+    </footer>
+<?php endif; ?>
+
 <?php require __DIR__ . '/contact-dialog.php'; ?>
+<?php if ($showConsent) { require __DIR__ . '/consent-banner.php'; } ?>
 
 </body>
 </html>

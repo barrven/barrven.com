@@ -31,15 +31,19 @@ data-driven resume page, a Markdown-backed blog, and a private admin portal. See
     `Modules.php` (discovers `modules/*/module.php`), `Security.php` (session,
     headers/CSP, CSRF), `Db.php` (per-module SQLite + migrations),
     `Upload.php` (content-sniffed uploads), `Markdown.php` +
-    `Highlighter.php` (Markdown and code highlighting), `Mailer.php` (the one place
+    `Highlighter.php` (Markdown and code highlighting), `ClientIp.php` (real
+    visitor IP behind Cloudflare), `Consent.php` (the cookie banner's answer and
+    the visitor id cookie), `Mailer.php` (the one place
     email is sent: plain-text SMTP, e.g. Amazon SES, configured by `SMTP_HOST`,
     `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `MAIL_FROM`; the contact
     form also reads `MAIL_TO`), `ErrorHandler.php`, `Log.php`,
     `HttpException.php`.
-  - `templates/layout.php` (the one page shell), `templates/error.php`.
+  - `templates/layout.php` (the one page shell, with the footer),
+    `templates/consent-banner.php` (cookie banner, every page except /admin),
+    `templates/error.php`.
   - `helpers.php`: `e()`, `url()`, `asset()`, `csrf_token()`, `csrf_field()`.
 - `modules/<name>/`: one folder per module (`home`, `projects`, `tierlist`, `drone`,
-  `randomizer`, `quiz`, `resume`, `blog`, `admin`). `modules/quiz` has its own
+  `randomizer`, `quiz`, `resume`, `blog`, `admin`, `analytics`). `modules/quiz` has its own
   `CLAUDE.md`, `docs/` and `tests/run.php`; `modules/admin` has `tests/run.php`
   and `bin/create-admin.php`.
   - `module.php` returns its definition: title, description, nav, url,
@@ -55,6 +59,23 @@ data-driven resume page, a Markdown-backed blog, and a private admin portal. See
   is password then 6-digit authenticator code, with lockout and replay protection.
   Every admin action starts with `Guard::require($role)` (fails closed) and
   writes `Audit::record()`. Tests: `php modules/admin/tests/run.php`.
+- Visitor stats (`modules/analytics`): `public/assets/core/visit.js` (loaded by
+  the layout on every page) beacons `POST /visit` on page open and on leave
+  (engaged time, scroll depth); `Collector` filters bots, admin paths and
+  signed-in admins, `Store` writes `analytics.sqlite`, `Report` reads it for the
+  dashboard (`modules/admin/views/stats.php`, charts in `Modules\Admin\StatsView`,
+  tooltips in `public/assets/admin/admin.js`). The same module serves
+  `POST /consent` (banner Accept/Reject; works without JS) and `GET /privacy`
+  (`views/privacy.php`, the privacy policy).
+  Consent rules (`Core\Consent`, cookies set by the server, 13 months, never
+  extended): only after "Accept" may a view carry the `barrven_vid` visitor id,
+  the IP address and the user agent (`views.consent = 1`; IP and user agent are
+  cleared after `Store::IP_RETAIN_DAYS`). Without consent a visitor is only an
+  HMAC of IP + user agent with a daily random salt that is deleted the next day
+  (`Store::salt`), and nothing personal is stored. Accepting adopts that day's
+  anonymous views (`Store::adopt`). Never store a full referrer URL. If the
+  site starts collecting anything new (ads, forms, third parties), update the
+  privacy policy and its date. Tests: `php modules/analytics/tests/run.php`.
 - Resume: content lives in `modules/resume/data/*.json`, read by
   `Modules\Resume\Content` (skills link to jobs/duties by id).
 - Older practice projects are static pages in `public/assets/older/`, linked
@@ -111,6 +132,8 @@ data-driven resume page, a Markdown-backed blog, and a private admin portal. See
 - No inline `<script>` or `on*=""` attributes: the CSP is `script-src 'self'`.
   Pass data to JS with `data-*` attributes; wire events in the module's JS.
 - No third-party script CDNs; vendor libraries into `public/assets/<module>/vendor/`.
+- Embed YouTube from `www.youtube-nocookie.com` (the only YouTube host the CSP
+  allows), so no third-party cookies are set before a visitor presses play.
 - Escape all output with `e()`. Use prepared statements only.
 - Every POST needs the CSRF token: `csrf_field()` in forms, `site.fetch()` /
   `site.postJson()` for fetch calls. Logout and other state changes are POST.

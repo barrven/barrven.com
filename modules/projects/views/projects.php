@@ -165,7 +165,7 @@ $ghIcon = '<svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" a
                 </ul>
             <?php endif; ?>
             <div class="video-frame">
-                <iframe src="https://www.youtube.com/embed/<?= e($demo['video']) ?>" title="<?= e($demo['title']) ?> video demo" loading="lazy" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+                <iframe src="https://www.youtube-nocookie.com/embed/<?= e($demo['video']) ?>" title="<?= e($demo['title']) ?> video demo" loading="lazy" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
             </div>
             <p class="btn-row">
                 <a href="https://youtu.be/<?= e($demo['video']) ?>" class="card-link" target="_blank" rel="noopener">Watch on YouTube &rarr;</a>

@@ -588,3 +588,54 @@ textarea.input { resize: vertical; }
 }
 .nav-links .nav-contact:hover { color: var(--text); background: #ffffff0d; }
 @media (max-width: 720px) { .nav-links .nav-contact { width: 100%; border-radius: var(--radius-sm); text-align: left; } }
+
+/* ---- Footer ---- */
+.site-footer {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    padding: 28px 16px 36px;
+    font-size: 0.82rem;
+    color: var(--text-dim);
+}
+.site-footer a,
+.site-footer button {
+    color: var(--text-dim);
+    text-decoration: none;
+    background: none;
+    border: 0;
+    padding: 0;
+    font: inherit;
+    cursor: pointer;
+}
+.site-footer a:hover,
+.site-footer button:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---- Cookie banner (templates/consent-banner.php, core/consent.js) ----
+   Above the header, below dialogs. Accept and Reject are the same size. */
+.consent-banner {
+    position: fixed;
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+    z-index: 90;
+    max-width: 680px;
+    margin: 0 auto;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+}
+.consent-banner[hidden] { display: none; }
+.consent-inner { display: flex; align-items: center; gap: 16px 24px; padding: 16px 20px; }
+.consent-text { flex: 1; margin: 0; font-size: 0.9rem; color: var(--text); line-height: 1.5; }
+.consent-text a { color: var(--accent); }
+.consent-actions { display: flex; gap: 10px; flex: none; }
+.consent-actions .btn { min-width: 104px; }
+
+@media (max-width: 640px) {
+    .consent-banner { left: 8px; right: 8px; bottom: 8px; }
+    .consent-inner { flex-direction: column; align-items: stretch; padding: 14px 16px; }
+    .consent-actions .btn { flex: 1; }
+}

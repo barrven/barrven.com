@@ -135,11 +135,13 @@ final class AuthController
     }
 
     /** Shared by every admin page: private, never cached, never indexed. */
-    public static function page(string $view, string $title, array $vars = []): Response
+    /** @param list<string> $scripts extra scripts under public/assets */
+    public static function page(string $view, string $title, array $vars = [], array $scripts = []): Response
     {
         return View::page('admin', $view, $vars, [
             'title' => $title,
             'styles' => ['admin/admin.css'],
+            'scripts' => $scripts,
         ])
             ->withHeader('Cache-Control', 'no-store')
             ->withHeader('X-Robots-Tag', 'noindex, nofollow');
