@@ -34,6 +34,20 @@
     --header-h: 64px;
     --content-w: 1000px;
     --wide-w: 1200px;
+
+    /* Code highlighting (Core\Highlighter, tok-* classes). All pass WCAG AA on --surface. */
+    --syn-keyword: var(--accent-2);
+    --syn-function: var(--accent);
+    --syn-string: #a6e3a1;
+    --syn-number: #fdba74;       /* numbers and constants */
+    --syn-type: #fde68a;         /* types, classes, builtins, CSS selectors */
+    --syn-variable: #fca5a5;     /* variables, HTML tags */
+    --syn-property: #a5c8ff;     /* properties, CSS properties */
+    --syn-regex: #f9a8d4;
+    --syn-meta: #c4b5fd;         /* <?php, #[Attributes], @decorators */
+    --syn-operator: #b4e9f5;
+    --syn-punctuation: var(--text-dim);
+    --syn-comment: #7f8899;
 }
 
 /* ---- Base ---- */
@@ -328,6 +342,28 @@ h3 { font-size: 1.1rem; margin: 0 0 8px; }
 }
 
 .muted { color: var(--text-dim); }
+
+/* ---- Code highlighting ----
+   Spans from Core\Highlighter. Classes name what a token is, so restyle
+   here (or per module) without touching PHP. tok-def marks a definition. */
+.tok-comment { color: var(--syn-comment); font-style: italic; }
+.tok-keyword, .tok-heading { color: var(--syn-keyword); }
+.tok-function, .tok-link, .tok-escape { color: var(--syn-function); }
+.tok-string, .tok-inserted { color: var(--syn-string); }
+.tok-number, .tok-constant, .tok-attr { color: var(--syn-number); }
+.tok-type, .tok-builtin, .tok-selector { color: var(--syn-type); }
+.tok-variable, .tok-tag, .tok-deleted { color: var(--syn-variable); }
+.tok-property { color: var(--syn-property); }
+.tok-regex { color: var(--syn-regex); }
+.tok-meta { color: var(--syn-meta); }
+.tok-operator { color: var(--syn-operator); }
+.tok-punctuation { color: var(--syn-punctuation); }
+.tok-interpolation { color: var(--text); }
+.tok-def, .tok-heading, .tok-strong { font-weight: 600; }
+.tok-emphasis { font-style: italic; }
+.tok-link { text-decoration: underline; text-underline-offset: 2px; }
+.tok-inserted { background: color-mix(in srgb, var(--success) 12%, transparent); }
+.tok-deleted { background: color-mix(in srgb, var(--danger) 12%, transparent); }
 
 /* ---- Buttons ---- */
 .btn {

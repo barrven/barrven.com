@@ -30,7 +30,8 @@ data-driven resume page, a Markdown-backed blog, and a private admin portal. See
     with Range support), `View.php` (templates + shared layout),
     `Modules.php` (discovers `modules/*/module.php`), `Security.php` (session,
     headers/CSP, CSRF), `Db.php` (per-module SQLite + migrations),
-    `Upload.php` (content-sniffed uploads), `Mailer.php` (the one place
+    `Upload.php` (content-sniffed uploads), `Markdown.php` +
+    `Highlighter.php` (Markdown and code highlighting), `Mailer.php` (the one place
     email is sent: plain-text SMTP, e.g. Amazon SES, configured by `SMTP_HOST`,
     `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `MAIL_FROM`; the contact
     form also reads `MAIL_TO`), `ErrorHandler.php`, `Log.php`,
@@ -62,6 +63,13 @@ data-driven resume page, a Markdown-backed blog, and a private admin portal. See
   `date`, `summary`, `tags`, `draft`, `updated`), rendered by `Core\Markdown`
   (safe: raw HTML is escaped) and parsed by `Core\FrontMatter`. Only
   `Modules\Blog\PostStore` reads posts, so a CMS can swap the storage later.
+- Code highlighting: `Core\Markdown` passes fenced blocks that name a language
+  to `Core\Highlighter` (server-side, no JS). It emits semantic classes
+  (`tok-keyword`, `tok-function`, `tok-type`, `tok-property`, ... plus `tok-def`
+  on definitions), never colours; the palette is the `--syn-*` tokens and
+  `.tok-*` rules in `core/site.css`. A language is a list of `[role, regex]`
+  rules plus a classify pass that reads neighbouring tokens. Unknown languages
+  fall back to escaped plain text. Core tests: `php tests/run.php`.
 - `storage/`: git-ignored, not web-accessible. `db/`, `uploads/<module>/`,
   `logs/` (`app.log`, `php-error.log`, per-module logs), `backups/`.
 - `deploy/apache-vhost.conf`: copy of the live vhost

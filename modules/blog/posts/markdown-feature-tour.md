@@ -1,7 +1,7 @@
 ---
 title: A tour of the Markdown features
 date: 2026-11-09
-updated: 2026-11-12
+updated: 2026-12-05
 tags: [meta, markdown]
 summary: Every piece of formatting the blog supports, in one post. Handy as a visual regression test for the styles.
 ---
@@ -43,7 +43,7 @@ A task list:
 
 ## Code
 
-Fenced blocks keep their language for later highlighting:
+Fenced blocks that name a language are highlighted on the server. The colours follow what each name *is*: a function being defined, a class, a property, a table, a shell command.
 
 ```php
 <?php
@@ -59,6 +59,33 @@ function greet(string $name): string
 ```js
 const total = [1, 2, 3].reduce((a, b) => a + b, 0);
 console.log(`total: ${total}`);
+```
+
+```sql
+SELECT p.slug, count(*) AS views
+FROM posts p
+WHERE p.draft = 0 AND p.date >= :since -- published only
+GROUP BY p.slug;
+```
+
+```css
+.prose pre::before { content: attr(data-lang); color: var(--accent); }
+```
+
+```bash
+for f in modules/blog/posts/*.md; do
+    echo "checking $(basename "$f")" | tee -a check.log
+done
+```
+
+```html
+<a class="tag" href="/blog?tag=meta">meta &amp; site</a>
+```
+
+A block with no language, or one the highlighter doesn't know, stays plain:
+
+```
+just text, no colours
 ```
 
 ## Tables
