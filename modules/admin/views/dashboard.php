@@ -2,8 +2,9 @@
 declare(strict_types=1);
 
 /**
- * @var array $admin     the signed-in admin's row
- * @var array $activity  recent admin_audit rows
+ * @var array      $admin     the signed-in admin's row
+ * @var array|null $stats     Modules\Analytics\Report::dashboard(), null if unavailable
+ * @var array      $activity  recent admin_audit rows
  */
 ?>
 <section class="admin-dashboard">
@@ -17,6 +18,12 @@ declare(strict_types=1);
             <button type="submit" class="btn btn-secondary">Sign out</button>
         </form>
     </div>
+
+    <?php if ($stats === null): ?>
+        <div class="alert alert-error">Visitor stats couldn't be loaded. The error is in storage/logs/admin.log.</div>
+    <?php else: ?>
+        <?= Core\View::render('admin', 'stats', ['s' => $stats]) ?>
+    <?php endif; ?>
 
     <div class="card">
         <h2>Recent activity</h2>

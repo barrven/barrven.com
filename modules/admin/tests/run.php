@@ -11,6 +11,7 @@ require dirname(__DIR__, 3) . '/src/bootstrap.php';
 
 use Modules\Admin\Audit;
 use Modules\Admin\Guard;
+use Modules\Admin\StatsView;
 use Modules\Admin\Store;
 use Modules\Admin\Totp;
 
@@ -105,6 +106,34 @@ check('audit rows are stored and listed newest first', ($store->recentAudit(5)[0
 echo "Audit\n";
 check('clean strips newlines so log lines cannot be forged', !str_contains(Audit::clean("a\nb\r[x]"), "\n"));
 check('clean caps length', mb_strlen(Audit::clean(str_repeat('x', 1000))) === 200);
+
+echo "StatsView (visitor stats on the dashboard)\n";
+check('counts are compact past 10,000', StatsView::count(1284) === '1,284' && StatsView::count(12_900) === '12.9K' && StatsView::count(20_000) === '20K' && StatsView::count(3_400_000) === '3.4M');
+check('durations read naturally', StatsView::duration(45_000) === '45s' && StatsView::duration(185_000) === '3m 05s' && StatsView::duration(3_720_000) === '1h 02m' && StatsView::duration(null) === '–');
+check('percent', StatsView::percent(0.456) === '46%' && StatsView::percent(null) === '–');
+check('delta up and down', StatsView::delta(120, 100) === ['text' => '+20%', 'up' => true, 'good' => true]
+    && StatsView::delta(80, 100) === ['text' => '−20%', 'up' => false, 'good' => false]);
+check('delta where down is good (bounce rate)', StatsView::delta(0.4, 0.5, false)['good'] === true);
+check('no delta without a previous period', StatsView::delta(5, 0) === null && StatsView::delta(null, 3) === null);
+check('axis scales to clean steps', StatsView::scale(0) === [4, 1] && StatsView::scale(7) === [8, 2] && StatsView::scale(37) === [40, 10] && StatsView::scale(1234) === [2000, 500]);
+$chart = StatsView::trafficChart([
+    ['key' => '2026-12-04', 'visitors' => 3, 'views' => 9],
+    ['key' => '2026-12-05', 'visitors' => 5, 'views' => 12],
+], false);
+check('chart has a band per day with tooltip data and a legend',
+    substr_count($chart, 'class="chart-band"') === 2 && str_contains($chart, 'data-tip-label="Sat, Dec 5"')
+    && str_contains($chart, '&quot;Visitors&quot;,5') && str_contains($chart, 'key-line') && str_contains($chart, 'key-column'));
+check('columns are scaled to the axis maximum', str_contains($chart, 'height: 60%') && str_contains($chart, 'height: 45%'));
+check('hour chart has 24 bands and 4 ticks', substr_count(StatsView::hoursChart(array_fill(0, 24, 1)), 'class="chart-band"') === 24
+    && substr_count(StatsView::hoursChart(array_fill(0, 24, 1)), '<span style="left') === 4);
+$partial = StatsView::trafficChart([
+    ['key' => '9', 'visitors' => 2, 'views' => 4],
+    ['key' => '10', 'visitors' => 3, 'views' => 6],
+    ['key' => '11', 'visitors' => null, 'views' => null],
+], true);
+check('hours still to come get no column, tooltip or line point', substr_count($partial, 'data-tip=') === 2
+    && str_contains($partial, 'chart-band is-future') && substr_count(explode('points="', $partial)[1], ',') === 2);
+check('chart output never contains raw tags from data', !str_contains(StatsView::trafficChart([['key' => '2026-12-05', 'visitors' => 1, 'views' => 1]], false), '<script'));
 
 echo "\n$passed passed, $failed failed\n";
 exit($failed === 0 ? 0 : 1);

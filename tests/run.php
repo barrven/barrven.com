@@ -201,5 +201,22 @@ putenv($savedSecret === false ? 'TURNSTILE_SECRET_KEY' : 'TURNSTILE_SECRET_KEY='
 $withData = new Core\HttpException(422, 'Nope', ['captcha' => 'unused']);
 check('HttpException carries extra JSON fields', $withData->data === ['captcha' => 'unused'] && $withData->getMessage() === 'Nope');
 
+echo "Consent (cookie banner)\n";
+$_COOKIE = [];
+check('no answer yet', Core\Consent::choice() === null && !Core\Consent::granted());
+$_COOKIE[Core\Consent::COOKIE] = 'yes please';
+check('unknown cookie values count as no answer', Core\Consent::choice() === null);
+$_COOKIE[Core\Consent::COOKIE] = 'denied';
+$_COOKIE[Core\Consent::VISITOR_COOKIE] = str_repeat('a', 32);
+check('after Reject there is no visitor id, even if a cookie lingers', !Core\Consent::granted() && Core\Consent::visitorId(true) === null);
+Core\Consent::save(true);
+$vid = Core\Consent::visitorId();
+check('Accept keeps a valid visitor id', Core\Consent::granted() && $vid === str_repeat('a', 32));
+$_COOKIE[Core\Consent::VISITOR_COOKIE] = '../../etc/passwd';
+check('a malformed visitor id is ignored, and replaced on request', Core\Consent::visitorId() === null && preg_match('/^[a-f0-9]{32}$/', (string) Core\Consent::visitorId(true)) === 1);
+Core\Consent::save(false);
+check('Reject removes the visitor id', Core\Consent::choice() === 'denied' && !isset($_COOKIE[Core\Consent::VISITOR_COOKIE]));
+$_COOKIE = [];
+
 echo "\n$passed passed, $failed failed\n";
 exit($failed === 0 ? 0 : 1);

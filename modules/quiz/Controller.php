@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Quiz;
 
+use Core\ClientIp;
 use Core\Db;
 use Core\HttpException;
 use Core\Log;

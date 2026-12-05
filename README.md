@@ -15,7 +15,8 @@ security rules for contributors live in [`CLAUDE.md`](CLAUDE.md).
 | Infini Quiz | `/quiz` | Pick a course and lesson and get generated multiple-choice questions with explanations. Questions come from an LLM (OpenAI or Anthropic) using the lesson transcript; needs `QUIZ_API_KEY` (or `QUIZ_MODE=test` for a canned question). See `modules/quiz/README.md`. |
 | Resume | `/resume` | Resume page driven by JSON in `modules/resume/data/` (`experience.json`, `skills.json`), with a skills UI linking skills to jobs and duties. |
 | Blog | `/blog`, `/blog/<slug>` | Markdown posts in `modules/blog/posts/<slug>.md` with front matter (`title`, `date`, `summary`, `tags`, `draft`, `updated`), rendered by a built-in safe Markdown parser, with fenced code highlighted on the server (`Core\Highlighter`; tests: `php tests/run.php`). Drafts are hidden. |
-| Admin | `/admin` | Private admin portal, not linked from the nav or `/projects`. Separate accounts from the tier list, password plus authenticator-app (TOTP) sign-in. Currently a dashboard with recent activity; log viewer, user management and CMS are planned. See [Admin portal](#admin-portal). |
+| Admin | `/admin` | Private admin portal, not linked from the nav or `/projects`. Separate accounts from the tier list, password plus authenticator-app (TOTP) sign-in. The dashboard shows visitor stats and recent admin activity; log viewer, user management and CMS are planned. See [Admin portal](#admin-portal). |
+| Visitor stats | `POST /visit`, `POST /consent`, `/privacy` | First-party page-view counting (`modules/analytics`, beacon `public/assets/core/visit.js`) with a cookie banner and privacy policy, shown on the admin dashboard. See [Visitor stats](#visitor-stats). |
 
 ## Stack
 
@@ -105,6 +106,36 @@ Then sign in at `/admin`.
 - Sign-ins and admin actions are recorded in the `admin_audit` table and in
   `storage/logs/admin.log`.
 - Tests: `php modules/admin/tests/run.php`.
+
+### Visitor stats
+
+The dashboard (`/admin`, ranges today / 7 / 30 / 90 days / 12 months) shows
+unique visitors, pageviews, visits, returning visitors, pages per visit, bounce
+rate, time on page, visit length, people active now, the share of visits that
+accepted cookies, a daily chart, top and landing pages, recent visits (with IP
+address and the pages viewed, for visitors who accepted cookies), traffic
+sources (search, social, AI assistants, other sites, `utm_` campaigns),
+countries, devices, browsers, operating systems, languages and time of day.
+
+How it works: `public/assets/core/visit.js` (on every page via the layout) sends
+a beacon to `POST /visit` when a page opens, and again with the time the page
+was visible and in use and how far it was scrolled when the visitor leaves.
+
+- A cookie banner (every page; "Cookie settings" in the footer reopens it)
+  asks for consent. **Accept**: a 13-month `barrven_vid` cookie recognises
+  returning visitors, and the IP address and user agent are stored with each
+  view (cleared after 13 months). **Reject or no answer**: no cookie and no IP
+  stored; the visitor is a hash of IP + user agent keyed with a random salt
+  that is replaced every day and then deleted, so they count once per day.
+- The privacy policy is at `/privacy` (`modules/analytics/views/privacy.php`).
+  Update it, and its date, whenever the site collects something new (for
+  example when ads are added).
+- Not counted: bots, automated browsers, error pages, `/admin`, a signed-in
+  admin, and any browser excluded with the button on the dashboard.
+- Countries come from Cloudflare's `CF-IPCountry` header (only believed when the
+  request came through Cloudflare). Raw rows are kept for two years in
+  `storage/db/analytics.sqlite`.
+- Tests: `php modules/analytics/tests/run.php`.
 
 On a new server, create your admin with the CLI right after deploying: until you
 do, `/admin` is only a sign-in page with no accounts behind it.
