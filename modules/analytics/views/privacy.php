@@ -1,0 +1,120 @@
+<?php
+declare(strict_types=1);
+
+use Modules\Analytics\Store;
+
+/**
+ * Privacy policy. Keep it true: if the site starts collecting something new
+ * (ads, a new form, a new third party), update this page and its date.
+ */
+$retainMonths = (int) round(Store::IP_RETAIN_DAYS / 30.4);
+$retainYears = (int) round(Store::RETAIN_DAYS / 365);
+?>
+<article class="privacy">
+    <h1>Privacy policy</h1>
+    <p class="privacy-updated">Last updated December 5, 2026</p>
+
+    <p>
+        This is a personal website. This page explains what it collects about you, why, and what you can do about it.
+        If anything is unclear, use <strong>Contact me</strong> in the menu.
+    </p>
+
+    <h2 id="stats">Visitor stats</h2>
+    <p>Each page sends a short report to this site, not to anyone else, so I can see how many people visit and what they read:</p>
+    <ul>
+        <li>the page you viewed, and the site that linked you here (only its name, such as google.com);</li>
+        <li>campaign tags in the link you followed (utm_source and similar), if it had any;</li>
+        <li>your approximate country, from Cloudflare (see below);</li>
+        <li>your browser, operating system, type of device, screen width and language;</li>
+        <li>how long the page was open and in use, and how far down you scrolled.</li>
+    </ul>
+    <p>What else is kept depends on your answer to the cookie banner:</p>
+    <dl class="privacy-choices">
+        <dt>If you accept</dt>
+        <dd>
+            A cookie with a random ID lets me recognise you when you come back, so I can count returning visitors.
+            Your IP address and your browser's user-agent string are stored with the pages you view.
+            IP addresses and user-agent strings are deleted after <?= $retainMonths ?> months.
+        </dd>
+        <dt>If you reject, or don't answer</dt>
+        <dd>
+            No cookie is set for stats and your IP address is not stored. To count you once per day, your IP address
+            and browser are combined with a random key that is replaced every day and then deleted, so the result
+            can't be traced back to you or linked across days.
+        </dd>
+    </dl>
+    <p>
+        Either way, page-view records are deleted after <?= $retainYears ?> years, only I can see them, and they are
+        never sold or shared. You can change your answer at any time with <strong>Cookie settings</strong> at the
+        bottom of each page.
+    </p>
+
+    <h2 id="cookies">Cookies</h2>
+    <div class="privacy-table-wrap">
+        <table class="privacy-table">
+            <thead><tr><th>Cookie</th><th>What it's for</th><th>How long</th></tr></thead>
+            <tbody>
+                <tr>
+                    <td><code><?= e(Core\Security::SESSION_NAME) ?></code></td>
+                    <td>Your session: security tokens for forms, and staying signed in to the tier list maker. The site needs it to work.</td>
+                    <td>Until you close your browser</td>
+                </tr>
+                <tr>
+                    <td><code><?= e(Core\Consent::COOKIE) ?></code></td>
+                    <td>Remembers your answer to the cookie banner.</td>
+                    <td><?= $retainMonths ?> months</td>
+                </tr>
+                <tr>
+                    <td><code><?= e(Core\Consent::VISITOR_COOKIE) ?></code></td>
+                    <td>Recognises you as a returning visitor. Only set if you accept.</td>
+                    <td><?= $retainMonths ?> months</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+    <p>
+        Videos on the projects page are embedded in YouTube's privacy-enhanced mode, which sets no cookies until you
+        press play. After that, YouTube's own <a href="https://policies.google.com/privacy" rel="noopener">privacy policy</a> applies.
+    </p>
+
+    <h2 id="accounts">Tier list accounts</h2>
+    <p>
+        If you create an account, I store your username, your email address (to reset your password) and your password
+        as a one-way hash that can't be read back. Images you upload to your tier lists are stored on this server.
+        Showdown voting stores the name you enter. You can ask me to delete your account and everything in it.
+    </p>
+
+    <h2 id="contact">Contact form</h2>
+    <p>
+        Messages sent with the contact form, including the email address you give, are emailed to me through an email
+        delivery service. They are not stored on this site.
+    </p>
+
+    <h2 id="quiz">Quiz generator</h2>
+    <p>
+        To write questions, the quiz generator sends the course and topic you choose to an AI provider (Anthropic or
+        OpenAI). Your IP address is not sent to them. To limit how many questions anyone can generate, a one-way hash of
+        your IP address is kept for 24 hours.
+    </p>
+
+    <h2 id="cloudflare">Cloudflare and server logs</h2>
+    <p>
+        The site runs behind Cloudflare, which protects it from attacks and delivers pages faster. Cloudflare handles
+        every request, including your IP address, and tells the site which country you're in. Some forms use Cloudflare
+        Turnstile to check that you're not a bot. See <a href="https://www.cloudflare.com/privacypolicy/" rel="noopener">Cloudflare's privacy policy</a>.
+        The web server also keeps standard technical logs, which include IP addresses, for security and troubleshooting,
+        for a short time.
+    </p>
+
+    <h2 id="rights">Your rights</h2>
+    <p>
+        You can ask what I hold about you, ask me to correct it, or ask me to delete it, using <strong>Contact me</strong>.
+        For visitor stats, tell me your IP address and roughly when you visited. The legal basis is your consent for the
+        visitor cookie and stored IP addresses, my legitimate interest in running and securing the site for anonymous
+        stats and logs, and providing the service you asked for in the case of accounts. If you're in the EU or UK, you
+        can also complain to your data protection authority.
+    </p>
+
+    <h2 id="changes">Changes</h2>
+    <p>If this policy changes, the date at the top changes too.</p>
+</article>

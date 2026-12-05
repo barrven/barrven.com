@@ -1,0 +1,17 @@
+/* Privacy policy page (modules/analytics/views/privacy.php) */
+.privacy { max-width: 720px; }
+.privacy h2 { margin-top: 2em; }
+.privacy p, .privacy li, .privacy dd { color: var(--text-dim); line-height: 1.65; }
+.privacy strong, .privacy dt { color: var(--text); }
+.privacy a { color: var(--accent); }
+.privacy-updated { font-size: 0.9rem; margin-top: -0.5em; }
+.privacy-choices { margin: 0 0 1em; }
+.privacy-choices dt { font-weight: 600; margin-top: 1em; }
+.privacy-choices dd { margin: 0.25em 0 0; }
+.privacy-table-wrap { overflow-x: auto; margin: 1em 0; }
+.privacy-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+.privacy-table th, .privacy-table td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+.privacy-table th { color: var(--text); font-weight: 600; }
+.privacy-table td { color: var(--text-dim); }
+.privacy-table td:last-child { white-space: nowrap; }
+.privacy code { color: var(--text); }
