@@ -1,5 +1,6 @@
-// Shared behaviour for every page: the mobile nav toggle, and site.fetch(),
-// a fetch() wrapper that sends the CSRF token so POST requests are accepted.
+// Shared behaviour for every page: the mobile nav toggle, site.fetch(), a
+// fetch() wrapper that sends the CSRF token so POST requests are accepted,
+// dialogs, and site.turnstile, the single Cloudflare Turnstile loader.
 (function () {
     'use strict';
 
@@ -9,7 +10,7 @@
     /**
      * Same as fetch(), plus: sends the CSRF token header, asks for JSON, and
      * rejects with an Error (message from the server's "error" field when
-     * there is one) on any non-2xx response.
+     * there is one, the whole JSON reply in error.data) on any non-2xx response.
      */
     async function siteFetch(url, options) {
         options = options || {};
@@ -24,12 +25,14 @@
 
         if (!response.ok) {
             var message = 'Request failed (HTTP ' + response.status + ')';
+            var body = null;
             try {
-                var body = await response.json();
+                body = await response.json();
                 if (body && body.error) message = body.error;
             } catch (e) { /* not JSON */ }
             var error = new Error(message);
             error.status = response.status;
+            error.data = (body && typeof body === 'object') ? body : {};
             throw error;
         }
 
@@ -83,7 +86,60 @@
         document.querySelectorAll('.dialog-overlay:not([hidden])').forEach(dialog.close);
     });
 
-    window.site = { fetch: siteFetch, postJson: postJson, csrfToken: csrfToken, dialog: dialog };
+    // ---- Cloudflare Turnstile ----
+    // The one way to put a Turnstile widget on a page. The contact dialog (on
+    // every page) and the tier list sign-in forms both use it, so api.js is
+    // injected at most once per page and each box gets at most one widget, no
+    // matter how often or in what order they ask. Never inject api.js or set
+    // its onload callback anywhere else: two loaders on one page load the
+    // script twice and the second one takes over the first one's callback.
+    var turnstileReady = null;
+
+    function loadTurnstile() {
+        if (turnstileReady) return turnstileReady;
+        if (window.turnstile) return (turnstileReady = Promise.resolve(window.turnstile));
+
+        turnstileReady = new Promise(function (resolve, reject) {
+            window.siteTurnstileLoaded = function () { resolve(window.turnstile); };
+            var script = document.createElement('script');
+            script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=siteTurnstileLoaded';
+            script.async = true;
+            // Offline or blocked: forget this attempt so a later call can retry.
+            script.onerror = function () {
+                script.remove();
+                turnstileReady = null;
+                reject(new Error('The "I\'m not a robot" check could not load.'));
+            };
+            document.head.appendChild(script);
+        });
+        return turnstileReady;
+    }
+
+    var turnstileApi = {
+        /** Render a widget into box once; later calls return the same promise of its widget id. */
+        render: function (box, options) {
+            if (box._turnstile) return box._turnstile;
+            var pending = loadTurnstile().then(function (ts) {
+                box._turnstileId = ts.render(box, options);
+                return box._turnstileId;
+            });
+            box._turnstile = pending;
+            pending.catch(function () {
+                if (box._turnstile === pending) box._turnstile = null;
+            });
+            return pending;
+        },
+        /**
+         * Get a fresh token for box's widget. Does nothing while the widget is
+         * still loading: it will start with a fresh token anyway, and resetting
+         * it as soon as it appears would run the check twice.
+         */
+        reset: function (box) {
+            if (box._turnstileId != null && window.turnstile) window.turnstile.reset(box._turnstileId);
+        }
+    };
+
+    window.site = { fetch: siteFetch, postJson: postJson, csrfToken: csrfToken, dialog: dialog, turnstile: turnstileApi };
 
     // ---- Mobile nav ----
     document.addEventListener('DOMContentLoaded', function () {

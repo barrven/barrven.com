@@ -174,5 +174,32 @@ foreach (glob(dirname(__DIR__) . '/modules/blog/posts/*.md') ?: [] as $file) {
     check(basename($file), $ok && (new Markdown())->convert($source) !== '');
 }
 
+echo "Turnstile (no network: every case here is refused before siteverify)\n";
+/** The HttpException verify() throws, or null if it returned. */
+function turnstileError(string $token): ?Core\HttpException
+{
+    try {
+        Core\Turnstile::verify($token, 'test');
+    } catch (Core\HttpException $e) {
+        return $e;
+    }
+
+    return null;
+}
+$savedSecret = getenv('TURNSTILE_SECRET_KEY');
+putenv('TURNSTILE_SECRET_KEY');
+check('missing secret key fails closed with 503', turnstileError('abc')?->status === 503);
+putenv('TURNSTILE_SECRET_KEY=test-secret');
+check('empty token is refused with 422', turnstileError('')?->status === 422);
+check('oversized token is refused with 422', turnstileError(str_repeat('a', 2049))?->status === 422);
+$_SESSION = ['turnstile_last' => hash('sha256', 'already-sent')];
+$reused = turnstileError('already-sent');
+check('a token already sent to siteverify is refused without a second call', $reused?->status === 422
+    && str_contains($reused->getMessage(), 'already used'));
+unset($_SESSION);
+putenv($savedSecret === false ? 'TURNSTILE_SECRET_KEY' : 'TURNSTILE_SECRET_KEY=' . $savedSecret);
+$withData = new Core\HttpException(422, 'Nope', ['captcha' => 'unused']);
+check('HttpException carries extra JSON fields', $withData->data === ['captcha' => 'unused'] && $withData->getMessage() === 'Nope');
+
 echo "\n$passed passed, $failed failed\n";
 exit($failed === 0 ? 0 : 1);

@@ -30,20 +30,24 @@ final class ContactController
         $phone = $field('phone');
         $message = $field('message');
 
+        // Every check that can refuse the message without the robot check runs
+        // before it, and says the token is still unused, so a refused request
+        // spends no Turnstile token (or siteverify call) and contact.js lets the
+        // visitor fix the form and resend without solving the check again.
+        $refuse = static fn (int $status, string $text): HttpException => new HttpException($status, $text, ['captcha' => 'unused']);
+
         if ($name === '' || mb_strlen($name) > 100) {
-            throw new HttpException(422, 'Please enter your name (100 characters max).');
+            throw $refuse(422, 'Please enter your name (100 characters max).');
         }
         if (filter_var($email, FILTER_VALIDATE_EMAIL) === false || mb_strlen($email) > 200) {
-            throw new HttpException(422, 'Please enter a valid email address.');
+            throw $refuse(422, 'Please enter a valid email address.');
         }
         if (mb_strlen($phone) > 50) {
-            throw new HttpException(422, 'Phone number is too long.');
+            throw $refuse(422, 'Phone number is too long.');
         }
         if ($message === '' || mb_strlen($message) > 5000) {
-            throw new HttpException(422, 'Please enter a message (5000 characters max).');
+            throw $refuse(422, 'Please enter a message (5000 characters max).');
         }
-
-        Turnstile::verify($field('turnstile'), 'contact');
 
         // Simple per-session throttle.
         $now = time();
@@ -52,13 +56,15 @@ final class ContactController
             static fn (int $t): bool => $t > $now - 3600,
         );
         if (count($recent) >= self::MAX_PER_HOUR) {
-            throw new HttpException(429, 'Too many messages. Please try again later.');
+            throw $refuse(429, 'Too many messages. Please try again later.');
         }
 
         if (!Mailer::isConfigured()) {
             Log::error('Contact form: SMTP_HOST, SMTP_USERNAME and SMTP_PASSWORD must be set.', 'contact');
-            throw new HttpException(503, 'Contact form is not available right now.');
+            throw $refuse(503, 'Contact form is not available right now.');
         }
+
+        Turnstile::verify($field('turnstile'), 'contact');
 
         $to = (string) (getenv('MAIL_TO') ?: Mailer::from());
         $body = "Name: $name\nEmail: $email\n"

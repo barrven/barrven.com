@@ -49,6 +49,11 @@ final class AuthController
         $username = Request::post('username');
         $password = $this->raw('password');
 
+        // Cheap checks first, so a form that can't succeed doesn't use up a Turnstile token.
+        if ($username === '' || $password === '') {
+            return $this->fail('loginForm', 'Enter your username and password.', $username);
+        }
+
         try {
             Turnstile::verify(Request::post('cf-turnstile-response'), 'tierlist');
         } catch (HttpException $e) {
@@ -167,19 +172,24 @@ final class AuthController
     {
         $email = strtolower(Request::post('email'));
 
+        // Format check first, so a typo doesn't use up a Turnstile token. It says
+        // nothing about whether an account exists.
+        $error = $this->validateEmail($email);
+        if ($error !== null) {
+            return $this->fail('forgotForm', $error, $email);
+        }
+
         try {
             Turnstile::verify(Request::post('cf-turnstile-response'), 'tierlist');
         } catch (HttpException $e) {
             return $this->fail('forgotForm', $e->getMessage(), $email);
         }
 
-        if ($this->validateEmail($email) === null) {
-            $user = $this->store->findUserByEmail($email);
-            if ($user !== null && !$this->store->recentResetExists((int) $user['user_id'], self::RESET_COOLDOWN)) {
-                $this->sendResetEmail($user, $email);
-            } elseif ($user === null) {
-                AuditLog::info("Password reset requested for unknown email '" . AuditLog::clean($email) . "'");
-            }
+        $user = $this->store->findUserByEmail($email);
+        if ($user !== null && !$this->store->recentResetExists((int) $user['user_id'], self::RESET_COOLDOWN)) {
+            $this->sendResetEmail($user, $email);
+        } elseif ($user === null) {
+            AuditLog::info("Password reset requested for unknown email '" . AuditLog::clean($email) . "'");
         }
 
         // Same answer whether or not the email exists, so this can't be used to find accounts.

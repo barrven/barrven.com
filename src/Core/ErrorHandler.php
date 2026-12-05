@@ -55,7 +55,8 @@ final class ErrorHandler
 
         try {
             if (Request::wantsJson()) {
-                $payload = ['success' => false, 'error' => $message];
+                $payload = ['success' => false, 'error' => $message]
+                    + ($e instanceof HttpException ? $e->data : []);
                 if ($detail !== null) {
                     $payload['debug'] = $detail;
                 }

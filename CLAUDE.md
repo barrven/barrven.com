@@ -111,6 +111,13 @@ data-driven resume page, a Markdown-backed blog, and a private admin portal. See
 - No inline `<script>` or `on*=""` attributes: the CSP is `script-src 'self'`.
   Pass data to JS with `data-*` attributes; wire events in the module's JS.
 - No third-party script CDNs; vendor libraries into `public/assets/<module>/vendor/`.
+- Cloudflare Turnstile (the one allowed third-party script): render widgets only
+  with `site.turnstile.render(box, options)` and `site.turnstile.reset(box)` from
+  `core/site.js`, never by injecting `api.js` or setting its onload callback
+  yourself. The contact dialog is on every page, so a second loader would load
+  the script twice and steal the other widget's callback. A token is single-use:
+  run cheap checks before `Turnstile::verify()`, and for JSON forms throw them
+  with `['captcha' => 'unused']` so the client keeps its token.
 - Escape all output with `e()`. Use prepared statements only.
 - Every POST needs the CSRF token: `csrf_field()` in forms, `site.fetch()` /
   `site.postJson()` for fetch calls. Logout and other state changes are POST.
