@@ -1,0 +1,110 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Dependency-free test runner:  php modules/admin/tests/run.php
+ * Exits non-zero if any check fails. Uses an in-memory database, never storage/db.
+ */
+
+require dirname(__DIR__, 3) . '/src/bootstrap.php';
+
+use Modules\Admin\Audit;
+use Modules\Admin\Guard;
+use Modules\Admin\Store;
+use Modules\Admin\Totp;
+
+$passed = 0;
+$failed = 0;
+
+function check(string $name, bool $ok): void
+{
+    global $passed, $failed;
+    if ($ok) {
+        $passed++;
+        echo "  ok   $name\n";
+    } else {
+        $failed++;
+        echo "  FAIL $name\n";
+    }
+}
+
+echo "TOTP (RFC 6238 test vectors, secret '12345678901234567890')\n";
+$secret = Totp::base32Encode('12345678901234567890');
+check('base32 encodes the RFC secret', $secret === 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ');
+check('base32 round-trips', Totp::base32Decode($secret) === '12345678901234567890');
+check('base32 decode ignores spaces and case', Totp::base32Decode('gezd gnbv') === Totp::base32Decode('GEZDGNBV'));
+check('base32 decode rejects junk', Totp::base32Decode('abc!1') === null);
+check('code at t=59', Totp::code($secret, intdiv(59, 30)) === '287082');
+check('code at t=1111111109', Totp::code($secret, intdiv(1111111109, 30)) === '081804');
+check('code at t=1234567890', Totp::code($secret, intdiv(1234567890, 30)) === '005924');
+
+$now = 1234567890;
+$step = intdiv($now, 30);
+check('accepts the current code', Totp::verify($secret, '005924', 0, $now) === $step);
+check('accepts spaces in the code', Totp::verify($secret, '005 924', 0, $now) === $step);
+check('accepts one step of drift (previous)', Totp::verify($secret, Totp::code($secret, $step - 1), 0, $now) === $step - 1);
+check('accepts one step of drift (next)', Totp::verify($secret, Totp::code($secret, $step + 1), 0, $now) === $step + 1);
+check('rejects two steps of drift', Totp::verify($secret, Totp::code($secret, $step - 2), 0, $now) === null);
+check('rejects a wrong code', Totp::verify($secret, '000000', 0, $now) === null);
+check('rejects non-numeric / wrong length', Totp::verify($secret, 'abcdef', 0, $now) === null && Totp::verify($secret, '12345', 0, $now) === null);
+check('rejects replay of an already-used step', Totp::verify($secret, '005924', $step, $now) === null);
+check('generated secrets are 32 base32 chars', (bool) preg_match('/^[A-Z2-7]{32}$/', Totp::generateSecret()));
+check('otpauth URI carries secret and issuer', str_contains(Totp::uri('ABC', 'me@x.com', 'barrven'), 'secret=ABC&issuer=barrven'));
+
+echo "Guard\n";
+$now = 1_000_000;
+$good = ['id' => 1, 'login_at' => $now - 100, 'seen' => $now - 10];
+check('fresh session is valid', Guard::sessionValid($good, $now));
+check('null / garbage session is invalid', !Guard::sessionValid(null, $now) && !Guard::sessionValid('x', $now) && !Guard::sessionValid([], $now));
+check('idle session expires', !Guard::sessionValid(['seen' => $now - Guard::IDLE_SECONDS - 1] + $good, $now));
+check('session at the idle limit is still valid', Guard::sessionValid(['seen' => $now - Guard::IDLE_SECONDS] + $good, $now));
+check('old session expires even if active', !Guard::sessionValid(['login_at' => $now - Guard::MAX_SECONDS - 1] + $good, $now));
+check('string id is rejected', !Guard::sessionValid(['id' => '1'] + $good, $now));
+check('owner satisfies editor', Guard::roleAtLeast('owner', 'editor'));
+check('editor does not satisfy owner', !Guard::roleAtLeast('editor', 'owner'));
+check('unknown role gets nothing', !Guard::roleAtLeast('hacker', 'editor') && !Guard::roleAtLeast('owner', 'hacker'));
+
+echo "Store (in-memory database)\n";
+$pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+$pdo->exec((string) file_get_contents(dirname(__DIR__) . '/migrations/001_admins.sql'));
+$store = new Store($pdo);
+
+$id = $store->create('Boss', 'boss@example.com', 'hash', 'SECRET', 'owner');
+check('create returns an id', $id > 0);
+check('username lookup is case-insensitive', ($store->findByUsername('boss')['admin_id'] ?? null) == $id);
+check('unknown username returns null', $store->findByUsername('nobody') === null);
+
+try {
+    $store->create('BOSS', 'x@example.com', 'hash', 'S', 'owner');
+    check('duplicate username is refused', false);
+} catch (PDOException) {
+    check('duplicate username is refused', true);
+}
+
+for ($i = 0; $i < 4; $i++) {
+    $store->recordFailure($id, 5, 900);
+}
+$row = $store->findById($id);
+check('four failures do not lock', (int) $row['locked_until'] === 0 && (int) $row['failed_logins'] === 4);
+$store->recordFailure($id, 5, 900);
+$row = $store->findById($id);
+check('fifth failure locks for the configured time', (int) $row['locked_until'] > time() + 800 && (int) $row['failed_logins'] === 0);
+
+$store->recordLogin($id, 42);
+$row = $store->findById($id);
+check('login clears lockout and stores the TOTP step', (int) $row['locked_until'] === 0 && (int) $row['totp_last_step'] === 42 && $row['last_login_at'] !== null);
+
+$store->resetCredentials($id, 'newhash', 'NEWSECRET');
+$row = $store->findById($id);
+check('reset replaces password hash and secret, clears step', $row['password_hash'] === 'newhash' && $row['totp_secret'] === 'NEWSECRET' && (int) $row['totp_last_step'] === 0);
+
+$store->audit('test', $id, 'Boss', 'target', '1.2.3.4');
+check('audit rows are stored and listed newest first', ($store->recentAudit(5)[0]['action'] ?? '') === 'test');
+
+echo "Audit\n";
+check('clean strips newlines so log lines cannot be forged', !str_contains(Audit::clean("a\nb\r[x]"), "\n"));
+check('clean caps length', mb_strlen(Audit::clean(str_repeat('x', 1000))) === 200);
+
+echo "\n$passed passed, $failed failed\n";
+exit($failed === 0 ? 0 : 1);

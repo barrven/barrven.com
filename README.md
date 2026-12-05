@@ -1,7 +1,7 @@
 # barrven.com
 
 Personal PHP website that hosts a few small apps ("modules"): a homepage, a
-scale randomizer, a drone/metronome, a tier list maker and a quiz generator. Conventions and
+scale randomizer, a drone/metronome, a tier list maker, a quiz generator, and a private admin portal. Conventions and
 security rules for contributors live in [`CLAUDE.md`](CLAUDE.md).
 
 ## Modules
@@ -15,6 +15,7 @@ security rules for contributors live in [`CLAUDE.md`](CLAUDE.md).
 | Infini Quiz | `/quiz` | Pick a course and lesson and get generated multiple-choice questions with explanations. Questions come from an LLM (OpenAI or Anthropic) using the lesson transcript; needs `QUIZ_API_KEY` (or `QUIZ_MODE=test` for a canned question). See `modules/quiz/README.md`. |
 | Resume | `/resume` | Resume page driven by JSON in `modules/resume/data/` (`experience.json`, `skills.json`), with a skills UI linking skills to jobs and duties. |
 | Blog | `/blog`, `/blog/<slug>` | Markdown posts in `modules/blog/posts/<slug>.md` with front matter (`title`, `date`, `summary`, `tags`, `draft`, `updated`), rendered by a built-in safe Markdown parser. Drafts are hidden. |
+| Admin | `/admin` | Private admin portal, not linked from the nav or `/projects`. Separate accounts from the tier list, password plus authenticator-app (TOTP) sign-in. Currently a dashboard with recent activity; log viewer, user management and CMS are planned. See [Admin portal](#admin-portal). |
 
 ## Stack
 
@@ -77,6 +78,36 @@ php -S localhost:8000 -t public dev-server.php
    30 per visitor per hour and 300 per day overall) and `QUIZ_MODE=test` (serve a
    canned question without calling an LLM).
    Live mode spends API credits.
+
+## Admin portal
+
+Admins are separate from tier list accounts: they live in `storage/db/admin.sqlite`
+and use their own session keys. There is no sign-up page; every admin is created
+from the command line, with two-factor authentication from the start.
+
+```
+php modules/admin/bin/create-admin.php <username> <email> [--role=owner|editor]
+php modules/admin/bin/create-admin.php <username> --reset
+```
+
+The first form creates an admin. `--reset` issues a new password and 2FA key for
+an existing one, and is also the way back in if you lose your authenticator or get
+locked out. Both print a random password and an authenticator key **once**: add the
+key to an authenticator app (manual entry, time-based) before closing the terminal.
+Then sign in at `/admin`.
+
+- Sign-in is password, then a 6-digit code. Five wrong passwords or codes in a row
+  lock the account for 15 minutes, and a code can't be used twice.
+- Sessions end after 30 minutes idle or 8 hours total. Each request re-checks the
+  account, so disabling an admin takes effect immediately.
+- Every admin page starts with `Guard::require($role)`, which redirects to sign-in
+  if there is no valid session. Roles: `owner`, `editor`.
+- Sign-ins and admin actions are recorded in the `admin_audit` table and in
+  `storage/logs/admin.log`.
+- Tests: `php modules/admin/tests/run.php`.
+
+On a new server, create your admin with the CLI right after deploying: until you
+do, `/admin` is only a sign-in page with no accounts behind it.
 
 ## Deploying
 

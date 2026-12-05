@@ -2,7 +2,7 @@
 
 Personal PHP website hosting small apps ("modules"): a homepage, a scale
 randomizer, a drone/metronome, a tier list maker, a quiz generator, a
-data-driven resume page, and a Markdown-backed blog. See `README.md` for setup and deployment.
+data-driven resume page, a Markdown-backed blog, and a private admin portal. See `README.md` for setup and deployment.
 
 ## Stack
 
@@ -37,14 +37,22 @@ data-driven resume page, and a Markdown-backed blog. See `README.md` for setup a
   - `templates/layout.php` (the one page shell), `templates/error.php`.
   - `helpers.php`: `e()`, `url()`, `asset()`, `csrf_token()`, `csrf_field()`.
 - `modules/<name>/`: one folder per module (`home`, `projects`, `tierlist`, `drone`,
-  `randomizer`, `quiz`, `resume`, `blog`). `modules/quiz` has its own
-  `CLAUDE.md`, `docs/` and `tests/run.php`.
+  `randomizer`, `quiz`, `resume`, `blog`, `admin`). `modules/quiz` has its own
+  `CLAUDE.md`, `docs/` and `tests/run.php`; `modules/admin` has `tests/run.php`
+  and `bin/create-admin.php`.
   - `module.php` returns its definition: title, description, nav, url,
     project flag, order, routes, redirects (format documented in
     `src/Core/Modules.php`).
   - `data/` holds module data (e.g. randomizer's 426 MusicXML files).
   - Controller classes (namespace `Modules\<Name>\`, autoloaded from this
     folder), `views/`, `migrations/NNN_*.sql`, `data/`, `docs/`.
+- Admin (`modules/admin`, `/admin`): separate from tier list accounts (own
+  `admin.sqlite`, own session keys). No public registration: create or reset an
+  admin with `php modules/admin/bin/create-admin.php <username> <email>` (or
+  `<username> --reset`), which prints a random password and TOTP key once. Sign-in
+  is password then 6-digit authenticator code, with lockout and replay protection.
+  Every admin action starts with `Guard::require($role)` (fails closed) and
+  writes `Audit::record()`. Tests: `php modules/admin/tests/run.php`.
 - Resume: content lives in `modules/resume/data/*.json`, read by
   `Modules\Resume\Content` (skills link to jobs/duties by id).
 - Older practice projects are static pages in `public/assets/older/`, linked
@@ -101,3 +109,14 @@ data-driven resume page, and a Markdown-backed blog. See `README.md` for setup a
   `APP_DEBUG` is on.
 - Scope data access to the current user (see `Modules\Tierlist\Store::ownedList`).
 - Tier list accounts are username + password (bcrypt via `password_hash`) with email reset links (`ModulesTierlistAuthController`); register, login and forgot-password are gated by Cloudflare Turnstile (`CoreTurnstile`). Reset tokens are stored only as SHA-256 hashes.
+- Admin portal rules: admins never share tier list accounts or sessions. Every
+  admin controller action calls `Guard::require('owner'|'editor')` first (it
+  redirects and exits when not signed in) and state changes call
+  `Audit::record()`. Render admin pages through `AuthController::page()` so they
+  get `Cache-Control: no-store` and `noindex`. Admin accounts are created only
+  by the CLI, never by a web form. New admin sections (logs, users, CMS) belong
+  in `modules/admin` and need a route, a `Guard` call and a test.
+- SQLite gotcha: bind integers with `bindValue(..., PDO::PARAM_INT)` when
+  comparing a number in SQL (e.g. `failed_logins + 1 >= :max`). `execute([...])`
+  sends strings, and SQLite sorts every integer below every text value, so the
+  comparison silently never matches.

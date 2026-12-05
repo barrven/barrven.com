@@ -1,0 +1,43 @@
+/* Admin portal. Builds on the tokens and components in core/site.css. */
+
+.admin-card {
+    max-width: 440px;
+    margin: 0 auto;
+    padding: 32px;
+}
+
+.admin-card .muted { margin: 0 0 24px; }
+.admin-card .alert { margin-bottom: 16px; }
+.admin-card .admin-links { margin: 20px 0 0; text-align: center; }
+
+.admin-code {
+    font-size: 1.5rem;
+    letter-spacing: 0.3em;
+    text-align: center;
+}
+
+.admin-toolbar {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.admin-toolbar .page-title { margin: 0; }
+
+.admin-table-wrap { overflow-x: auto; }
+
+.admin-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+}
+
+.admin-table th,
+.admin-table td {
+    padding: 8px 12px;
+    text-align: left;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--border, rgba(128, 128, 128, 0.25));
+}
