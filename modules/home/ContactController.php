@@ -6,6 +6,7 @@ namespace Modules\Home;
 
 use Core\HttpException;
 use Core\Log;
+use Core\Mailer;
 use Core\Request;
 use Core\Response;
 use Core\Turnstile;
@@ -54,24 +55,18 @@ final class ContactController
             throw new HttpException(429, 'Too many messages. Please try again later.');
         }
 
-        $host = (string) getenv('SMTP_HOST');
-        $user = (string) getenv('SMTP_USERNAME');
-        $pass = (string) getenv('SMTP_PASSWORD');
-        $from = (string) (getenv('MAIL_FROM') ?: 'info@barrven.com');
-        $to = (string) (getenv('MAIL_TO') ?: $from);
-
-        if ($host === '' || $user === '' || $pass === '' || $from === '' || $to === '') {
+        if (!Mailer::isConfigured()) {
             Log::error('Contact form: SMTP_HOST, SMTP_USERNAME and SMTP_PASSWORD must be set.', 'contact');
             throw new HttpException(503, 'Contact form is not available right now.');
         }
 
+        $to = (string) (getenv('MAIL_TO') ?: Mailer::from());
         $body = "Name: $name\nEmail: $email\n"
             . ($phone !== '' ? "Phone: $phone\n" : '')
             . "\n$message\n";
 
         try {
-            (new SmtpMailer($host, (int) (getenv('SMTP_PORT') ?: 587), $user, $pass))
-                ->send($from, $to, 'Website contact: ' . $name, $body, $email);
+            Mailer::send($to, 'Website contact: ' . $name, $body, $email);
         } catch (\Throwable $e) {
             Log::error('Contact form send failed: ' . $e->getMessage(), 'contact');
             throw new HttpException(502, 'Sorry, your message could not be sent. Please try again later.');

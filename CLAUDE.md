@@ -29,7 +29,10 @@ data-driven resume page, and a Markdown-backed blog. See `README.md` for setup a
     with Range support), `View.php` (templates + shared layout),
     `Modules.php` (discovers `modules/*/module.php`), `Security.php` (session,
     headers/CSP, CSRF), `Db.php` (per-module SQLite + migrations),
-    `Upload.php` (content-sniffed uploads), `ErrorHandler.php`, `Log.php`,
+    `Upload.php` (content-sniffed uploads), `Mailer.php` (the one place
+    email is sent: plain-text SMTP, e.g. Amazon SES, configured by `SMTP_HOST`,
+    `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `MAIL_FROM`; the contact
+    form also reads `MAIL_TO`), `ErrorHandler.php`, `Log.php`,
     `HttpException.php`.
   - `templates/layout.php` (the one page shell), `templates/error.php`.
   - `helpers.php`: `e()`, `url()`, `asset()`, `csrf_token()`, `csrf_field()`.
