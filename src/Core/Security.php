@@ -45,7 +45,8 @@ final class Security
 
         // Scripts only from this site: no inline <script>, no inline event
         // handlers, no third-party CDNs (the one exception is Cloudflare
-        // Turnstile, used by the contact form). Inline styles stay allowed because
+        // Turnstile, used by the contact form and the tier list sign-in forms,
+        // loaded only through site.turnstile in core/site.js). Inline styles stay allowed because
         // the sheet-music renderer and several views set element styles.
         $csp = implode('; ', [
             "default-src 'self'",
