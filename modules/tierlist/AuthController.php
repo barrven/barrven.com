@@ -6,12 +6,12 @@ namespace Modules\Tierlist;
 
 use Core\HttpException;
 use Core\Log;
+use Core\Mailer;
 use Core\Request;
 use Core\Response;
 use Core\Security;
 use Core\Turnstile;
 use Core\View;
-use Modules\Home\SmtpMailer;
 
 /**
  * Tier List sign-in: register, log in, log out, and password reset by email.
@@ -234,11 +234,7 @@ final class AuthController
         $token = bin2hex(random_bytes(32));
         $this->store->createReset((int) $user['user_id'], hash('sha256', $token), self::RESET_TTL);
 
-        $host = (string) getenv('SMTP_HOST');
-        $smtpUser = (string) getenv('SMTP_USERNAME');
-        $smtpPass = (string) getenv('SMTP_PASSWORD');
-        $from = (string) (getenv('MAIL_FROM') ?: 'info@barrven.com');
-        if ($host === '' || $smtpUser === '' || $smtpPass === '') {
+        if (!Mailer::isConfigured()) {
             Log::error('Password reset: SMTP_HOST, SMTP_USERNAME and SMTP_PASSWORD must be set.', 'tierlist');
             return;
         }
@@ -251,8 +247,7 @@ final class AuthController
             . "If that wasn't you, ignore this email and your password stays the same.\n";
 
         try {
-            (new SmtpMailer($host, (int) (getenv('SMTP_PORT') ?: 587), $smtpUser, $smtpPass))
-                ->send($from, $email, 'Reset your Tier List Maker password', $body);
+            Mailer::send($email, 'Reset your Tier List Maker password', $body);
             AuditLog::info("Password reset email sent (user {$user['user_id']})");
         } catch (\Throwable $e) {
             Log::error('Password reset email failed: ' . $e->getMessage(), 'tierlist');

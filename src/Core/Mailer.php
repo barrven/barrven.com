@@ -2,18 +2,25 @@
 
 declare(strict_types=1);
 
-namespace Modules\Home;
+namespace Core;
 
 /**
- * Minimal SMTP client (STARTTLS on 587, or implicit TLS on 465) for sending a
- * single plain-text message. Enough for Amazon SES SMTP; no dependencies.
+ * The one place the site sends email. A minimal SMTP client (STARTTLS on 587,
+ * or implicit TLS on 465) for a single plain-text message; enough for Amazon
+ * SES SMTP, no dependencies.
+ *
+ * Settings come from .env: SMTP_HOST, SMTP_PORT (default 587), SMTP_USERNAME,
+ * SMTP_PASSWORD and MAIL_FROM (default info@barrven.com).
  */
-final class SmtpMailer
+final class Mailer
 {
+    private const DEFAULT_PORT = 587;
+    private const DEFAULT_FROM = 'info@barrven.com';
+
     /** @var resource|null */
     private $socket = null;
 
-    public function __construct(
+    private function __construct(
         private readonly string $host,
         private readonly int $port,
         private readonly string $username,
@@ -21,7 +28,41 @@ final class SmtpMailer
     ) {
     }
 
-    public function send(string $from, string $to, string $subject, string $body, ?string $replyTo = null): void
+    /** True when SMTP_HOST, SMTP_USERNAME and SMTP_PASSWORD are all set. */
+    public static function isConfigured(): bool
+    {
+        return (string) getenv('SMTP_HOST') !== ''
+            && (string) getenv('SMTP_USERNAME') !== ''
+            && (string) getenv('SMTP_PASSWORD') !== '';
+    }
+
+    /** The sender address: MAIL_FROM, or info@barrven.com. */
+    public static function from(): string
+    {
+        return (string) (getenv('MAIL_FROM') ?: self::DEFAULT_FROM);
+    }
+
+    /**
+     * Sends one plain-text email from MAIL_FROM.
+     *
+     * @throws \RuntimeException when SMTP isn't configured or the server rejects the message
+     * @throws \InvalidArgumentException when an address is invalid
+     */
+    public static function send(string $to, string $subject, string $body, ?string $replyTo = null): void
+    {
+        if (!self::isConfigured()) {
+            throw new \RuntimeException('SMTP_HOST, SMTP_USERNAME and SMTP_PASSWORD must be set.');
+        }
+
+        (new self(
+            (string) getenv('SMTP_HOST'),
+            (int) (getenv('SMTP_PORT') ?: self::DEFAULT_PORT),
+            (string) getenv('SMTP_USERNAME'),
+            (string) getenv('SMTP_PASSWORD'),
+        ))->deliver(self::from(), $to, $subject, $body, $replyTo);
+    }
+
+    private function deliver(string $from, string $to, string $subject, string $body, ?string $replyTo): void
     {
         $implicit = $this->port === 465;
         $this->socket = @stream_socket_client(
