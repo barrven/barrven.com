@@ -95,7 +95,9 @@ My first instinct when something looks plain is to decorate it. The second look 
 
 The last commit on Friday fixed my notes, not my code. The project's docs described a server setup that wasn't the real one anymore.
 
-Stale docs are wrong quietly. Nothing complains until someone follows them, and then everything built on them starts from the wrong place. Docs used to be something I'd get to eventually. Now I treat wrong docs the same as wrong code: it's a bug.
+Stale docs are wrong quietly. Nothing complains until someone follows them, and then everything built on them starts from the wrong place.
+
+I build most of this site with an AI pair now, and that changes docs in two ways. It reads the project's notes at the start of every session, so they're its map of the project, and a wrong map matters more than it used to. But it also makes keeping them right far easier. Updating the docs is part of the same change as the code, not a separate chore I'd get to eventually. Wrong docs are a bug now, and a cheap one to fix.
 
 ## Saturday: seven lines from my phone
 
@@ -105,6 +107,14 @@ The first fix made them solid everywhere. Then I realised I liked the glass on d
 
 The lesson was in my request, not the CSS. I said *what* to change but not *where*. Scope is part of the spec.
 
+## When commits get cheap
+
+Working with AI massively speeds up how fast commits land. Any one of the features above could have been a weekend project on its own. That's the main reason three days left this much to write about.
+
+It also moves where the hard part is. When writing the code stops being the slow step, the slow step becomes deciding: what to build, what it should refuse to do, and saying it clearly enough. The menu fix is a tiny example. The CSS took seconds. The extra round trip came from one missing word in my request.
+
+And at this pace, I can't keep the *why* in my head. Commit messages and docs are where it lives now.
+
 ## What the log taught me
 
 - **"Done" needs a fixed list.** If the group can still change, "everyone's finished" is a guess.
@@ -112,5 +122,6 @@ The lesson was in my request, not the CSS. I said *what* to change but not *wher
 - **Extract on the second caller**, not the first.
 - **Every door you open for strangers needs a lock.** The cheapest lock is not building the door.
 - **Fail closed.** When something breaks, it should keep people out, not let them in.
-- **Stale docs are a bug.** Keep them true.
+- **Stale docs are a bug**, and with AI they're a cheap one to fix.
+- **When code gets fast, clarity is the bottleneck.** Say what you want, and where.
 - **Write commit messages that say why.** This whole post came from reading them back. If they'd all said "wording change", there'd have been nothing to write about.
