@@ -39,8 +39,9 @@
         grid.appendChild(tile('⚑ Flagged', s.flagged));
     }
 
+    // course and lesson are slugs (stats.js drops entries with anything else), so this stays under /quiz/.
     function lessonUrl(q) {
-        return '/quiz/lesson?' + new URLSearchParams({ course: q.course, detail: q.detail }).toString();
+        return '/quiz/' + encodeURIComponent(q.course) + '/' + encodeURIComponent(q.lesson);
     }
 
     function reviewItem(q) {
@@ -48,7 +49,7 @@
         var summary = el('summary', 'review-question', q.questionText);
         details.appendChild(summary);
 
-        var meta = [q.section, q.detail].filter(Boolean).join(' · ');
+        var meta = [q.section, q.title].filter(Boolean).join(' · ');
         if (q.result) { meta += ' · you answered ' + q.result; }
         if (q.rating === 'up') { meta += ' · 👍'; }
         if (q.rating === 'down') { meta += ' · 👎'; }

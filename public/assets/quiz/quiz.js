@@ -5,8 +5,9 @@
 
     var main = document.getElementById('quiz-lesson');
     var apiUrl = main.dataset.api;
-    var course = main.dataset.course;
-    var detail = main.dataset.detail;
+    var course = main.dataset.course;   // slugs
+    var lesson = main.dataset.lesson;
+    var title = main.dataset.title;     // display text
     var section = main.dataset.section;
     var inputGroup = document.getElementById('inputGroup');
     var btnGroup = document.getElementById('btnGroup');
@@ -51,7 +52,7 @@
     // ---- stats line ----
 
     function renderLessonStats() {
-        var s = stats.lessonSummary(course, detail);
+        var s = stats.lessonSummary(course, lesson);
         lessonStats.textContent = s.answered === 0
             ? ''
             : 'This lesson: ' + s.answered + ' answered · ' + s.correct + ' correct (' + s.percent + '%)';
@@ -62,7 +63,8 @@
     function snapshot() {
         return {
             course: course,
-            detail: detail,
+            lesson: lesson,
+            title: title,
             section: section,
             questionText: question.questionText,
             options: question.options,
@@ -87,7 +89,7 @@
         var flag = actionButton('⚑ Flag for review', 'Flag this question to review later');
 
         function refresh() {
-            var saved = stats.getQuestion(course, detail, question.questionText);
+            var saved = stats.getQuestion(course, lesson, question.questionText);
             var rating = saved ? saved.rating : null;
             var flagged = saved ? saved.flagged : false;
             up.setAttribute('aria-pressed', String(rating === 'up'));
@@ -97,7 +99,7 @@
         }
 
         function rate(value) {
-            var saved = stats.getQuestion(course, detail, question.questionText);
+            var saved = stats.getQuestion(course, lesson, question.questionText);
             stats.setRating(snapshot(), saved && saved.rating === value ? null : value);   // click again to clear
             refresh();
         }
@@ -105,7 +107,7 @@
         up.addEventListener('click', function () { rate('up'); });
         down.addEventListener('click', function () { rate('down'); });
         flag.addEventListener('click', function () {
-            var saved = stats.getQuestion(course, detail, question.questionText);
+            var saved = stats.getQuestion(course, lesson, question.questionText);
             stats.setFlag(snapshot(), !(saved && saved.flagged));
             refresh();
         });
@@ -174,10 +176,10 @@
 
         stats.recordAnswer({
             course: course,
-            detail: detail,
+            lesson: lesson,
             correct: correct,
             newQuiz: !visitCounted,
-            questionId: stats.questionId(course, detail, question.questionText)
+            questionId: stats.questionId(course, lesson, question.questionText)
         });
         visitCounted = true;
         renderLessonStats();

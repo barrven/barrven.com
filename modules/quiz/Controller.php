@@ -15,23 +15,42 @@ use Modules\Quiz\Llm\Factory;
 
 final class Controller
 {
-    /** Course picker. */
-    public function index(): Response
+    private ?CourseStore $store;
+
+    /** @param CourseStore|null $store tests pass one over an in-memory database */
+    public function __construct(?CourseStore $store = null)
     {
-        return View::page('quiz', 'index', ['courses' => (new Courses())->all()], [
+        $this->store = $store;
+    }
+
+    /** GET /quiz: the course list, plus the browser's stats and review list. */
+    public function index(array $params = []): Response
+    {
+        return View::page('quiz', 'index', ['courses' => $this->store()->listed()], [
             'title' => 'Infini Quiz',
             'styles' => ['quiz/quiz.css'],
-            'scripts' => ['quiz/stats.js', 'quiz/picker.js', 'quiz/stats-panel.js'],
+            'scripts' => ['quiz/stats.js', 'quiz/stats-panel.js'],
         ]);
     }
 
-    /** Quiz page for one lesson: /quiz/lesson?course=<folder>&detail=<lesson title>. */
-    public function lesson(): Response
+    /** GET /quiz/{course}: one course's sections and lessons. */
+    public function course(array $params): Response
     {
-        $lesson = (new Courses())->lesson(
-            (string) ($_GET['course'] ?? ''),
-            (string) ($_GET['detail'] ?? ''),
-        );
+        $course = $this->store()->course((string) ($params['course'] ?? ''));
+        if ($course === null) {
+            throw new HttpException(404, 'That course does not exist.');
+        }
+
+        return View::page('quiz', 'course', ['course' => $course], [
+            'title' => $course['title'] . ' · Infini Quiz',
+            'styles' => ['quiz/quiz.css'],
+        ]);
+    }
+
+    /** GET /quiz/{course}/{lesson}: the quiz for one lesson. */
+    public function lesson(array $params): Response
+    {
+        $lesson = $this->findLesson($params);
         if ($lesson === null) {
             throw new HttpException(404, 'That course or lesson does not exist.');
         }
@@ -40,23 +59,22 @@ final class Controller
             'lesson' => $lesson,
             'testMode' => getenv('QUIZ_MODE') === 'test',
         ], [
-            'title' => 'Infini Quiz',
+            'title' => $lesson['title'] . ' · Infini Quiz',
             'styles' => ['quiz/quiz.css'],
             'scripts' => ['quiz/stats.js', 'quiz/quiz.js'],
         ]);
     }
 
     /**
-     * POST /quiz/api/question?course=&detail=  (no body needed; one sent is ignored)
+     * POST /quiz/{course}/{lesson}/question  (no body needed; one sent is ignored)
      * Returns one question as JSON. CSRF is checked for every POST by Core\App.
      * The questions already asked come from the session (History), never from
      * the request, so a visitor can't put text of their own into the prompt.
      */
-    public function question(): Response
+    public function question(array $params): Response
     {
         $testMode = getenv('QUIZ_MODE') === 'test';
-        $courses = new Courses();
-        $lesson = $courses->lesson((string) ($_GET['course'] ?? ''), (string) ($_GET['detail'] ?? ''));
+        $lesson = $this->findLesson($params);
         if ($lesson === null) {
             return Response::json(['error' => 'Unknown course or lesson.'], 404);
         }
@@ -72,15 +90,25 @@ final class Controller
             }
         }
 
-        $key = History::key($lesson['course'], $lesson['detail']);
-        [$status, $payload] = (new QuizGenerator($courses, $llm, $testMode))
-            ->generate($lesson['course'], $lesson['detail'], History::get($_SESSION, $key));
+        $key = History::key($lesson['course'], $lesson['lesson']);
+        [$status, $payload] = (new QuizGenerator($llm, $testMode))->generate($lesson, History::get($_SESSION, $key));
 
         if ($status === 200 && is_string($payload['questionText'] ?? null)) {
             History::add($_SESSION, $key, $payload['questionText']);
         }
 
         return Response::json($payload, $status);
+    }
+
+    private function store(): CourseStore
+    {
+        return $this->store ??= new CourseStore(Db::module('quiz'));
+    }
+
+    /** @return array<string,mixed>|null the lesson named by the route's slugs, if it is visible */
+    private function findLesson(array $params): ?array
+    {
+        return $this->store()->lesson((string) ($params['course'] ?? ''), (string) ($params['lesson'] ?? ''));
     }
 
     /** Limits from QUIZ_LIMIT_PER_HOUR (per visitor, default 30) and QUIZ_LIMIT_PER_DAY (everyone, default 300). 0 = off. */

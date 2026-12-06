@@ -1,9 +1,0 @@
-- Use this video course alongside the McGraw Hill "CompTIA A+ Certification All-In-One Exam Guide, 11th Edition" to prepare for the CompTIA A+ exam.
-- The book covers both Core 1 (220-1101) and Core 2 (220-1102) exams, with chapters aligned with video content for seamless learning.
-- Watch videos and reinforce knowledge by reading corresponding book chapters.
-- Pay attention to pop-up key terms and objective terms in the videos. These are crucial for understanding what CompTIA includes in the exam.
-- Look out for icons highlighting exam tips and practical tips for becoming a better PC technician.
-- Each video episode ends with a summary to review key points quickly and effectively.
-- Access additional resources, including exam objectives, information, and links specific to each episode. You'll also find links to extra learning tools like Mike's Cool Tools and Steve's Super Sites.
-- Utilize the objective map provided to find specific sub-objectives in the chapters.
-- Following the video course and book guidelines will help ensure you pass the A+ exam successfully.

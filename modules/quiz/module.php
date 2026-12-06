@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Modules\Quiz\Controller;
+use Modules\Quiz\CourseStore;
 
 return [
     'title' => 'Infini Quiz',
@@ -11,9 +12,13 @@ return [
     'url' => '/quiz',
     'project' => true,
     'order' => 40,
+    // Slug routes (decisions.md D15). A fixed route under /quiz (an upload page
+    // at /quiz/new, say) must be listed before them, and its word added to
+    // CourseImport::RESERVED, because the router takes the first match.
     'routes' => [
         ['GET', '/quiz', [Controller::class, 'index']],
-        ['GET', '/quiz/lesson', [Controller::class, 'lesson']],
-        ['POST', '/quiz/api/question', [Controller::class, 'question']],
+        ['GET', '/quiz/{course:' . CourseStore::SLUG . '}', [Controller::class, 'course']],
+        ['GET', '/quiz/{course:' . CourseStore::SLUG . '}/{lesson:' . CourseStore::SLUG . '}', [Controller::class, 'lesson']],
+        ['POST', '/quiz/{course:' . CourseStore::SLUG . '}/{lesson:' . CourseStore::SLUG . '}/question', [Controller::class, 'question']],
     ],
 ];

@@ -13,34 +13,35 @@
   call, card on `/projects`.
 - [x] Do-not-repeat history kept in the session instead of sent by the browser
   (`decisions.md` D18a).
+- [x] **Courses in SQLite, with a URL per course and lesson** (`decisions.md` D14–D16, D18).
+  - [x] `migrations/002_courses.sql`: `courses`, `sections`, `lessons`.
+  - [x] One-off conversion of the Core 1 manifest and transcripts into
+    `data/seed/comptia-a-plus-core1.json`: UTF-8, clean section titles, lesson titles
+    without numbers, slugs. `data/courses/` deleted (Core 2's empty manifest with it).
+  - [x] `bin/import-course.php <file>...`, safe to re-run. Documented in the README; run it
+    after each deploy.
+  - [x] `CourseStore` replaces `Courses`; `QuizGenerator` takes a lesson record
+    instead of a file path. `CourseImport` validates and writes.
+  - [x] Routes and views: `/quiz`, `/quiz/{course}`, `/quiz/{course}/{lesson}`,
+    `POST /quiz/{course}/{lesson}/question`. Old routes dropped. `picker.js` deleted: the
+    course page is server-rendered and its accordion is `<details>`.
+  - [x] Prompt layout (D18): lesson text in the user message inside a random boundary;
+    length caps on question, option and explanation text.
+  - [x] `stats.js` to `quiz.stats.v2` keyed by slugs, no migration; `quiz.stats.v1` deleted.
+  - [x] Tests: slug lookup replaces the path-safety tests; import is idempotent and
+    rejects a malformed seed file; routes resolve; draft and private courses 404.
+  - [x] Updated `spec.md`, the module `CLAUDE.md` (layout, rules, "Adding a course")
+    and `README.md`.
 
 ## Next
 
-Roughly in priority order. Items 2 onwards are carried over from the original `todo.md`.
+Roughly in priority order, carried over from the original `todo.md`. (Item 1, courses in
+SQLite, is done; see above.)
 
-1. **Courses in SQLite, with a URL per course and lesson** (`decisions.md` D14–D16, D18).
-   - [ ] `migrations/002_courses.sql`: `courses`, `sections`, `lessons`.
-   - [ ] One-off conversion of the Core 1 manifest and transcripts into
-     `data/seed/comptia-a-plus-core1.json`: UTF-8, clean section titles, lesson titles
-     without numbers, slugs. Then delete `data/courses/`.
-   - [ ] `bin/import-course.php <file>`, safe to re-run. Document it in the README and
-     run it after each deploy.
-   - [ ] `CourseStore` replaces `Courses`; `QuizGenerator` takes a lesson record
-     instead of a file path.
-   - [ ] Routes and views: `/quiz`, `/quiz/{course}`, `/quiz/{course}/{lesson}`,
-     `POST /quiz/{course}/{lesson}/question`. Drop the old routes. `picker.js` loses the
-     dropdown and `?course=` state.
-   - [ ] Prompt layout (D18): lesson text in the user message inside a random boundary;
-     length caps on question, option and explanation text.
-   - [ ] `stats.js` to `quiz.stats.v2` keyed by slugs, no migration; delete `quiz.stats.v1`.
-   - [ ] Tests: slug lookup replaces the path-safety tests; import is idempotent and
-     rejects a malformed seed file; routes resolve; draft and private courses 404.
-   - [ ] Update `spec.md`, the module `CLAUDE.md` (layout, rules, "Adding a course")
-     and `README.md`.
 2. **Better questions.** Use the course name and description in the prompt (the
    course data has them but they are mostly empty). Try less transcript and more
    variety. Consider a "quiz mode" that omits the transcript.
-3. **Fill in Core 2.** As a seed file (D14).
+3. **Fill in Core 2.** As a seed file `data/seed/comptia-a-plus-core2.json` (D14).
 4. **Server-side stats.** Local stats exist (localStorage). Moving them to SQLite would
    need an identity first, and would let stats follow you across devices.
 5. **Accounts.** Needed for uploads (6), and for stats across devices (4).
@@ -59,7 +60,9 @@ Roughly in priority order. Items 2 onwards are carried over from the original `t
   cost for `gpt-4o-mini` and `claude-haiku-5-5` on the same lessons.
 - Add more providers (Gemini, or any OpenAI-compatible endpoint with a base URL)?
 - Should the quiz link appear in the main nav, or stay under Projects only?
-- Should the seed import run by hand after `git pull`, or from `install.sh`?
+- Should the seed import run by hand after `git pull` (as now), or from `install.sh`?
+- Should a fixed route under `/quiz` ever be added (`/quiz/new` for uploads), its word
+  goes in `CourseImport::RESERVED`; `api` and `new` are reserved already. Any others?
 - Upload limits: file size, extracted characters, files per user per day, and the
   maximum lesson length (every question re-sends the whole lesson).
 - Should a private course be shareable by link, without being public?
