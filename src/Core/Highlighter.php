@@ -11,7 +11,8 @@ namespace Core;
  *
  * "Semantic" in two ways:
  *  - Classes say what a token is (tok-keyword, tok-function, tok-type, ...),
- *    never what colour it is. The palette lives in CSS (core/site.css).
+ *    never what colour it is. The palette lives in CSS: each theme's --syn-*
+ *    tokens (core/themes/) and the .tok-* rules in core/site.css.
  *  - After lexing, a second pass reads the tokens around each name to work out
  *    what it means: a function being defined or called, a class after `new` or
  *    before `::`, a property after `->` or `.`, a table after FROM, the command

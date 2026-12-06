@@ -12,7 +12,7 @@ $retainYears = (int) round(Store::RETAIN_DAYS / 365);
 ?>
 <article class="privacy">
     <h1>Privacy policy</h1>
-    <p class="privacy-updated">Last updated December 5, 2026</p>
+    <p class="privacy-updated">Last updated December 6, 2026</p>
 
     <p>
         This is a personal website. This page explains what it collects about you, why, and what you can do about it.
@@ -67,6 +67,11 @@ $retainYears = (int) round(Store::RETAIN_DAYS / 365);
                 <tr>
                     <td><code><?= e(Core\Consent::VISITOR_COOKIE) ?></code></td>
                     <td>Recognises you as a returning visitor. Only set if you accept.</td>
+                    <td><?= $retainMonths ?> months</td>
+                </tr>
+                <tr>
+                    <td><code><?= e(Core\Theme::COOKIE) ?></code></td>
+                    <td>Remembers the colour theme you picked in the menu. Only set if you pick one.</td>
                     <td><?= $retainMonths ?> months</td>
                 </tr>
             </tbody>

@@ -2,7 +2,8 @@
 
 Personal PHP website hosting small apps ("modules"): a homepage, a scale
 randomizer, a drone/metronome, a tier list maker, a quiz generator, a
-data-driven resume page, a Markdown-backed blog, and a private admin portal. See `README.md` for setup and deployment.
+data-driven resume page, a Markdown-backed blog, and a private admin portal,
+with switchable colour themes. See `README.md` for setup and deployment.
 
 ## Stack
 
@@ -19,8 +20,9 @@ data-driven resume page, a Markdown-backed blog, and a private admin portal. See
 ## Layout
 
 - `public/`: web root. Only `index.php` (the front controller) and `assets/`.
-  - `assets/core/`: shared `site.css` (design tokens + components) and
-    `site.js` (nav toggle, `site.fetch`/`site.postJson` with CSRF, dialogs).
+  - `assets/core/`: shared `site.css` (design tokens + components),
+    `site.js` (nav toggle, `site.fetch`/`site.postJson` with CSRF, dialogs)
+    and `theme.js` (theme picker), plus `themes/<id>.css` (one per theme).
   - `assets/<module>/`: that module's CSS/JS (and vendored libraries).
 - `src/`: the core.
   - `bootstrap.php`: constants, autoloader, timezone, error handler.
@@ -37,13 +39,15 @@ data-driven resume page, a Markdown-backed blog, and a private admin portal. See
     email is sent: plain-text SMTP, e.g. Amazon SES, configured by `SMTP_HOST`,
     `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `MAIL_FROM`; the contact
     form also reads `MAIL_TO`), `ErrorHandler.php`, `Log.php`,
-    `HttpException.php`.
+    `HttpException.php`, `Theme.php` (discovers themes, reads the
+    `barrven_theme` cookie).
   - `templates/layout.php` (the one page shell, with the footer),
+    `templates/theme-picker.php` (the header's theme menu),
     `templates/consent-banner.php` (cookie banner, every page except /admin),
     `templates/error.php`.
   - `helpers.php`: `e()`, `url()`, `asset()`, `csrf_token()`, `csrf_field()`.
 - `modules/<name>/`: one folder per module (`home`, `projects`, `tierlist`, `drone`,
-  `randomizer`, `quiz`, `resume`, `blog`, `admin`, `analytics`). `modules/quiz` has its own
+  `randomizer`, `quiz`, `resume`, `blog`, `admin`, `analytics`, `theme`). `modules/quiz` has its own
   `CLAUDE.md`, `docs/` and `tests/run.php`; `modules/admin` has `tests/run.php`
   and `bin/create-admin.php`.
   - `module.php` returns its definition: title, description, nav, url,
@@ -84,11 +88,28 @@ data-driven resume page, a Markdown-backed blog, and a private admin portal. See
   `date`, `summary`, `tags`, `draft`, `updated`), rendered by `Core\Markdown`
   (safe: raw HTML is escaped) and parsed by `Core\FrontMatter`. Only
   `Modules\Blog\PostStore` reads posts, so a CMS can swap the storage later.
+- Colour themes: every `public/assets/core/themes/<id>.css` is a theme. It
+  sets the palette tokens of the "Theme contract" (top of `core/site.css`)
+  under `:root[data-theme="<id>"]` and starts with a `Theme:` / `Scheme:` /
+  `Order:` header comment that `Core\Theme` reads; nothing else registers it.
+  `site.css` derives the rest (hover, header, overlay, glows, shadows, viz) with
+  `color-mix()`; a theme may override those too, and may add a few rules
+  scoped to its selector. The layout puts `data-theme`, `data-scheme`
+  (light|dark) and `data-theme-choice` on `<html>` from the `barrven_theme`
+  cookie (set by `POST /theme`, `modules/theme`) and loads only the needed
+  theme stylesheets. No cookie means "system": `core/theme.js` runs in `<head>`
+  (not deferred) and swaps `Theme::SYSTEM_DARK` for `SYSTEM_LIGHT` before first
+  paint when the device prefers light. The picker is a `<details>` form, so it
+  works without JS. `php tests/run.php` checks every theme sets the contract
+  and passes WCAG AA. Fixed colours that must not follow the theme: `--ink`
+  (text on silver, medals and tier colours), `--silver-gradient`, the tier
+  list's media viewer and lightbox, the QR code, sheet music paper and the
+  drone's piano keys. Scripts can listen for `barrven:theme` on `document`.
 - Code highlighting: `Core\Markdown` passes fenced blocks that name a language
   to `Core\Highlighter` (server-side, no JS). It emits semantic classes
   (`tok-keyword`, `tok-function`, `tok-type`, `tok-property`, ... plus `tok-def`
-  on definitions), never colours; the palette is the `--syn-*` tokens and
-  `.tok-*` rules in `core/site.css`. A language is a list of `[role, regex]`
+  on definitions), never colours; the palette is each theme's `--syn-*`
+  tokens and the `.tok-*` rules in `core/site.css`. A language is a list of `[role, regex]`
   rules plus a classify pass that reads neighbouring tokens. Unknown languages
   fall back to escaped plain text. Core tests: `php tests/run.php`.
 - `storage/`: git-ignored, not web-accessible. `db/`, `uploads/<module>/`,
@@ -120,7 +141,11 @@ data-driven resume page, a Markdown-backed blog, and a private admin portal. See
    'default'|'wide'|'app'])` so they get the shared header and styles.
 3. Put CSS/JS in `public/assets/<name>/`. Build on the tokens (`var(--surface)`,
    `var(--accent)`, ...) and components (`.btn`, `.card`, `.dialog`, `.field`,
-   `.alert`) in `core/site.css` rather than hard-coding colours.
+   `.alert`) in `core/site.css`. Never hard-code a colour: every page must work
+   in light and dark themes. Derive module colours from tokens (e.g.
+   `color-mix(in srgb, var(--accent) 20%, transparent)`, `var(--hover)`,
+   `var(--overlay)`), use `var(--on-accent)` for text on accent fills, and check
+   the page in at least Dark and Light from the header's theme menu.
 4. Data: `Db::module('<name>')` plus `migrations/001_*.sql`. Uploads:
    `Upload::store()` into `STORAGE_ROOT . '/uploads/<name>/...'`, served
    through a route that checks ownership via `Response::file()`.
@@ -133,7 +158,9 @@ data-driven resume page, a Markdown-backed blog, and a private admin portal. See
   Pass data to JS with `data-*` attributes; wire events in the module's JS.
 - No third-party script CDNs; vendor libraries into `public/assets/<module>/vendor/`.
 - Cloudflare Turnstile (the one allowed third-party script): render widgets only
-  with `site.turnstile.render(box, options)` and `site.turnstile.reset(box)` from
+  with `site.turnstile.render(box, options)` (it sets the widget's light/dark
+  `theme` from the site theme unless `options` names one) and
+  `site.turnstile.reset(box)` from
   `core/site.js`, never by injecting `api.js` or setting its onload callback
   yourself. The contact dialog is on every page, so a second loader would load
   the script twice and steal the other widget's callback. A token is single-use:

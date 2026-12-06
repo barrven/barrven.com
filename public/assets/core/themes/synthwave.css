@@ -1,0 +1,44 @@
+/* Theme: Synthwave
+   Scheme: dark
+   Order: 60
+   Deep purple night with neon pink and cyan. */
+:root[data-theme="synthwave"] {
+    color-scheme: dark;
+
+    --bg: #170b2e;
+    --surface: #221242;
+    --surface-2: #2d1a55;
+    --border: #44297a;
+    --text: #fbefff;
+    --text-dim: #c4afe6;
+    --accent: #ff5ad9;
+    --accent-2: #36e9f6;
+    --accent-3: #fede5d;
+    --on-accent: #170b2e;
+    --success: #72f1b8;
+    --danger: #ff6b7a;
+    --danger-strong: #fe4450;
+
+    --bg-glow-1: #3d1157;
+    --bg-glow-2: #0f2a55;
+    --glow-accent: color-mix(in srgb, var(--accent) 55%, transparent);
+    --overlay: rgb(10 4 24 / 0.75);
+    --shadow-color: rgb(8 2 20 / 0.7);
+    --viz-1: #ff5ad9;
+    --viz-2: #36e9f6;
+
+    --syn-keyword: #fede5d;
+    --syn-function: #36e9f6;
+    --syn-string: #ff9e64;
+    --syn-number: #f97e72;
+    --syn-type: #fede5d;
+    --syn-variable: #ff7edb;
+    --syn-property: #72f1b8;
+    --syn-regex: #ff9e64;
+    --syn-meta: #d2a8ff;
+    --syn-operator: #ff7edb;
+    --syn-comment: #a990d4;
+}
+
+:root[data-theme="synthwave"] .brand { filter: drop-shadow(0 0 8px color-mix(in srgb, var(--accent) 60%, transparent)); }
+:root[data-theme="synthwave"] h1 { text-shadow: 0 0 18px color-mix(in srgb, var(--accent) 45%, transparent); }

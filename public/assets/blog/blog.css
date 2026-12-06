@@ -30,7 +30,7 @@
     padding: 2px 8px;
     border-radius: var(--radius-pill);
     background: var(--danger-strong);
-    color: #fff;
+    color: var(--on-danger);
     vertical-align: middle;
 }
 

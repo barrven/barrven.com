@@ -218,5 +218,84 @@ Core\Consent::save(false);
 check('Reject removes the visitor id', Core\Consent::choice() === 'denied' && !isset($_COOKIE[Core\Consent::VISITOR_COOKIE]));
 $_COOKIE = [];
 
+echo "Themes\n";
+$themes = Core\Theme::all();
+check('the system themes exist', isset($themes[Core\Theme::SYSTEM_DARK], $themes[Core\Theme::SYSTEM_LIGHT])
+    && $themes[Core\Theme::SYSTEM_DARK]['scheme'] === 'dark' && $themes[Core\Theme::SYSTEM_LIGHT]['scheme'] === 'light');
+check('no cookie means system, which renders the dark system theme first', Core\Theme::choice() === 'system' && Core\Theme::initial() === Core\Theme::SYSTEM_DARK
+    && Core\Theme::stylesheets() === ['core/themes/' . Core\Theme::SYSTEM_DARK . '.css', 'core/themes/' . Core\Theme::SYSTEM_LIGHT . '.css']);
+$_COOKIE[Core\Theme::COOKIE] = '../../etc/passwd';
+check('an unknown theme cookie counts as system', Core\Theme::choice() === 'system');
+check('saving an unknown theme is refused', !Core\Theme::save('nope') && !Core\Theme::save('../dark'));
+check('a saved theme is the choice and the only stylesheet', Core\Theme::save('light') && Core\Theme::choice() === 'light'
+    && Core\Theme::initial() === 'light' && Core\Theme::stylesheets() === ['core/themes/light.css']);
+check('saving system forgets the choice', Core\Theme::save('system') && !isset($_COOKIE[Core\Theme::COOKIE]) && Core\Theme::choice() === 'system');
+$_COOKIE = [];
+
+/** WCAG contrast ratio of two #rrggbb colours. */
+function contrast(string $a, string $b): float
+{
+    $lum = static function (string $hex): float {
+        $hex = ltrim($hex, '#');
+        if (strlen($hex) === 3) {
+            $hex = $hex[0] . $hex[0] . $hex[1] . $hex[1] . $hex[2] . $hex[2];
+        }
+        $c = array_map(static function (string $pair): float {
+            $v = hexdec($pair) / 255;
+
+            return $v <= 0.03928 ? $v / 12.92 : (($v + 0.055) / 1.055) ** 2.4;
+        }, str_split(substr($hex, 0, 6), 2));
+
+        return 0.2126 * $c[0] + 0.7152 * $c[1] + 0.0722 * $c[2];
+    };
+    [$hi, $lo] = [max($lum($a), $lum($b)), min($lum($a), $lum($b))];
+
+    return ($hi + 0.05) / ($lo + 0.05);
+}
+
+$required = ['bg', 'surface', 'surface-2', 'border', 'text', 'text-dim', 'accent', 'accent-2', 'accent-3', 'on-accent', 'success', 'danger', 'danger-strong',
+    'syn-string', 'syn-number', 'syn-type', 'syn-variable', 'syn-property', 'syn-regex', 'syn-meta', 'syn-operator', 'syn-comment'];
+foreach ($themes as $id => $theme) {
+    $css = (string) file_get_contents(PUBLIC_ROOT . '/assets/core/themes/' . $id . '.css');
+    preg_match_all('/--([a-z0-9-]+):\s*(#[0-9a-fA-F]{6})\b/', $css, $m);
+    $t = array_combine($m[1], $m[2]);
+    $t += ['syn-keyword' => $t['accent-2'] ?? '', 'syn-function' => $t['accent'] ?? '', 'syn-punctuation' => $t['text-dim'] ?? '',
+        'viz-1' => $t['accent'] ?? '', 'viz-2' => $t['accent-2'] ?? ''];
+
+    $missing = array_diff($required, array_keys($t));
+    check("$id: sets every contract token as #rrggbb" . ($missing ? ' (missing ' . implode(', ', $missing) . ')' : ''), $missing === []);
+    check("$id: selector and color-scheme match the file", str_contains($css, ':root[data-theme="' . $id . '"]') && str_contains($css, 'color-scheme: ' . $theme['scheme'] . ';'));
+    if ($missing !== []) {
+        continue;
+    }
+
+    $low = [];
+    $text = ['text', 'text-dim', 'accent', 'accent-2', 'accent-3', 'success', 'danger', 'syn-keyword', 'syn-function', 'syn-string', 'syn-number', 'syn-type',
+        'syn-variable', 'syn-property', 'syn-regex', 'syn-meta', 'syn-operator', 'syn-punctuation', 'syn-comment'];
+    foreach ($text as $name) {
+        foreach (['surface', 'bg'] as $on) {
+            if (($r = contrast($t[$name], $t[$on])) < 4.5) {
+                $low[] = sprintf('%s on %s %.2f', $name, $on, $r);
+            }
+        }
+    }
+    foreach (['text', 'text-dim'] as $name) {
+        if (($r = contrast($t[$name], $t['surface-2'])) < 4.5) {
+            $low[] = sprintf('%s on surface-2 %.2f', $name, $r);
+        }
+    }
+    foreach (['accent', 'accent-2', 'success', 'danger'] as $fill) {
+        if (($r = contrast($t['on-accent'], $t[$fill])) < 4.5) {
+            $low[] = sprintf('on-accent on %s %.2f', $fill, $r);
+        }
+    }
+    foreach (['viz-1', 'viz-2'] as $name) {
+        if (($r = contrast($t[$name], $t['surface'])) < 3) {
+            $low[] = sprintf('%s on surface %.2f', $name, $r);
+        }
+    }
+    check("$id: text passes WCAG AA" . ($low ? ' (' . implode('; ', $low) . ')' : ''), $low === []);
+}
+
 echo "\n$passed passed, $failed failed\n";
 exit($failed === 0 ? 0 : 1);

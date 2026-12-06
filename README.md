@@ -32,7 +32,8 @@ security rules for contributors live in [`CLAUDE.md`](CLAUDE.md).
 
 ```
 public/             Web root: index.php (front controller) and assets/
-  assets/core/      Shared site.css (design tokens, components) and site.js
+  assets/core/      Shared site.css (design tokens, components), site.js, theme.js
+  assets/core/themes/  One CSS file per colour theme (palette tokens only)
   assets/<module>/  Per-module CSS/JS (and vendored libraries)
 src/                Core: bootstrap, config, helpers, Core\* classes, templates
 modules/<name>/     module.php (routes, nav), controllers, views/, migrations/, data/
@@ -46,6 +47,27 @@ Every request goes through `public/index.php` -> `Core\App::run()`, which
 starts the session, sends security headers, checks CSRF on POSTs, loads every
 `modules/*/module.php` and dispatches the route. See `src/Core/Modules.php`
 for the module definition format and `CLAUDE.md` for how to add one.
+
+## Colour themes
+
+Visitors pick a theme from the sun/moon button in the header; with no choice
+the site follows the device's light/dark setting. A theme is one file,
+`public/assets/core/themes/<id>.css`, that sets the palette tokens listed in
+the "Theme contract" at the top of `public/assets/core/site.css`:
+
+```css
+/* Theme: Forest
+   Scheme: dark
+   Order: 70 */
+:root[data-theme="forest"] {
+    color-scheme: dark;
+    --bg: #0f1a14;
+    /* ...every token in the contract... */
+}
+```
+
+Drop the file in and it appears in the picker; `php tests/run.php` checks it
+sets every token and that its text colours pass WCAG AA contrast.
 
 ## Running locally
 

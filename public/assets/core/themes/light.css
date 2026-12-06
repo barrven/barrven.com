@@ -1,0 +1,36 @@
+/* Theme: Light
+   Scheme: light
+   Order: 20
+   Cool off-white with the same cyan to violet accent, deepened for text on white. */
+:root[data-theme="light"] {
+    color-scheme: light;
+
+    --bg: #f5f7fb;
+    --surface: #ffffff;
+    --surface-2: #eef1f6;
+    --border: #d8dde7;
+    --text: #151a24;
+    --text-dim: #576072;
+    --accent: #0e7490;
+    --accent-2: #7c3aed;
+    --accent-3: #be185d;
+    --on-accent: #ffffff;
+    --success: #15803d;
+    --danger: #dc2626;
+    --danger-strong: #b91c1c;
+
+    --bg-glow-1: #e2f2f7;
+    --bg-glow-2: #eee8fc;
+    --viz-1: #0891b2;
+    --viz-2: #7c3aed;
+
+    --syn-string: #15803d;
+    --syn-number: #c2410c;
+    --syn-type: #a16207;
+    --syn-variable: #be123c;
+    --syn-property: #1d4ed8;
+    --syn-regex: #be185d;
+    --syn-meta: #6d28d9;
+    --syn-operator: #0f766e;
+    --syn-comment: #6b7280;
+}

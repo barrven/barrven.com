@@ -1,0 +1,42 @@
+/* Theme: Nord
+   Scheme: dark
+   Order: 50
+   Calm arctic blue-greys with frost and aurora accents, after the Nord
+   palette (nordtheme.com, MIT), with the aurora hues lifted a little so text
+   passes WCAG AA on the panels. */
+:root[data-theme="nord"] {
+    color-scheme: dark;
+
+    --bg: #2e3440;
+    --surface: #3b4252;
+    --surface-2: #434c5e;
+    --border: #4c566a;
+    --text: #eceff4;
+    --text-dim: #c2cad8;
+    --accent: #88c0d0;
+    --accent-2: #c9a5c4;
+    --accent-3: #e3a28c;
+    --on-accent: #242933;
+    --success: #a3be8c;
+    --danger: #eb9aa1;
+    --danger-strong: #bf616a;
+
+    --bg-glow-1: #344050;
+    --bg-glow-2: #3a3747;
+    --overlay: rgb(30 34 42 / 0.75);
+    --shadow-color: rgb(20 23 29 / 0.6);
+    --viz-1: #88c0d0;
+    --viz-2: #c9a5c4;
+
+    --syn-keyword: #9db9d8;
+    --syn-function: #88c0d0;
+    --syn-string: #a3be8c;
+    --syn-number: #c9a5c4;
+    --syn-type: #ebcb8b;
+    --syn-variable: #e3a28c;
+    --syn-property: #8fbcbb;
+    --syn-regex: #ebcb8b;
+    --syn-meta: #9db9d8;
+    --syn-operator: #8fbcbb;
+    --syn-comment: #a9b4c7;
+}
