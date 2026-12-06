@@ -8,6 +8,7 @@ use Core\HttpException;
 use Core\Request;
 use Core\Response;
 use Core\View;
+use Modules\Account\Auth;
 
 /**
  * Final Showdown: the list owner opens a room over the S tier; anyone with
@@ -36,7 +37,7 @@ final class ShowdownController
     {
         $user = $this->currentUser();
         if ($user === null) {
-            return Response::redirect('/tierlist/login');
+            return Response::redirect(Auth::loginUrl('/tierlist/lists/' . (int) $params['id'] . '/showdown'));
         }
 
         $list = $this->store->ownedList((int) $params['id'], $user['id']);
@@ -273,9 +274,7 @@ final class ShowdownController
     /** @return array{id: int, username: string}|null */
     private function currentUser(): ?array
     {
-        $user = $_SESSION['tierlist_user'] ?? null;
-
-        return is_array($user) && isset($user['id'], $user['username']) ? $user : null;
+        return Auth::user();
     }
 
     /** @return array{id: int, username: string} */

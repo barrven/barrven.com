@@ -23,15 +23,6 @@
 
 .tierlist-toolbar .page-title { margin: 0; }
 
-/* ---- Login ---- */
-.tierlist-login {
-    max-width: 440px;
-    margin: 0 auto;
-    padding: 32px;
-}
-
-.tierlist-login .muted { margin: 0 0 24px; }
-
 /* ---- Dashboard ---- */
 .tierlist-dashboard .btn-row { margin-bottom: 24px; }
 
@@ -443,7 +434,3 @@ body.lightbox-open { overflow: hidden; }
 @media (max-width: 600px) { .lightbox { padding: 56px 12px 24px; } }
 @media (prefers-reduced-motion: reduce) { .lightbox { animation: none; } }
 
-.tierlist-login .auth-links { margin: 20px 0 0; text-align: center; line-height: 1.8; }
-.tierlist-login .alert { margin-bottom: 16px; }
-
-.field.turnstile { align-items: center; }

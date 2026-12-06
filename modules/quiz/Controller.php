@@ -10,15 +10,16 @@ use Core\HttpException;
 use Core\Log;
 use Core\Response;
 use Core\View;
+use Modules\Account\Auth;
 use Modules\Quiz\Llm\Client;
 use Modules\Quiz\Llm\Factory;
 
 final class Controller
 {
-    /** Course picker. */
+    /** Course picker. Signed-out visitors also see a note on signing in to make their own quizzes. */
     public function index(): Response
     {
-        return View::page('quiz', 'index', ['courses' => (new Courses())->all()], [
+        return View::page('quiz', 'index', ['courses' => (new Courses())->all(), 'account' => Auth::user()], [
             'title' => 'Infini Quiz',
             'styles' => ['quiz/quiz.css'],
             'scripts' => ['quiz/stats.js', 'quiz/picker.js', 'quiz/stats-panel.js'],

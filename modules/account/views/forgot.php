@@ -7,8 +7,8 @@ declare(strict_types=1);
  * @var bool        $sent
  */
 ?>
-<section class="tierlist-login card">
-    <p class="eyebrow">Tier List Maker</p>
+<section class="account-form card">
+    <p class="eyebrow">Your account</p>
     <h1 class="page-title">Reset your password</h1>
 
     <?php if ($sent): ?>
@@ -22,7 +22,7 @@ declare(strict_types=1);
             <div class="alert alert-error" role="alert"><?= e($error) ?></div>
         <?php endif; ?>
 
-        <form method="post" action="<?= e(url('/tierlist/forgot')) ?>">
+        <form method="post" action="<?= e(url('/account/forgot')) ?>">
             <?= csrf_field() ?>
             <div class="field">
                 <label for="email">Email</label>
@@ -34,5 +34,5 @@ declare(strict_types=1);
         </form>
     <?php endif; ?>
 
-    <p class="muted auth-links"><a href="<?= e(url('/tierlist/login')) ?>">Back to log in</a></p>
+    <p class="muted account-links"><a href="<?= e(url('/account/login')) ?>">Back to log in</a></p>
 </section>

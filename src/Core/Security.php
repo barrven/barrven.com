@@ -34,7 +34,9 @@ final class Security
     /** New session ID after a login, so a planted ID can't be reused (session fixation). */
     public static function regenerateSession(): void
     {
-        session_regenerate_id(true);
+        if (session_status() === PHP_SESSION_ACTIVE) {   // there is none in the CLI tests
+            session_regenerate_id(true);
+        }
     }
 
     public static function sendHeaders(): void
@@ -45,7 +47,7 @@ final class Security
 
         // Scripts only from this site: no inline <script>, no inline event
         // handlers, no third-party CDNs (the one exception is Cloudflare
-        // Turnstile, used by the contact form and the tier list sign-in forms,
+        // Turnstile, used by the contact form and the account sign-in forms,
         // loaded only through site.turnstile in core/site.js). Inline styles stay allowed because
         // the sheet-music renderer and several views set element styles.
         $csp = implode('; ', [

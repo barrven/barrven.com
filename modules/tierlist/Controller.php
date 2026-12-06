@@ -9,14 +9,14 @@ use Core\Request;
 use Core\Response;
 use Core\Upload;
 use Core\View;
+use Modules\Account\Auth;
 
 /**
- * Tier List Maker: pages (login, dashboard, list editor), the JSON API the
- * editor talks to, and serving uploaded files to their owner.
+ * Tier List Maker: pages (dashboard, list editor), the JSON API the editor
+ * talks to, and serving uploaded files to their owner.
  *
- * Sign-in is username-only by design (no password): a username is a
- * workspace label, not an account. All list/file access is still limited
- * to the signed-in username's own lists.
+ * Sign-in is the shared site account (modules/account, Auth::user()). All
+ * list and file access is limited to the signed-in account's own lists.
  */
 final class Controller
 {
@@ -37,7 +37,7 @@ final class Controller
     {
         $user = $this->currentUser();
         if ($user === null) {
-            return Response::redirect('/tierlist/login');
+            return Response::redirect(Auth::loginUrl('/tierlist'));
         }
 
         return View::page('tierlist', 'dashboard', [
@@ -55,7 +55,7 @@ final class Controller
     {
         $user = $this->currentUser();
         if ($user === null) {
-            return Response::redirect('/tierlist/login');
+            return Response::redirect(Auth::loginUrl('/tierlist/lists/' . (int) $params['id']));
         }
 
         $list = $this->store->ownedList((int) $params['id'], $user['id']);
@@ -92,7 +92,7 @@ final class Controller
             throw new HttpException(400, 'List name must be between 1 and 100 characters');
         }
 
-        $listId = $this->store->createList($user['id'], $name);
+        $listId = $this->store->createList($user['id'], $user['username'], $name);
         $this->log("List created: {$listId} '{$this->clean($name)}' by " . $this->who());
         $result = $this->storeUploads($listId, $user['id']);
 
@@ -257,9 +257,7 @@ final class Controller
     /** @return array{id: int, username: string}|null */
     private function currentUser(): ?array
     {
-        $user = $_SESSION['tierlist_user'] ?? null;
-
-        return is_array($user) && isset($user['id'], $user['username']) ? $user : null;
+        return Auth::user();
     }
 
     /** @return array{id: int, username: string} */

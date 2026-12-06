@@ -29,6 +29,11 @@ invalid model output, 500 server not configured. Error bodies are
 
 ## Picker page
 
+- Under the intro, a sign-in note. Signed out: "You can create your own quizzes when
+  you're signed in with an account." with Log in and create an account links (site
+  accounts, `/account/login?next=/quiz`). Signed in: "Signed in as <name>. Making your
+  own quizzes is coming soon." and a Log out button. Taking quizzes never needs an
+  account.
 - A course dropdown, built from the manifests **(changed: was hard-coded)**.
 - Choosing a course writes `?course=<folder>` to the URL (history entry, no reload) and
   lists its sections. The selection is restored from the URL on load and on back/forward.
@@ -158,5 +163,5 @@ dark-only.
 
 ## Not in scope (not in the original either)
 
-Accounts, stat tracking, saved history, follow-up chat, uploads, course
-generation. See `plan.md`.
+Server-side stat tracking, follow-up chat, uploads, course generation. See `plan.md`.
+(Sign-in itself exists now: the shared site accounts, `decisions.md` D19.)

@@ -22,7 +22,7 @@ for the spec, plan and decisions.
 - `Llm/`: provider layer. `Client.php` (abstract: HTTP + the `generateJson()`
   contract), `OpenAi.php`, `Anthropic.php`, `Factory.php` (picks one from
   `QUIZ_MODEL_PROVIDER`).
-- `views/index.php` (picker), `views/lesson.php` (quiz).
+- `views/index.php` (picker, with the sign-in note), `views/lesson.php` (quiz).
 - `data/`: `courses/<name>.json` manifests, `courses/<folder>/<n>.txt`
   transcripts, `quizPrompt.txt`, `responseSchema.json`, `exampleRes.json`.
 - `tests/run.php`, `docs/`.
@@ -48,6 +48,9 @@ for the spec, plan and decisions.
 
 ## Rules specific to this module
 
+- Who is signed in comes from `Modules\Account\Auth::user()` (the site accounts shared
+  with the tier list, `docs/decisions.md` D19). Never read the session key or
+  `account.sqlite` directly, and don't add quiz-only accounts.
 - Never put a request value in a file path. Go through `Courses::lesson()`,
   which only accepts a course folder and sub-section title that exist in a
   manifest.
