@@ -103,6 +103,12 @@ $retainYears = (int) round(Store::RETAIN_DAYS / 365);
         kept in your session on this server and sent along with the next request. They are deleted soon after your
         session ends.
     </p>
+    <p>
+        If you rate a question with a thumbs up or down, the rating, the question and its lesson are added to the
+        <a href="#stats">visitor stats</a>, under the same visitor ID or daily key as your page views, so your cookie
+        choice applies to them too. They are kept for the same time. Removing a rating removes it. Your other quiz
+        stats (answers, scores and flagged questions) stay in your browser and are never sent to this site.
+    </p>
 
     <h2 id="cloudflare">Cloudflare and server logs</h2>
     <p>

@@ -8,11 +8,6 @@ declare(strict_types=1);
     <h1>Infini Quiz</h1>
     <p class="lede">Choose a course, then a lesson to be quizzed on it.</p>
 
-    <section class="quiz-stats-panel" id="quizStats" aria-label="Your stats" hidden>
-        <div class="quiz-stats" id="statsGrid"></div>
-        <p class="muted quiz-stats-note">Saved in this browser only. <button class="quiz-link-button" id="statsReset" type="button">Reset stats</button></p>
-    </section>
-
     <?php if ($courses === []): ?>
         <p class="muted">No courses yet.</p>
     <?php else: ?>
@@ -29,9 +24,4 @@ declare(strict_types=1);
             <?php endforeach; ?>
         </div>
     <?php endif; ?>
-
-    <section class="quiz-review" id="reviewList" aria-label="Flagged for review" hidden>
-        <h2>Flagged for review</h2>
-        <div id="reviewItems"></div>
-    </section>
 </div>

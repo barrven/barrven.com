@@ -29,6 +29,7 @@ Behaviour of Infini Quiz as ported from `venabar.com-MVC`. Items marked
 | GET | `/quiz/{course}` | One course: its sections and lessons. 404 if not visible. |
 | GET | `/quiz/{course}/{lesson}` | Quiz page for one lesson. 404 if not visible. |
 | POST | `/quiz/{course}/{lesson}/question` | No body needed (one sent is ignored). Returns one question as JSON. |
+| POST | `/quiz/{course}/{lesson}/rating` | Body `{"question", "rating": "up" \| "down" \| null}`. Reports a thumbs up/down to the visitor stats. Always 204. |
 
 Slugs match `[a-z0-9]+(-[a-z0-9]+)*`, at most 80 characters; anything else is 404 at the
 router. `/quiz/{course}/{lesson}/question` errors: 404 unknown or hidden lesson, 405 not
@@ -41,9 +42,10 @@ no redirects.
 ## Course list and course page
 
 - `/quiz`: a card per visible course (title, description, section and lesson counts),
-  "No courses yet" when there are none, plus the stats panel and the review list (below).
-- `/quiz/{course}`: the course title and description, a link back to all courses, and
-  one collapsible row per section, titled `Section N: <title>`. Rendered by the server;
+  "No courses yet" when there are none.
+- `/quiz/{course}`: the course title and description, a link back to all courses, this
+  course's stats panel and review list (below), and one collapsible row per section,
+  titled `Section N: <title>`. Rendered by the server;
   the rows are `<details>`, so they open without JavaScript **(changed: was a dropdown
   that built the list in JS from embedded JSON)**.
 - Each lesson is a link, `N. <title>`, that opens its quiz in a new tab.
@@ -121,9 +123,10 @@ option 300, explanation 3000 (`QuizGenerator::MAX_*`). The prompt asks for 300 /
 
 ## Stats, ratings and review flags
 
-Kept in the browser's `localStorage` under `quiz.stats.v2`; nothing is sent to the
-server **(changed: new, the original only had a `todo: log result`)**. Clearing site
-data, or another browser or device, starts from zero. Lessons are identified by course
+Kept in the browser's `localStorage` under `quiz.stats.v2` **(changed: new, the original
+only had a `todo: log result`)**. Only thumbs up/down also go to the server (see "Ratings
+in the visitor stats" below); nothing else is sent. Clearing site data, or another browser
+or device, starts from zero. Lessons are identified by course
 slug + lesson slug. `quiz.stats.v1` (keyed by course folder + lesson title) was not
 migrated; it is deleted on load (D16).
 
@@ -141,11 +144,33 @@ migrated; it is deleted on load (D16).
 - Only rated or flagged questions are stored, at most 500 (the oldest un-flagged are
   dropped first; flagged ones never are).
 - **Lesson page:** a line "This lesson: N answered · C correct (P%)".
-- **Course list page:** a stats panel (Quizzes, Answered, Correct, Good, Bad, Flagged) that
-  appears once there is anything to show, a "Flagged for review" list (expand a question
-  for the options, correct answer and explanation; Unflag; Open lesson), and "Reset stats"
-  (two clicks, to avoid accidents). The panel refreshes when stats change in another tab.
+- **Course page:** a stats panel (Quizzes, Answered, Correct, Good, Bad, Flagged) for that
+  course only, added up from its lessons, that appears once there is anything to show; a
+  "Flagged for review" list of that course's flagged questions (expand a question for the
+  options, correct answer and explanation; Unflag; Open lesson); and "Reset stats", which
+  erases that course's counts, ratings and flags and leaves other courses alone (two
+  clicks, to avoid accidents). The panel refreshes when stats change in another tab.
+  **(changed: was one panel for everything on `/quiz`.)**
 - If storage is blocked or full, stats work in memory for that page view.
+
+## Ratings in the visitor stats
+
+Every thumbs up, thumbs down or removal is also posted to
+`/quiz/{course}/{lesson}/rating` and kept in the site's visitor stats
+(`modules/analytics`, table `quiz_ratings`), shown on `/admin` as "Quiz ratings"
+**(changed: new, D19)**.
+
+- Counted only for a question this session was served for that lesson (`History`), so a
+  made-up question is ignored. The stored text is the session's copy (at most 300
+  characters), not the browser's.
+- One row per visitor and question, holding the latest rating; a removal deletes it.
+  The visitor key is the same one page views use: the visitor cookie's hash after
+  "Accept", otherwise the daily-salted hash (so without cookies a change on another day
+  counts as another rater). No IP address or user agent is stored with ratings.
+- Not counted: bots, a signed-in admin, automated browsers and browsers excluded with the
+  button on `/admin` (the last two are skipped in `quiz.js`, as `visit.js` does). The
+  endpoint answers 204 whatever happens, and a stats failure is logged, never shown.
+- Kept for `Store::RETAIN_DAYS`, like page views.
 
 ## Rate limiting
 

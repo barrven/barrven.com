@@ -10,30 +10,33 @@ use Core\HttpException;
 use Core\Log;
 use Core\Response;
 use Core\View;
+use Modules\Analytics\Store as Analytics;
+use Modules\Analytics\UserAgent;
 use Modules\Quiz\Llm\Client;
 use Modules\Quiz\Llm\Factory;
 
 final class Controller
 {
     private ?CourseStore $store;
+    private ?Analytics $analytics;
 
-    /** @param CourseStore|null $store tests pass one over an in-memory database */
-    public function __construct(?CourseStore $store = null)
+    /** Tests pass stores over in-memory databases. */
+    public function __construct(?CourseStore $store = null, ?Analytics $analytics = null)
     {
         $this->store = $store;
+        $this->analytics = $analytics;
     }
 
-    /** GET /quiz: the course list, plus the browser's stats and review list. */
+    /** GET /quiz: the course list. */
     public function index(array $params = []): Response
     {
         return View::page('quiz', 'index', ['courses' => $this->store()->listed()], [
             'title' => 'Infini Quiz',
             'styles' => ['quiz/quiz.css'],
-            'scripts' => ['quiz/stats.js', 'quiz/stats-panel.js'],
         ]);
     }
 
-    /** GET /quiz/{course}: one course's sections and lessons. */
+    /** GET /quiz/{course}: one course's sections and lessons, plus this browser's stats and review list for it. */
     public function course(array $params): Response
     {
         $course = $this->store()->course((string) ($params['course'] ?? ''));
@@ -44,6 +47,7 @@ final class Controller
         return View::page('quiz', 'course', ['course' => $course], [
             'title' => $course['title'] . ' · Infini Quiz',
             'styles' => ['quiz/quiz.css'],
+            'scripts' => ['quiz/stats.js', 'quiz/stats-panel.js'],
         ]);
     }
 
@@ -98,6 +102,55 @@ final class Controller
         }
 
         return Response::json($payload, $status);
+    }
+
+    /**
+     * POST /quiz/{course}/{lesson}/rating  body {"question": "...", "rating": "up" | "down" | null}
+     * Reports a thumbs up or down, or its removal (null), to the visitor stats
+     * (modules/analytics). Counted only for a question that this session was
+     * actually served for this lesson (History), so nobody can post made-up
+     * questions. Bots and a signed-in admin are skipped, as for page views.
+     * Always 204: the page reads nothing back, and a refusal tells a spammer nothing.
+     *
+     * @param array<mixed>|null $body the decoded request body (tests pass it; otherwise read from the request)
+     */
+    public function rating(array $params, ?array $body = null): Response
+    {
+        try {
+            $body ??= json_decode((string) file_get_contents('php://input'), true);
+            $this->recordRating($params, is_array($body) ? $body : [], time());
+        } catch (\Throwable $e) {
+            Log::error('Rating not recorded: ' . $e->getMessage(), 'quiz');
+        }
+
+        return new Response('', 204, ['Cache-Control' => 'no-store']);
+    }
+
+    /** @param array<mixed> $body */
+    private function recordRating(array $params, array $body, int $now): void
+    {
+        $rating = $body['rating'] ?? null;
+        $text = $body['question'] ?? null;
+        $userAgent = (string) ($_SERVER['HTTP_USER_AGENT'] ?? '');
+        if (!array_key_exists('rating', $body) || !in_array($rating, [...Analytics::RATINGS, null], true) || !is_string($text)
+            || isset($_SESSION['admin']) || UserAgent::isBot($userAgent)) {
+            return;
+        }
+
+        $lesson = $this->findLesson($params);
+        $question = $lesson === null ? null : History::find($_SESSION, History::key($lesson['course'], $lesson['lesson']), $text);
+        if ($question === null) {
+            return;
+        }
+
+        $analytics = $this->analytics ??= new Analytics();
+        $who = $analytics->visitorFor(ClientIp::resolve($_SERVER), $userAgent, $now);
+        $analytics->recordRating($who['visitor'], $who['consent'], [
+            'course' => $lesson['course'],
+            'lesson' => $lesson['lesson'],
+            'lesson_title' => $lesson['title'],
+            'question' => $question,
+        ], $rating, $now);
     }
 
     private function store(): CourseStore

@@ -80,7 +80,11 @@ with switchable colour themes. See `README.md` for setup and deployment.
   (`Store::salt`), and nothing personal is stored. Accepting adopts that day's
   anonymous views (`Store::adopt`). Never store a full referrer URL. If the
   site starts collecting anything new (ads, forms, third parties), update the
-  privacy policy and its date. Tests: `php modules/analytics/tests/run.php`.
+  privacy policy and its date. Quiz thumbs up/down are kept here too
+  (`quiz_ratings`, one row per visitor and question, same visitor key via
+  `Store::visitorFor()`), posted by the quiz's `.../rating` endpoint after it checks
+  the question was served, and shown on the dashboard as "Quiz ratings".
+  Tests: `php modules/analytics/tests/run.php`.
 - Resume: content lives in `modules/resume/data/*.json`, read by
   `Modules\Resume\Content` (skills link to jobs/duties by id).
 - Older practice projects are static pages in `public/assets/older/`, linked

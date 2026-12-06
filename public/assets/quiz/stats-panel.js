@@ -1,9 +1,10 @@
-// Picker page: shows the saved stats and the questions flagged for review.
+// Course page: this course's saved stats and its questions flagged for review.
 // Data comes from stats.js (localStorage); nothing here talks to the server.
 (function () {
     'use strict';
 
     var stats = window.quizStats;
+    var course = document.getElementById('quiz-course').dataset.course;   // slug
     var panel = document.getElementById('quizStats');
     var grid = document.getElementById('statsGrid');
     var resetButton = document.getElementById('statsReset');
@@ -25,7 +26,7 @@
     }
 
     function renderStats() {
-        var s = stats.summary();
+        var s = stats.courseSummary(course);
         var hasAnything = s.answered > 0 || s.up > 0 || s.down > 0 || s.flagged > 0;
         panel.hidden = !hasAnything;
         grid.textContent = '';
@@ -81,7 +82,7 @@
     }
 
     function renderReview() {
-        var flagged = stats.flagged();
+        var flagged = stats.flagged(course);
         review.hidden = flagged.length === 0;
         reviewItems.textContent = '';
         flagged.forEach(function (q) { reviewItems.appendChild(reviewItem(q)); });
@@ -93,11 +94,11 @@
         renderReview();
     }
 
-    // Two clicks to reset, so a stray click can't wipe the stats.
+    // Two clicks to reset, so a stray click can't wipe the stats. Only this course's.
     var armed = null;
     resetButton.addEventListener('click', function () {
         if (armed === null) {
-            resetButton.textContent = 'Click again to erase all stats and flags';
+            resetButton.textContent = "Click again to erase this course's stats and flags";
             armed = setTimeout(function () {
                 armed = null;
                 resetButton.textContent = 'Reset stats';
@@ -107,7 +108,7 @@
         clearTimeout(armed);
         armed = null;
         resetButton.textContent = 'Reset stats';
-        stats.reset();
+        stats.resetCourse(course);
         render();
     });
 

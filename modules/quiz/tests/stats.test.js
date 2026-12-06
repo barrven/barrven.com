@@ -168,6 +168,38 @@ stats.reset();
 check('reset clears everything', JSON.stringify(stats.summary()) ===
     JSON.stringify({ quizzes: 0, answered: 0, correct: 0, percent: null, up: 0, down: 0, flagged: 0 }) && stats.flagged().length === 0);
 
+console.log('Per course');
+store = fakeStorage();
+stats = create(() => store);
+const C2 = 'comptia-a-plus-core2';
+stats.recordAnswer({ course: C, lesson: D, correct: true, newQuiz: true });
+stats.recordAnswer({ course: C, lesson: 'modern-cpus', correct: false, newQuiz: true });
+stats.recordAnswer({ course: C2, lesson: 'malware', correct: true, newQuiz: true });
+stats.setRating(snap('c1 good'), 'up');
+stats.setFlag(snap('c1 flagged'), true);
+stats.setRating(snap('c2 bad', { course: C2, lesson: 'malware' }), 'down');
+stats.setFlag(snap('c2 flagged', { course: C2, lesson: 'malware' }), true);
+check('courseSummary adds up only that course\'s lessons, ratings and flags',
+    JSON.stringify(stats.courseSummary(C)) === JSON.stringify({ quizzes: 2, answered: 2, correct: 1, percent: 50, up: 1, down: 0, flagged: 1 })
+    && JSON.stringify(stats.courseSummary(C2)) === JSON.stringify({ quizzes: 1, answered: 1, correct: 1, percent: 100, up: 0, down: 1, flagged: 1 }));
+check('a course with nothing saved is all zeros',
+    JSON.stringify(stats.courseSummary('other')) === JSON.stringify({ quizzes: 0, answered: 0, correct: 0, percent: null, up: 0, down: 0, flagged: 0 }));
+check('a course slug that is a prefix of another does not pick up its stats',
+    stats.courseSummary('comptia-a-plus').answered === 0);
+check('flagged(course) lists only that course; flagged() lists all',
+    stats.flagged(C).map((q) => q.questionText).join() === 'c1 flagged'
+    && stats.flagged(C2).map((q) => q.questionText).join() === 'c2 flagged' && stats.flagged().length === 2);
+stats.resetCourse(C);
+check('resetCourse erases that course\'s counts, ratings and flags',
+    stats.courseSummary(C).answered === 0 && stats.courseSummary(C).up === 0 && stats.flagged(C).length === 0
+    && stats.lessonSummary(C, D).answered === 0);
+check('resetCourse leaves other courses alone',
+    JSON.stringify(stats.courseSummary(C2)) === JSON.stringify({ quizzes: 1, answered: 1, correct: 1, percent: 100, up: 0, down: 1, flagged: 1 }));
+check('resetCourse keeps the overall totals consistent', (() => {
+    const all = stats.summary();
+    return all.answered === 1 && all.correct === 1 && all.quizzes === 1 && all.down === 1 && all.flagged === 1;
+})());
+
 console.log('Storage blocked');
 const blocked = create(() => { throw new Error('SecurityError'); });
 blocked.recordAnswer({ course: C, lesson: D, correct: true, newQuiz: true });

@@ -158,6 +158,9 @@ across browsers or devices and vanish if site data is cleared.
 - **Reset takes two clicks** rather than a browser `confirm()` dialog.
 - Not covered by automated tests: the DOM wiring in `quiz.js` and `stats-panel.js`. It was
   checked by hand in a browser.
+- Later changes: the panel moved to each course page and shows only that course (added up
+  from its lessons, so the stored shape didn't change); and thumbs up/down are now also
+  reported to the server (D19). Everything else is still browser-only.
 
 ## D14. Courses move to SQLite, seeded from one file per course
 
@@ -435,3 +438,30 @@ total would have bounded the cost but still let visitors write into the prompt.
 - Lesson keys are `<course slug>/<lesson slug>` since the SQLite move (D14); they were a
   hash of course folder + lesson title before. Old session entries are never matched and
   drop out as the 10-lesson limit pushes them out, or when the session ends.
+
+## D19. Thumbs up/down are reported to the visitor stats
+
+**Status: built.**
+
+Ratings tell the owner which generated questions are good or bad, which local-only stats
+can't. They go to the existing visitor stats rather than a new quiz table, so they share its
+consent rules, visitor identity, retention and dashboard.
+
+- **The quiz validates, analytics stores.** `POST /quiz/{course}/{lesson}/rating` lives in
+  the quiz because only the quiz can check that the question was really served: it looks
+  the text up in the session's `History` for that lesson and stores the session's copy, so
+  nobody can post made-up questions into the dashboard. It then calls
+  `Modules\Analytics\Store::recordRating()`. The quiz now depends on the analytics module.
+- **Identity is shared.** `Store::visitorFor()` (also used by `Collector` for page views)
+  gives the same key a page view would get: the visitor cookie's hash after "Accept",
+  otherwise the daily-salted hash. Accepting cookies adopts the day's anonymous ratings,
+  as it does views. No IP address or user agent is stored with a rating.
+- **Current state, not events.** One row per visitor and question with the latest rating;
+  changing it updates the row, removing it deletes the row. Clicking 👍 on and off doesn't
+  inflate the counts. The cost: no history of changes.
+- **Same exclusions as page views:** bots and a signed-in admin on the server; automated
+  browsers and browsers excluded on `/admin` in `quiz.js`.
+- **Always 204**, like `/visit`. A stats failure is logged to `quiz.log` and never breaks
+  the page.
+- **Privacy policy updated** (quiz section), per the root `CLAUDE.md`.
+

@@ -1,10 +1,12 @@
 // Quiz page: fetch a question, let the user answer, show the explanation, repeat.
 // Answers, thumbs up/down and review flags are recorded with stats.js (localStorage).
+// Thumbs up/down are also reported to the site's visitor stats (POST .../rating).
 (function () {
     'use strict';
 
     var main = document.getElementById('quiz-lesson');
     var apiUrl = main.dataset.api;
+    var ratingUrl = main.dataset.rating;
     var course = main.dataset.course;   // slugs
     var lesson = main.dataset.lesson;
     var title = main.dataset.title;     // display text
@@ -60,6 +62,21 @@
 
     // ---- thumbs and flag ----
 
+    // Tell the visitor stats about a rating change (null = removed). Best effort:
+    // the server answers 204 whatever happens. Skipped, like visit.js, for
+    // automated browsers and for a browser excluded with the button on /admin.
+    function reportRating(text, rating) {
+        if (navigator.webdriver) { return; }
+        try {
+            if (localStorage.getItem('barrven:exclude-stats') === '1') { return; }
+        } catch (e) { /* storage blocked: report as normal */ }
+        site.fetch(ratingUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ question: text, rating: rating })
+        }).catch(function () { /* never bother the reader about stats */ });
+    }
+
     function snapshot() {
         return {
             course: course,
@@ -100,7 +117,9 @@
 
         function rate(value) {
             var saved = stats.getQuestion(course, lesson, question.questionText);
-            stats.setRating(snapshot(), saved && saved.rating === value ? null : value);   // click again to clear
+            var rating = saved && saved.rating === value ? null : value;   // click again to clear
+            stats.setRating(snapshot(), rating);
+            reportRating(question.questionText, rating);
             refresh();
         }
 

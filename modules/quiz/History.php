@@ -52,6 +52,20 @@ final class History
     }
 
     /**
+     * The stored text of a question that was asked for this lesson, matched the
+     * way add() stores it (trimmed, capped), or null if it wasn't asked in this
+     * session. Lets the server trust a question text sent back by the browser.
+     *
+     * @param array<mixed> $session
+     */
+    public static function find(array $session, string $key, string $question): ?string
+    {
+        $question = mb_substr(trim($question), 0, self::MAX_CHARS);
+
+        return $question !== '' && in_array($question, self::get($session, $key), true) ? $question : null;
+    }
+
+    /**
      * Record a question returned for this lesson. Blank text is ignored; a
      * repeat moves to the end instead of being stored twice.
      *

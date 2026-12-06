@@ -15,6 +15,7 @@ use Modules\Analytics\Source;
 $t = $s['totals'];
 $p = $s['previous'];
 $r = $s['returning'];
+$qr = $s['ratings'] ?? ['up' => 0, 'down' => 0, 'raters' => 0, 'questions' => []];
 $hourly = $s['from'] === $s['to'];
 $rangeLabel = Report::RANGES[$s['range']];
 $fmtDay = static fn (string $day): string => (new DateTimeImmutable($day))->format('M j, Y');
@@ -286,6 +287,37 @@ $when = static function (int $ts): string {
         <?php endif; ?>
     </div>
 
+    <div class="card stats-card">
+        <h3>Quiz ratings</h3>
+        <p class="muted">
+            Thumbs up and down on <a href="<?= e(url('/quiz')) ?>" target="_blank" rel="noopener">quiz</a> questions whose latest change is in this range.
+            <?php if ($qr['up'] + $qr['down'] > 0): ?>
+                <?= e(V::count($qr['up'])) ?> up, <?= e(V::count($qr['down'])) ?> down, from <?= e(V::count($qr['raters'])) ?> <?= $qr['raters'] === 1 ? 'visitor' : 'visitors' ?>.
+            <?php endif; ?>
+        </p>
+        <?php if ($qr['questions'] === []): ?>
+            <p class="muted">No ratings in this range.</p>
+        <?php else: ?>
+            <div class="admin-table-wrap">
+                <table class="admin-table stats-pages">
+                    <thead><tr><th>Question</th><th class="num"><span aria-hidden="true">👍</span> Up</th><th class="num"><span aria-hidden="true">👎</span> Down</th></tr></thead>
+                    <tbody>
+                        <?php foreach ($qr['questions'] as $rated): ?>
+                            <tr>
+                                <td class="stats-page">
+                                    <?= e($rated['question']) ?>
+                                    <small><a href="<?= e(url('/quiz/' . $rated['course'] . '/' . $rated['lesson'])) ?>" target="_blank" rel="noopener"><?= e($rated['lesson_title']) ?></a></small>
+                                </td>
+                                <td class="num"><?= e(V::count($rated['up'])) ?></td>
+                                <td class="num"><?= e(V::count($rated['down'])) ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+    </div>
+
     <details class="card stats-about">
         <summary>How these numbers are counted</summary>
         <ul>
@@ -294,6 +326,7 @@ $when = static function (int $ts): string {
             <li><strong>Visitors who reject or ignore the banner</strong> are still counted, by a hash of their IP address and browser mixed with a random key that is replaced every day. No IP is stored, and they count once per day: in a multi-day range, someone who came on three days counts three times.</li>
             <li><strong>A visit</strong> is a run of pageviews with no gap over 30 minutes. A bounce is a visit with one pageview.</li>
             <li><strong>Time on page</strong> counts while the tab is visible, pausing after 2 minutes without a scroll, click, key press or touch.</li>
+            <li><strong>Quiz ratings</strong> keep each visitor's latest thumbs up or down per question (removing a rating removes it), and only for questions the quiz actually served that visitor. Visitors without cookies count once per day, as above.</li>
             <li><strong>Not counted:</strong> bots and crawlers, browsers with JavaScript off or a blocker that blocks the script, error pages, admin pages, and you while you're signed in here.</li>
             <li>Countries come from Cloudflare. Raw data is kept for <?= e((string) Modules\Analytics\Store::RETAIN_DAYS) ?> days.</li>
         </ul>

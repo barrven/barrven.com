@@ -7,6 +7,7 @@ $courseUrl = url('/quiz/' . $lesson['course']);
 $section = 'Section ' . $lesson['sectionPosition'] . ': ' . $lesson['section'];
 ?>
 <div class="quiz quiz-lesson" id="quiz-lesson" data-api="<?= e($courseUrl . '/' . $lesson['lesson'] . '/question') ?>"
+     data-rating="<?= e($courseUrl . '/' . $lesson['lesson'] . '/rating') ?>"
      data-course="<?= e($lesson['course']) ?>" data-lesson="<?= e($lesson['lesson']) ?>"
      data-title="<?= e($lesson['title']) ?>" data-section="<?= e($section) ?>">
     <p class="eyebrow">Infini Quiz</p>

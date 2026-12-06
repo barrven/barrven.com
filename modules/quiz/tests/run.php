@@ -66,6 +66,21 @@ function httpStatus(callable $fn): int
     return 0;
 }
 
+/** A fresh in-memory analytics database (the quiz reports ratings there). */
+function analyticsDb(): PDO
+{
+    $db = new PDO('sqlite::memory:', null, null, [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+    ]);
+    $files = glob(dirname(__DIR__, 2) . '/analytics/migrations/*.sql') ?: [];
+    sort($files, SORT_NATURAL);
+    foreach ($files as $file) {
+        $db->exec((string) file_get_contents($file));
+    }
+    return $db;
+}
+
 function count_rows(PDO $db, string $table): int
 {
     return (int) $db->query("SELECT COUNT(*) FROM $table")->fetchColumn();
@@ -268,6 +283,15 @@ check('drops the least recently used lesson first',
     && History::get($session, History::key($C, 'lesson-3')) === ['question 3', 'question 3b']
     && History::get($session, History::key($C, 'lesson-99')) === ['question 99']);
 
+$session = [];
+History::add($session, $cpu, 'What is a CPU?');
+History::add($session, $cpu, str_repeat('y', 400));
+check('find matches a question asked in this session, trimmed', History::find($session, $cpu, "  What is a CPU? \n") === 'What is a CPU?');
+check('find matches a long question by its stored 300 characters', History::find($session, $cpu, str_repeat('y', 400)) === str_repeat('y', History::MAX_CHARS));
+check('find rejects a question that was not asked, or asked in another lesson',
+    History::find($session, $cpu, 'Made up?') === null && History::find($session, $other, 'What is a CPU?') === null
+    && History::find($session, $cpu, '') === null);
+
 $junk = [History::SESSION_KEY => [$cpu => ['ok', 5, null, ['x']], $other => 'nope']];
 check('get ignores malformed session data',
     History::get($junk, $cpu) === ['ok'] && History::get($junk, $other) === []);
@@ -375,17 +399,82 @@ $response = $controller->question(['course' => $C, 'lesson' => $L]);
 check('a draft course answers 404 to the question endpoint too', $response->status === 404);
 $db->exec("UPDATE courses SET status = 'published' WHERE slug = '$C'");
 
+echo "Ratings reported to analytics\n";
+$adb = analyticsDb();
+$analytics = new Modules\Analytics\Store($adb);
+$rc = new Controller($store, $analytics);
+$savedServer = $_SERVER;
+$chrome = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+$_SERVER['HTTP_USER_AGENT'] = $chrome;
+$_SERVER['REMOTE_ADDR'] = '203.0.113.9';
+$_SESSION = [];
+$_COOKIE = [];
+$params = ['course' => $C, 'lesson' => $L];
+$up = ['question' => $canned['questionText'], 'rating' => 'up'];
+$ratings = static fn (): array => $adb->query('SELECT course, lesson, lesson_title, question, rating, consent FROM quiz_ratings')->fetchAll();
+$response = $rc->rating($params, $up);
+check('a question this session was never served is not counted', $response->status === 204 && $ratings() === []);
+$rc->question($params);   // test mode: serves the canned question and records it in History
+$response = $rc->rating($params, $up);
+check('a thumbs up on a served question is recorded with its lesson', $response->status === 204 && $ratings() === [[
+    'course' => $C, 'lesson' => $L, 'lesson_title' => 'What Is a CPU', 'question' => $canned['questionText'], 'rating' => 'up', 'consent' => 0,
+]]);
+$rc->rating($params, ['question' => ' ' . $canned['questionText'] . "\n", 'rating' => 'down']);
+check('changing it to thumbs down replaces it', count($ratings()) === 1 && $ratings()[0]['rating'] === 'down');
+$rc->rating($params, ['question' => $canned['questionText'], 'rating' => null]);
+check('clearing it removes it', $ratings() === []);
+foreach ([
+    'an unknown rating' => [$params, ['rating' => 'meh'] + $up],
+    'a missing rating' => [$params, ['question' => $canned['questionText']]],
+    'a missing question' => [$params, ['rating' => 'up']],
+    'a question that is not text' => [$params, ['question' => [$canned['questionText']], 'rating' => 'up']],
+    'a question served for another lesson' => [['course' => $C, 'lesson' => 'modern-cpus'], $up],
+    'an unknown lesson' => [['course' => $C, 'lesson' => 'nope'], $up],
+    'an empty body' => [$params, []],
+] as $name => [$p, $b]) {
+    check("ignores $name, and still answers 204", $rc->rating($p, $b)->status === 204 && $ratings() === []);
+}
+$_SESSION['admin'] = ['id' => 1];
+$rc->rating($params, $up);
+check('a signed-in admin is not counted', $ratings() === []);
+unset($_SESSION['admin']);
+$_SERVER['HTTP_USER_AGENT'] = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
+$rc->rating($params, $up);
+check('bots are not counted', $ratings() === []);
+$_SERVER['HTTP_USER_AGENT'] = $chrome;
+$db->exec("UPDATE courses SET status = 'draft' WHERE slug = '$C'");
+$rc->rating($params, $up);
+check('a draft course is not counted', $ratings() === []);
+$db->exec("UPDATE courses SET status = 'published' WHERE slug = '$C'");
+$long = str_repeat('Why so long? ', 40);
+History::add($_SESSION, History::key($C, $L), $long);
+$rc->rating($params, ['question' => $long, 'rating' => 'up']);
+check('a long question is stored as the session keeps it (300 characters)',
+    ($ratings()[0]['question'] ?? '') === mb_substr(trim($long), 0, History::MAX_CHARS));
+$who = $analytics->visitorFor('203.0.113.9', $chrome, time());
+check('a rating is filed under the same visitor key a page view would get',
+    $adb->query('SELECT visitor FROM quiz_ratings')->fetchColumn() === $who['visitor']);
+$_SERVER = $savedServer;
+$_SESSION = [];
+
 echo "Pages\n";
 $html = $controller->index()->body;
 check('the course list links to the course', str_contains($html, 'href="/quiz/comptia-a-plus-core1"') && str_contains($html, '22 sections'));
 check('the course list no longer embeds courses as JSON', !str_contains($html, 'data-courses') && !str_contains($html, 'picker.js'));
+check('the course list has no stats panel or review list (they are on each course page)',
+    !str_contains($html, 'quizStats') && !str_contains($html, 'reviewList') && !str_contains($html, 'stats.js'));
 $html = $controller->course(['course' => $C])->body;
 check('the course page renders sections and lesson links on the server',
     str_contains($html, 'Section 4: CPUs') && str_contains($html, 'href="/quiz/comptia-a-plus-core1/what-is-a-cpu"')
     && str_contains($html, '12. What Is a CPU') && str_contains($html, '<details>'));
+check('the course page carries the stats panel and review list for its own course',
+    str_contains($html, 'id="quiz-course" data-course="comptia-a-plus-core1"') && str_contains($html, 'id="quizStats"')
+    && str_contains($html, 'id="reviewList"') && str_contains($html, 'quiz/stats.js') && str_contains($html, 'quiz/stats-panel.js')
+    && str_contains($html, 'href="/privacy#quiz"'));
 $html = $controller->lesson(['course' => $C, 'lesson' => $L])->body;
 check('the lesson page posts to the lesson\'s question URL and names the lesson by slug',
     str_contains($html, 'data-api="/quiz/comptia-a-plus-core1/what-is-a-cpu/question"')
+    && str_contains($html, 'data-rating="/quiz/comptia-a-plus-core1/what-is-a-cpu/rating"')
     && str_contains($html, 'data-course="comptia-a-plus-core1"') && str_contains($html, 'data-lesson="what-is-a-cpu"')
     && str_contains($html, 'href="/quiz/comptia-a-plus-core1"'));
 check('the lesson page does not include the lesson text', !str_contains($html, 'Central Processing Unit'));
@@ -600,7 +689,9 @@ check('GET /quiz/{course} is the course page', $hit('GET', "/quiz/$C") === ['h' 
 check('GET /quiz/{course}/{lesson} is the lesson page', $hit('GET', "/quiz/$C/$L") === ['h' => 'lesson', 'p' => ['course' => $C, 'lesson' => $L]]);
 check('POST /quiz/{course}/{lesson}/question is the question API',
     $hit('POST', "/quiz/$C/$L/question") === ['h' => 'question', 'p' => ['course' => $C, 'lesson' => $L]]);
-check('GET on the question URL is not allowed', $hit('GET', "/quiz/$C/$L/question") === 405);
+check('POST /quiz/{course}/{lesson}/rating reports a rating',
+    $hit('POST', "/quiz/$C/$L/rating") === ['h' => 'rating', 'p' => ['course' => $C, 'lesson' => $L]]);
+check('GET on the question or rating URL is not allowed', $hit('GET', "/quiz/$C/$L/question") === 405 && $hit('GET', "/quiz/$C/$L/rating") === 405);
 check('a path that is not a slug is 404', $hit('GET', '/quiz/Not_A_Slug') === 404 && $hit('GET', "/quiz/$C/a..b") === 404);
 check('old URLs no longer reach the old handlers',
     $hit('POST', '/quiz/api/question') === 405 && ($hit('GET', '/quiz/lesson')['p'] ?? null) === ['course' => 'lesson']);

@@ -87,6 +87,7 @@ final class Report
             'browsers' => $this->breakdown('browser'),
             'systems' => $this->breakdown('os'),
             'languages' => $this->breakdown('lang'),
+            'ratings' => $this->ratings(),
         ];
     }
 
@@ -348,6 +349,43 @@ final class Report
              WHERE day BETWEEN :from AND :to GROUP BY $column ORDER BY value DESC, $column LIMIT :limit",
             $limit
         );
+    }
+
+    /**
+     * Quiz question ratings whose latest change falls in the range: totals, and
+     * the most-rated questions (ties: more thumbs down first, then most recent).
+     *
+     * @return array{up: int, down: int, raters: int,
+     *               questions: list<array{course: string, lesson: string, lesson_title: string, question: string, up: int, down: int}>}
+     */
+    public function ratings(int $limit = 20): array
+    {
+        $totals = $this->row(
+            "SELECT COALESCE(SUM(rating = 'up'), 0) AS up, COALESCE(SUM(rating = 'down'), 0) AS down, COUNT(DISTINCT visitor) AS raters
+             FROM quiz_ratings WHERE day BETWEEN :from AND :to",
+            $this->from, $this->to
+        );
+        $rows = $this->rows(
+            "SELECT MAX(course) AS course, MAX(lesson) AS lesson, MAX(lesson_title) AS lesson_title, MAX(question) AS question,
+                    SUM(rating = 'up') AS up, SUM(rating = 'down') AS down
+             FROM quiz_ratings WHERE day BETWEEN :from AND :to
+             GROUP BY question_key ORDER BY COUNT(*) DESC, SUM(rating = 'down') DESC, MAX(ts) DESC LIMIT :limit",
+            $limit
+        );
+
+        return [
+            'up' => (int) $totals['up'],
+            'down' => (int) $totals['down'],
+            'raters' => (int) $totals['raters'],
+            'questions' => array_map(static fn (array $r): array => [
+                'course' => (string) $r['course'],
+                'lesson' => (string) $r['lesson'],
+                'lesson_title' => (string) $r['lesson_title'],
+                'question' => (string) $r['question'],
+                'up' => (int) $r['up'],
+                'down' => (int) $r['down'],
+            ], $rows),
+        ];
     }
 
     /** Visitors with a view or beacon in the last five minutes. */

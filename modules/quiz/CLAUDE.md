@@ -9,8 +9,10 @@ for the spec, plan and decisions.
 ## Layout
 
 - `module.php`: routes `GET /quiz`, `GET /quiz/{course}`, `GET /quiz/{course}/{lesson}`,
-  `POST /quiz/{course}/{lesson}/question` (slugs, `CourseStore::SLUG`).
-- `Controller.php`: thin; renders views and returns the generator's JSON.
+  `POST /quiz/{course}/{lesson}/question`, `POST /quiz/{course}/{lesson}/rating` (slugs,
+  `CourseStore::SLUG`).
+- `Controller.php`: thin; renders views, returns the generator's JSON, and passes checked
+  thumbs up/down to `Modules\Analytics\Store::recordRating()` (D19).
 - `CourseStore.php`: the only class that reads courses (`courses`, `sections`, `lessons`
   tables, `migrations/002_courses.sql`). Looks lessons up by slug; draft and private
   courses come back as null.
@@ -27,13 +29,15 @@ for the spec, plan and decisions.
 - `Llm/`: provider layer. `Client.php` (abstract: HTTP + the `generateJson()`
   contract), `OpenAi.php`, `Anthropic.php`, `Factory.php` (picks one from
   `QUIZ_MODEL_PROVIDER`).
-- `views/index.php` (course list, stats, review list), `views/course.php` (sections and
-  lessons, server-rendered; the accordion is `<details>`, no JS), `views/lesson.php` (quiz).
+- `views/index.php` (course list), `views/course.php` (this course's stats and review list,
+  then sections and lessons, server-rendered; the accordion is `<details>`, no JS),
+  `views/lesson.php` (quiz).
 - `data/`: `seed/<slug>.json` built-in courses (format in `docs/decisions.md` D14),
   `quizPrompt.txt`, `responseSchema.json`, `exampleRes.json`.
 - `bin/import-course.php`, `tests/run.php`, `docs/`.
 - Assets: `public/assets/quiz/`: `quiz.css`, `quiz.js` (lesson page), `stats.js`
-  (localStorage stats, no DOM), `stats-panel.js` (course list page stats and review list).
+  (localStorage stats, no DOM), `stats-panel.js` (course page stats and review list, for
+  that course only).
 
 ## Config (`.env`, git-ignored)
 
@@ -69,7 +73,9 @@ for the spec, plan and decisions.
   before the call. Never read `HTTP_CF_CONNECTING_IP` directly; go through
   `ClientIp::resolve()`, which ignores it unless the connection is from Cloudflare.
 - Stats are browser-only (`localStorage` key `quiz.stats.v2`, keyed by course and lesson
-  slugs). Go through `window.quizStats`; don't read or write the key from the pages. A change
+  slugs), except thumbs up/down, which `quiz.js` also posts to `.../rating` for the visitor
+  stats. That endpoint records only questions found in the session's `History` for that
+  lesson, and always answers 204. Go through `window.quizStats`; don't read or write the key from the pages. A change
   to the stored shape needs a new key version and a migration in `stats.js` (v1 to v2 was a
   one-time exception with no migration, D16). Build review/stats DOM with `textContent`.
 - Model output is untrusted. It goes through `QuizGenerator::isValidQuestion()` (fields,

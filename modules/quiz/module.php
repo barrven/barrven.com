@@ -20,5 +20,6 @@ return [
         ['GET', '/quiz/{course:' . CourseStore::SLUG . '}', [Controller::class, 'course']],
         ['GET', '/quiz/{course:' . CourseStore::SLUG . '}/{lesson:' . CourseStore::SLUG . '}', [Controller::class, 'lesson']],
         ['POST', '/quiz/{course:' . CourseStore::SLUG . '}/{lesson:' . CourseStore::SLUG . '}/question', [Controller::class, 'question']],
+        ['POST', '/quiz/{course:' . CourseStore::SLUG . '}/{lesson:' . CourseStore::SLUG . '}/rating', [Controller::class, 'rating']],
     ],
 ];

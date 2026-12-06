@@ -172,6 +172,29 @@
             if (!q.flagged && q.rating === null) { delete data.questions[q.id]; }
         }
 
+        // Lesson keys are "course/lesson" and slugs never contain "/", so the
+        // prefix "course/" matches exactly that course's lessons.
+        function inCourse(key, course) {
+            return key.indexOf(course + '/') === 0;
+        }
+
+        // Thumbs and flags among the stored questions, optionally for one course.
+        function questionCounts(data, course) {
+            var counts = { up: 0, down: 0, flagged: 0 };
+            Object.keys(data.questions).forEach(function (id) {
+                var q = data.questions[id];
+                if (course !== undefined && q.course !== course) { return; }
+                if (q.rating === 'up') { counts.up++; }
+                if (q.rating === 'down') { counts.down++; }
+                if (q.flagged) { counts.flagged++; }
+            });
+            return counts;
+        }
+
+        function percent(correct, answered) {
+            return answered ? Math.round(100 * correct / answered) : null;
+        }
+
         return {
             KEY: KEY,
             isSlug: isSlug,
@@ -223,21 +246,36 @@
                 return load().questions[questionId(course, lesson, text)] || null;
             },
 
+            /** Everything, across all courses. */
             summary: function () {
                 var data = load();
-                var up = 0, down = 0, flagged = 0;
-                Object.keys(data.questions).forEach(function (id) {
-                    var q = data.questions[id];
-                    if (q.rating === 'up') { up++; }
-                    if (q.rating === 'down') { down++; }
-                    if (q.flagged) { flagged++; }
-                });
+                var counts = questionCounts(data);
                 return {
                     quizzes: data.quizzes,
                     answered: data.answered,
                     correct: data.correct,
-                    percent: data.answered ? Math.round(100 * data.correct / data.answered) : null,
-                    up: up, down: down, flagged: flagged
+                    percent: percent(data.correct, data.answered),
+                    up: counts.up, down: counts.down, flagged: counts.flagged
+                };
+            },
+
+            /** The same numbers for one course (by slug), added up from its lessons. */
+            courseSummary: function (course) {
+                var data = load();
+                var total = { quizzes: 0, answered: 0, correct: 0 };
+                Object.keys(data.lessons).forEach(function (key) {
+                    if (!inCourse(key, course)) { return; }
+                    total.quizzes += data.lessons[key].quizzes;
+                    total.answered += data.lessons[key].answered;
+                    total.correct += data.lessons[key].correct;
+                });
+                var counts = questionCounts(data, course);
+                return {
+                    quizzes: total.quizzes,
+                    answered: total.answered,
+                    correct: total.correct,
+                    percent: percent(total.correct, total.answered),
+                    up: counts.up, down: counts.down, flagged: counts.flagged
                 };
             },
 
@@ -247,22 +285,40 @@
                     quizzes: l.quizzes,
                     answered: l.answered,
                     correct: l.correct,
-                    percent: l.answered ? Math.round(100 * l.correct / l.answered) : null
+                    percent: percent(l.correct, l.answered)
                 };
             },
 
-            /** Flagged questions, most recently flagged first. */
-            flagged: function () {
+            /** Flagged questions, most recently flagged first; only one course's if a slug is given. */
+            flagged: function (course) {
                 var data = load();
                 return Object.keys(data.questions)
                     .map(function (id) { return data.questions[id]; })
-                    .filter(function (q) { return q.flagged; })
+                    .filter(function (q) { return q.flagged && (course === undefined || q.course === course); })
                     .sort(function (a, b) { return b.at - a.at; });
             },
 
+            /** Erase everything. */
             reset: function () {
                 save(empty());
                 memory = null;
+            },
+
+            /** Erase one course's counts, ratings and flags; other courses are untouched. */
+            resetCourse: function (course) {
+                update(function (data) {
+                    Object.keys(data.lessons).forEach(function (key) {
+                        if (!inCourse(key, course)) { return; }
+                        var l = data.lessons[key];
+                        data.quizzes = Math.max(0, data.quizzes - l.quizzes);
+                        data.answered = Math.max(0, data.answered - l.answered);
+                        data.correct = Math.min(data.answered, Math.max(0, data.correct - l.correct));
+                        delete data.lessons[key];
+                    });
+                    Object.keys(data.questions).forEach(function (id) {
+                        if (data.questions[id].course === course) { delete data.questions[id]; }
+                    });
+                });
             }
         };
     }
