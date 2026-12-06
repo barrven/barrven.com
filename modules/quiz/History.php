@@ -25,11 +25,14 @@ final class History
     /** Lessons remembered per session; the least recently used is dropped first. */
     public const MAX_LESSONS = 10;
 
-    /** Session key for one lesson. Pass values from Courses::lesson(), never raw input. */
-    public static function key(string $course, string $detail): string
+    /**
+     * Session key for one lesson: "<course slug>/<lesson slug>". Pass slugs from
+     * CourseStore::lesson(), never raw input. The "/" means a key is never a
+     * numeric string (PHP would turn that into an int key).
+     */
+    public static function key(string $course, string $lesson): string
     {
-        // Prefixed so the key is never a numeric string (PHP would turn it into an int key).
-        return 'l' . substr(hash('sha256', $course . "\n" . $detail), 0, 16);
+        return $course . '/' . $lesson;
     }
 
     /**

@@ -8,17 +8,34 @@
 //   questions only the questions the user rated (thumbs up/down) or flagged for
 //             review, with enough of the question to show it again later
 //
+// Lessons are identified by course slug + lesson slug (decisions.md D15, D16).
+// v1 keyed them by course folder + lesson title; those stats were not migrated,
+// and the v1 key is deleted on load.
+//
 // Every change re-reads storage first, so two open tabs can't overwrite each
 // other. If storage is blocked (private mode) the stats live in memory for the
 // page's lifetime.
 (function (root) {
     'use strict';
 
-    var KEY = 'quiz.stats.v1';
+    var KEY = 'quiz.stats.v2';
+    var OLD_KEYS = ['quiz.stats.v1'];
     var MAX_QUESTIONS = 500;   // oldest un-flagged entries are dropped past this
+
+    // Same format as CourseStore::SLUG on the server.
+    function isSlug(value) {
+        return typeof value === 'string' && value.length <= 80 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
+    }
 
     function create(getStorage) {
         var memory = null;
+
+        try {
+            var initial = getStorage();
+            OLD_KEYS.forEach(function (key) {
+                if (initial && initial.getItem(key) !== null) { initial.removeItem(key); }
+            });
+        } catch (e) { /* storage blocked: nothing to clean up */ }
 
         function empty() {
             return { quizzes: 0, answered: 0, correct: 0, lessons: {}, questions: {} };
@@ -47,10 +64,12 @@
             Object.keys(questions).forEach(function (id) {
                 var q = questions[id];
                 if (!q || typeof q.questionText !== 'string' || !Array.isArray(q.options)) { return; }
+                if (!isSlug(q.course) || !isSlug(q.lesson)) { return; }   // they become a link in the review list
                 data.questions[id] = {
                     id: id,
-                    course: String(q.course || ''),
-                    detail: String(q.detail || ''),
+                    course: q.course,
+                    lesson: q.lesson,
+                    title: String(q.title || ''),
                     section: String(q.section || ''),
                     questionText: q.questionText,
                     options: q.options.map(function (o) { return { id: o.id, optionText: String(o.optionText) }; }),
@@ -103,13 +122,13 @@
             return data;
         }
 
-        function lessonKey(course, detail) {
-            return course + '|' + detail;
+        function lessonKey(course, lesson) {
+            return course + '/' + lesson;
         }
 
         // cyrb53: small, well-spread string hash. Ids only need to be stable, not secret.
-        function questionId(course, detail, text) {
-            var str = course + '\n' + detail + '\n' + text;
+        function questionId(course, lesson, text) {
+            var str = course + '\n' + lesson + '\n' + text;
             var h1 = 0xdeadbeef, h2 = 0x41c6ce57;
             for (var i = 0; i < str.length; i++) {
                 var ch = str.charCodeAt(i);
@@ -122,15 +141,17 @@
         }
 
         // Find or create the entry for a question snapshot:
-        // {course, detail, section, questionText, options, correct_answer, answerExplanationText, result}
+        // {course, lesson, title, section, questionText, options, correct_answer, answerExplanationText, result}
+        // course and lesson are slugs; title and section are display text.
         function entryFor(data, snap) {
-            var id = questionId(snap.course, snap.detail, snap.questionText);
+            var id = questionId(snap.course, snap.lesson, snap.questionText);
             var q = data.questions[id];
             if (!q) {
                 q = data.questions[id] = {
                     id: id,
                     course: snap.course,
-                    detail: snap.detail,
+                    lesson: snap.lesson,
+                    title: snap.title || '',
                     section: snap.section || '',
                     questionText: snap.questionText,
                     options: snap.options.map(function (o) { return { id: o.id, optionText: String(o.optionText) }; }),
@@ -153,13 +174,14 @@
 
         return {
             KEY: KEY,
+            isSlug: isSlug,
             questionId: questionId,
 
             /** Count one submitted answer. `newQuiz` is true for the first answer of a lesson visit. */
             recordAnswer: function (a) {
                 update(function (data) {
-                    var lesson = data.lessons[lessonKey(a.course, a.detail)] ||
-                        (data.lessons[lessonKey(a.course, a.detail)] = { quizzes: 0, answered: 0, correct: 0 });
+                    var lesson = data.lessons[lessonKey(a.course, a.lesson)] ||
+                        (data.lessons[lessonKey(a.course, a.lesson)] = { quizzes: 0, answered: 0, correct: 0 });
                     data.answered++;
                     lesson.answered++;
                     if (a.correct) { data.correct++; lesson.correct++; }
@@ -197,8 +219,8 @@
                 });
             },
 
-            getQuestion: function (course, detail, text) {
-                return load().questions[questionId(course, detail, text)] || null;
+            getQuestion: function (course, lesson, text) {
+                return load().questions[questionId(course, lesson, text)] || null;
             },
 
             summary: function () {
@@ -219,8 +241,8 @@
                 };
             },
 
-            lessonSummary: function (course, detail) {
-                var l = load().lessons[lessonKey(course, detail)] || { quizzes: 0, answered: 0, correct: 0 };
+            lessonSummary: function (course, lesson) {
+                var l = load().lessons[lessonKey(course, lesson)] || { quizzes: 0, answered: 0, correct: 0 };
                 return {
                     quizzes: l.quizzes,
                     answered: l.answered,

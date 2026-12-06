@@ -100,7 +100,8 @@ php -S localhost:8000 -t public dev-server.php
    `QUIZ_MODEL`, `QUIZ_API_KEY` and `QUIZ_LIMIT_PER_HOUR` / `QUIZ_LIMIT_PER_DAY` (rate limits, default
    30 per visitor per hour and 300 per day overall) and `QUIZ_MODE=test` (serve a
    canned question without calling an LLM).
-   Live mode spends API credits.
+   Live mode spends API credits. Load the quiz's courses once with
+   `php modules/quiz/bin/import-course.php modules/quiz/data/seed/*.json`.
 
 ## Admin portal
 
@@ -185,6 +186,13 @@ key (checks they match) and enables HTTPS on :443; without them it serves HTTP
 only, for Cloudflare "Flexible" SSL. `deploy/apache-vhost.conf` is a copy of
 the live vhost; keep it in sync. On the live server the working tree is the
 site, so edits go live immediately.
+
+After each deploy, load the quiz's built-in courses (safe to re-run; it writes nothing
+when they haven't changed). Run it as the web user so a new database belongs to Apache:
+
+```
+cd /var/www/barrven.com && sudo -u www-data php modules/quiz/bin/import-course.php modules/quiz/data/seed/*.json
+```
 
 ## Notes
 

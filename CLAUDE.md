@@ -48,7 +48,8 @@ with switchable colour themes. See `README.md` for setup and deployment.
   - `helpers.php`: `e()`, `url()`, `asset()`, `csrf_token()`, `csrf_field()`.
 - `modules/<name>/`: one folder per module (`home`, `projects`, `tierlist`, `drone`,
   `randomizer`, `quiz`, `resume`, `blog`, `admin`, `analytics`, `theme`). `modules/quiz` has its own
-  `CLAUDE.md`, `docs/` and `tests/run.php`; `modules/admin` has `tests/run.php`
+  `CLAUDE.md`, `docs/`, `tests/run.php` and `bin/import-course.php` (loads courses from
+  `data/seed/`; run after every deploy); `modules/admin` has `tests/run.php`
   and `bin/create-admin.php`.
   - `module.php` returns its definition: title, description, nav, url,
     project flag, order, routes, redirects (format documented in

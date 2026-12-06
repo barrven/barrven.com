@@ -24,6 +24,8 @@ third-party script CDNs" rule and the `script-src 'self'` CSP.
 
 ## D4. Lessons are resolved through the manifests
 
+*Superseded by D14: lessons are looked up by slug in SQLite and there are no lesson files.*
+
 The original built a file path straight from `?course=` and `?detail=`, so
 `course=../../..` could read arbitrary `.txt` files into the prompt.
 `Courses::lesson()` now requires the course folder and the exact sub-section
@@ -32,6 +34,8 @@ can no longer choose a path or inject its own `<section>` text into the prompt.
 Tests cover the traversal cases.
 
 ## D5. Routes under `/quiz`
+
+*Superseded by D15: one URL per course and lesson.*
 
 `GET /quiz` (picker), `GET /quiz/lesson` (the original's `quizDetail`),
 `POST /quiz/api/question` (the original's `get-quiz`). The original's
@@ -157,7 +161,24 @@ across browsers or devices and vanish if site data is cleared.
 
 ## D14. Courses move to SQLite, seeded from one file per course
 
-**Status: decided, not built yet.** See `plan.md` item 1.
+**Status: built.** As described below, plus these details settled while building it:
+
+- **Lesson positions count across the whole course** (1..126 for Core 1), not per
+  section, so the numbers in the UI match the original course. Section positions are
+  1..n. Both are set by the import from the order in the file.
+- **`CourseImport` writes, `CourseStore` reads.** The import validates the whole file
+  first and reports every problem with its path (`sections[3].lessons[2].slug: ...`).
+  It compares the file with `CourseStore::export()` and writes nothing when they match,
+  so running it after every deploy leaves ids and `updated_at` alone. Unknown keys are
+  ignored. Titles are one line, at most 200 characters; descriptions at most 2000.
+- **A seed file never replaces a user's course.** If the slug belongs to a row with an
+  `owner_id`, the import refuses. `owner_id` is otherwise unused until accounts exist.
+- **Visible = published, public and at least one lesson.** The same rule decides the
+  course list and the 404s, so a published course with no lessons isn't reachable either.
+- The Core 1 conversion was a one-off script, not kept: titles cleaned, the 37
+  Windows-1252 transcripts converted to UTF-8 (NFC, LF line endings), slugs from titles
+  (`+` as `plus`, so `what-is-the-comptia-a-plus`). The description was added then.
+  Core 2's empty manifest was dropped rather than converted.
 
 Today a course is a manifest (`data/courses/<name>.json`) plus one `.txt` file per
 lesson, and the file is found by parsing the number off the lesson title
@@ -250,14 +271,20 @@ Built-in courses import as `status = 'published'`, `visibility = 'public'`.
 
 ## D15. Every course and lesson has its own URL, from a slug
 
-**Status: decided, not built yet.**
+**Status: built.** The question endpoint takes no body: the history stays in the session
+(D18a, decided after this table was first written). The slug regex is in the routes, so a
+malformed slug is a 404 at the router. "Draft and private courses answer 404 to everyone
+but their owner": for now to everyone, since there are no owners until accounts exist.
+`CourseImport::RESERVED` (`api`, `new`) is the "refuses those words" list; it applies to
+seed files today and to the slug generator when uploads come. The course page's accordion
+is `<details>` rather than JS, so `picker.js` was deleted outright.
 
 | Method | Path | Page |
 |---|---|---|
 | GET | `/quiz` | Course list (links) |
 | GET | `/quiz/{course}` | One course: its sections and lessons |
 | GET | `/quiz/{course}/{lesson}` | Quiz for one lesson |
-| POST | `/quiz/{course}/{lesson}/question` | Next question, body `{"history": [string]}` |
+| POST | `/quiz/{course}/{lesson}/question` | Next question (no body; history from the session) |
 
 - **Slugs never change.** A slug is set once (for built-in courses, in the seed file;
   for uploaded courses, when the course is first published) and stays the same if the
@@ -281,7 +308,9 @@ Built-in courses import as `status = 'published'`, `visibility = 'public'`.
 
 ## D16. Stats start over at `quiz.stats.v2`
 
-**Status: decided, not built yet.**
+**Status: built.** Stored questions also keep the lesson's display title and section, so
+the review list doesn't need the server, and entries whose course or lesson isn't a valid
+slug are dropped on read, because they become "Open lesson" links.
 
 v1 keys stats by course folder + lesson title, and flagged questions store those too,
 so their "Open lesson" links would point at URLs that no longer exist (D15). v2 keys
@@ -357,8 +386,12 @@ Pipeline (each step is a state of an `ingest_jobs` row):
 
 ## D18. Lesson text goes in the user message, not the system prompt
 
-**Status: decided, not built yet.** Part of the SQLite move, since `messages()` is
-rewritten then anyway.
+**Status: built.** The block holds `Course:`, `Section:` and `Lesson:` lines and then the
+text, so the titles (which will be uploader-supplied too) are inside the boundary as well.
+The system prompt names the exact tag for that request. The boundary is checked against
+the lesson and the history, case-insensitively. Caps: question 500 characters, option 300,
+explanation 3000, 2–6 options with unique ids; `quizPrompt.txt` asks for 300 / 150 / 1000
+so that normal answers stay well inside them.
 
 `QuizGenerator::messages()` appends course, section, lesson and transcript to the
 system prompt, unescaped. That's fine for curated content, but for uploaded content
@@ -399,5 +432,6 @@ total would have bounded the cost but still let visitors write into the prompt.
 - The session file is locked for the whole request (as before), so two question
   requests from the same browser run one after the other and can't lose each other's
   additions.
-- Lesson keys are a hash of course + lesson title. After the SQLite move (D14) they
-  become the slugs; old session entries simply expire.
+- Lesson keys are `<course slug>/<lesson slug>` since the SQLite move (D14); they were a
+  hash of course folder + lesson title before. Old session entries are never matched and
+  drop out as the 10-lesson limit pushes them out, or when the session ends.

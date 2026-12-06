@@ -3,41 +3,49 @@
 .quiz { max-width: 800px; }
 .quiz [hidden] { display: none !important; }
 
-/* ---------- picker ---------- */
+/* ---------- course list and course page ---------- */
 
-.quiz-select { max-width: 20rem; font-weight: 600; }
+.card p.quiz-course-count { margin-top: 10px; font-size: .85rem; }
 
-#sections { list-style: none; padding: 0; margin: 12px 0 0; }
+.quiz-sections-title { margin-top: 28px; }
+
+.quiz-sections,
+.section-lessons { list-style: none; padding: 0; margin: 12px 0 0; }
 
 .section-item { margin-bottom: 10px; }
 
+/* The accordion is a <details>, so it opens without JavaScript. */
 .section-button {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    width: 100%;
+    gap: 12px;
     min-height: 3rem;
     padding: 0 1.1rem;
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
     background: var(--surface);
     color: var(--text);
-    font: inherit;
     font-weight: 600;
-    text-align: left;
+    list-style: none;
     cursor: pointer;
     transition: border-color .15s ease, transform .15s ease;
 }
 
+.section-button::-webkit-details-marker { display: none; }
 .section-button:hover { border-color: var(--accent); }
 .section-button:active, .ss-button:active { transform: scale(0.99); }
+.section-button .icon { transition: transform .15s ease; }
+details[open] > .section-button .icon { transform: rotate(180deg); }
 
-.section-div p { margin: .75rem 0 0 1rem; }
+.section-lessons { margin: 0; }
+.section-lessons li { margin: .75rem 0 0 1rem; }
 
 .ss-button {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 12px;
     min-height: 3rem;
     width: min(100%, 520px);
     padding: 0 1rem;
