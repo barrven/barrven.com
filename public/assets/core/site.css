@@ -378,7 +378,9 @@ h3 { font-size: 1.1rem; margin: 0 0 8px; }
     font-weight: 600;
     text-decoration: none;
     cursor: pointer;
-    background: var(--accent-gradient);
+    /* border-box: size the gradient to the border box too, otherwise it tiles
+       into the 1px transparent border and shows a seam of the opposite colour */
+    background: var(--accent-gradient) border-box;
     color: var(--on-accent);
     transition: transform 0.15s ease, box-shadow 0.2s ease, background 0.2s ease, border-color 0.2s ease;
 }

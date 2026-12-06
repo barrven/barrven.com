@@ -20,7 +20,7 @@
     text-decoration: none;
 }
 .tag:hover { border-color: var(--accent); color: var(--accent); }
-.tag.is-active { background: var(--accent-gradient); color: var(--on-accent); border-color: transparent; }
+.tag.is-active { background: var(--accent-gradient) border-box; color: var(--on-accent); border-color: transparent; }
 .tag-count { opacity: 0.6; margin-left: 2px; }
 
 .badge-draft {
