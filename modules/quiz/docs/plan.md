@@ -14,18 +14,41 @@
 
 ## Next
 
-Carried over from the original `todo.md`, roughly in priority order.
+Roughly in priority order. Items 2 onwards are carried over from the original `todo.md`.
 
-1. **Better questions.** Use the course name and description in the prompt (the
-   manifests have them but they are mostly empty). Try less transcript and more
+1. **Courses in SQLite, with a URL per course and lesson** (`decisions.md` D14–D16, D18).
+   - [ ] `migrations/002_courses.sql`: `courses`, `sections`, `lessons`.
+   - [ ] One-off conversion of the Core 1 manifest and transcripts into
+     `data/seed/comptia-a-plus-core1.json`: UTF-8, clean section titles, lesson titles
+     without numbers, slugs. Then delete `data/courses/`.
+   - [ ] `bin/import-course.php <file>`, safe to re-run. Document it in the README and
+     run it after each deploy.
+   - [ ] `CourseStore` replaces `Courses`; `QuizGenerator` takes a lesson record
+     instead of a file path.
+   - [ ] Routes and views: `/quiz`, `/quiz/{course}`, `/quiz/{course}/{lesson}`,
+     `POST /quiz/{course}/{lesson}/question`. Drop the old routes. `picker.js` loses the
+     dropdown and `?course=` state.
+   - [ ] Prompt layout (D18): lesson text in the user message inside a random boundary;
+     length caps on question, option and explanation text.
+   - [ ] History: keep it server-side in the session per lesson (or cap total characters).
+   - [ ] `stats.js` to `quiz.stats.v2` keyed by slugs, no migration; delete `quiz.stats.v1`.
+   - [ ] Tests: slug lookup replaces the path-safety tests; import is idempotent and
+     rejects a malformed seed file; routes resolve; draft and private courses 404.
+   - [ ] Update `spec.md`, the module `CLAUDE.md` (layout, rules, "Adding a course")
+     and `README.md`.
+2. **Better questions.** Use the course name and description in the prompt (the
+   course data has them but they are mostly empty). Try less transcript and more
    variety. Consider a "quiz mode" that omits the transcript.
-2. **Fill in Core 2.** Add the manifest sections and transcripts.
-3. **Server-side stats.** Local stats exist (localStorage). Moving them to SQLite would
+3. **Fill in Core 2.** As a seed file (D14).
+4. **Server-side stats.** Local stats exist (localStorage). Moving them to SQLite would
    need an identity first, and would let stats follow you across devices.
-4. **Accounts.** Only if stats should persist across devices (see 3).
-5. **Follow-up questions** about the current question (chat).
-6. **Upload a document** and be quizzed on it. Needs upload validation and size limits.
-7. **Course generation** from a described goal.
+5. **Accounts.** Needed for uploads (6), and for stats across devices (4).
+6. **Create a course from uploaded documents** (D17). Needs accounts (5), per-user
+   quotas, the ingest worker on cron, and a privacy policy update.
+7. **Follow-up questions** about the current question (chat).
+8. **Course generation** from a described goal. Can reuse the seed format and the
+   review step from D17, but needs its own decision: here the model does write lesson
+   text.
 
 ## Open questions
 
@@ -35,3 +58,7 @@ Carried over from the original `todo.md`, roughly in priority order.
   cost for `gpt-4o-mini` and `claude-haiku-5-5` on the same lessons.
 - Add more providers (Gemini, or any OpenAI-compatible endpoint with a base URL)?
 - Should the quiz link appear in the main nav, or stay under Projects only?
+- Should the seed import run by hand after `git pull`, or from `install.sh`?
+- Upload limits: file size, extracted characters, files per user per day, and the
+  maximum lesson length (every question re-sends the whole lesson).
+- Should a private course be shareable by link, without being public?
