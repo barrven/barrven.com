@@ -8,7 +8,6 @@ use Core\ClientIp;
 use Core\Db;
 use Core\HttpException;
 use Core\Log;
-use Core\Request;
 use Core\Response;
 use Core\View;
 use Modules\Quiz\Llm\Client;
@@ -48,23 +47,24 @@ final class Controller
     }
 
     /**
-     * POST /quiz/api/question?course=&detail=  body {"history": [string]}
+     * POST /quiz/api/question?course=&detail=  (no body needed; one sent is ignored)
      * Returns one question as JSON. CSRF is checked for every POST by Core\App.
+     * The questions already asked come from the session (History), never from
+     * the request, so a visitor can't put text of their own into the prompt.
      */
     public function question(): Response
     {
-        $body = Request::json();
-        $history = is_array($body['history'] ?? null) ? array_values($body['history']) : [];
-
         $testMode = getenv('QUIZ_MODE') === 'test';
-        $course = (string) ($_GET['course'] ?? '');
-        $detail = (string) ($_GET['detail'] ?? '');
         $courses = new Courses();
+        $lesson = $courses->lesson((string) ($_GET['course'] ?? ''), (string) ($_GET['detail'] ?? ''));
+        if ($lesson === null) {
+            return Response::json(['error' => 'Unknown course or lesson.'], 404);
+        }
         $llm = $testMode ? null : $this->client();
 
         // Only real provider calls cost money, so only they are rate limited.
-        // Unknown lessons and a missing key fail below without using a slot.
-        if ($llm !== null && $courses->lesson($course, $detail) !== null) {
+        // Unknown lessons and a missing key fail without using a slot.
+        if ($llm !== null) {
             $blocked = $this->limiter()->attempt(ClientIp::resolve($_SERVER));
             if ($blocked !== null) {
                 return Response::json(['error' => RateLimiter::message($blocked), 'retry_after' => $blocked['retry_after']], 429)
@@ -72,7 +72,13 @@ final class Controller
             }
         }
 
-        [$status, $payload] = (new QuizGenerator($courses, $llm, $testMode))->generate($course, $detail, $history);
+        $key = History::key($lesson['course'], $lesson['detail']);
+        [$status, $payload] = (new QuizGenerator($courses, $llm, $testMode))
+            ->generate($lesson['course'], $lesson['detail'], History::get($_SESSION, $key));
+
+        if ($status === 200 && is_string($payload['questionText'] ?? null)) {
+            History::add($_SESSION, $key, $payload['questionText']);
+        }
 
         return Response::json($payload, $status);
     }

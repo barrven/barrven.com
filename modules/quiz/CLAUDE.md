@@ -16,6 +16,9 @@ for the spec, plan and decisions.
   `migrations/001_rate_limit.sql`). `ClientIp.php`: the visitor's IP, Cloudflare-aware.
 - `QuizGenerator.php`: builds the prompt, calls the model (or the canned
   response when `QUIZ_MODE=test`), validates the reply.
+- `History.php`: the questions already asked, per lesson, in the session
+  (`$_SESSION['quiz_history']`), capped. The controller reads it before a call and
+  adds the returned question after.
 - `Llm/`: provider layer. `Client.php` (abstract: HTTP + the `generateJson()`
   contract), `OpenAi.php`, `Anthropic.php`, `Factory.php` (picks one from
   `QUIZ_MODEL_PROVIDER`).
@@ -60,6 +63,9 @@ for the spec, plan and decisions.
   version and a migration in `stats.js`. Build review/stats DOM with `textContent`.
 - Model output is untrusted. It goes through `QuizGenerator::isValidQuestion()`
   before reaching the client.
+- Nothing from the request goes into the prompt except the course and lesson, and
+  those only after `Courses::lesson()` has matched them to a manifest. The
+  do-not-repeat history comes from `History` (the session), never from the browser.
 - Build DOM in JS with `textContent`, never `innerHTML` with model or manifest text.
 - The API call goes through `site.postJson()` so it carries the CSRF token.
 - Manifest `subSections` titles must start with the lesson number

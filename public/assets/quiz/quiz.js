@@ -15,7 +15,6 @@
     var lessonStats = document.getElementById('lessonStats');
     var stats = window.quizStats;
 
-    var history = [];        // question texts shown so far, sent so the model doesn't repeat them
     var question = null;
     var result = null;       // 'correct' | 'incorrect' once the current question is submitted
     var visitCounted = false; // a quiz = one visit with at least one answer
@@ -152,13 +151,13 @@
         showLoading();
         try {
             // site.postJson adds the CSRF token and throws Error(server message) on non-2xx.
-            var body = await site.postJson(apiUrl, { history: history });
+            // The server remembers the questions already asked (in the session), so none are sent.
+            var body = await site.postJson(apiUrl, {});
             if (!body || !body.questionText) {
                 showError('The server returned an unexpected response.');
                 return;
             }
             question = body;
-            history.push(body.questionText);
             renderQuestion();
         } catch (err) {
             console.error(err);

@@ -13,9 +13,6 @@ use Modules\Quiz\Llm\Client;
  */
 final class QuizGenerator
 {
-    public const MAX_HISTORY = 200;
-    public const MAX_HISTORY_CHARS = 500;
-
     public function __construct(
         private readonly Courses $courses,
         private readonly ?Client $llm,
@@ -25,7 +22,7 @@ final class QuizGenerator
     }
 
     /**
-     * @param list<mixed> $history question texts already shown this session
+     * @param list<string> $history questions already asked for this lesson, from History (never from the request)
      * @return array{0:int,1:array<string,mixed>} [HTTP status, JSON body]
      */
     public function generate(string $course, string $detail, array $history): array
@@ -63,7 +60,7 @@ final class QuizGenerator
      * message that is either "Begin!" or the do-not-repeat history.
      *
      * @param array{course:string,section:string,detail:string,file:string} $lesson
-     * @param list<mixed> $history
+     * @param list<string> $history already capped by History
      * @return list<array{role:string,content:string}>
      */
     public function messages(array $lesson, array $history): array
@@ -74,7 +71,6 @@ final class QuizGenerator
         $system .= "<detail>{$lesson['detail']}</detail>\n";
         $system .= '<transcript>' . self::utf8((string) file_get_contents($lesson['file'])) . '</transcript>';
 
-        $history = self::cleanHistory($history);
         if ($history === []) {
             $user = 'Begin!';
         } else {
@@ -89,23 +85,6 @@ final class QuizGenerator
             ['role' => 'system', 'content' => $system],
             ['role' => 'user', 'content' => $user],
         ];
-    }
-
-    /**
-     * Keep only string entries, trim them, cap the count (most recent kept) and length.
-     *
-     * @param list<mixed> $history
-     * @return list<string>
-     */
-    public static function cleanHistory(array $history): array
-    {
-        $clean = [];
-        foreach ($history as $item) {
-            if (is_string($item) && trim($item) !== '') {
-                $clean[] = mb_substr(trim($item), 0, self::MAX_HISTORY_CHARS);
-            }
-        }
-        return array_slice($clean, -self::MAX_HISTORY);
     }
 
     /** Some transcripts are Windows-1252 (curly quotes, dashes); json_encode rejects those bytes. */

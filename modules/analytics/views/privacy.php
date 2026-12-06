@@ -56,7 +56,7 @@ $retainYears = (int) round(Store::RETAIN_DAYS / 365);
             <tbody>
                 <tr>
                     <td><code><?= e(Core\Security::SESSION_NAME) ?></code></td>
-                    <td>Your session: security tokens for forms, and staying signed in to the tier list maker. The site needs it to work.</td>
+                    <td>Your session: security tokens for forms, staying signed in to the tier list maker, and the quiz questions you've been asked. The site needs it to work.</td>
                     <td>Until you close your browser</td>
                 </tr>
                 <tr>
@@ -99,7 +99,9 @@ $retainYears = (int) round(Store::RETAIN_DAYS / 365);
     <p>
         To write questions, the quiz generator sends the course and topic you choose to an AI provider (Anthropic or
         OpenAI). Your IP address is not sent to them. To limit how many questions anyone can generate, a one-way hash of
-        your IP address is kept for 24 hours.
+        your IP address is kept for 24 hours. So that questions aren't repeated, the ones you've already been asked are
+        kept in your session on this server and sent along with the next request. They are deleted soon after your
+        session ends.
     </p>
 
     <h2 id="cloudflare">Cloudflare and server logs</h2>

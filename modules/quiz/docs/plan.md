@@ -11,6 +11,8 @@
 - [x] Rate limit live calls: per visitor per hour, plus a global daily cap.
 - [x] Wire into the site as `modules/quiz`: shared layout and tokens, CSRF-aware API
   call, card on `/projects`.
+- [x] Do-not-repeat history kept in the session instead of sent by the browser
+  (`decisions.md` D18a).
 
 ## Next
 
@@ -30,7 +32,6 @@ Roughly in priority order. Items 2 onwards are carried over from the original `t
      dropdown and `?course=` state.
    - [ ] Prompt layout (D18): lesson text in the user message inside a random boundary;
      length caps on question, option and explanation text.
-   - [ ] History: keep it server-side in the session per lesson (or cap total characters).
    - [ ] `stats.js` to `quiz.stats.v2` keyed by slugs, no migration; delete `quiz.stats.v1`.
    - [ ] Tests: slug lookup replaces the path-safety tests; import is idempotent and
      rejects a malformed seed file; routes resolve; draft and private courses 404.

@@ -10,7 +10,9 @@ declare(strict_types=1);
 require dirname(__DIR__, 3) . '/src/bootstrap.php';
 
 use Core\ClientIp;
+use Modules\Quiz\Controller;
 use Modules\Quiz\Courses;
+use Modules\Quiz\History;
 use Modules\Quiz\Llm\Anthropic;
 use Modules\Quiz\Llm\Factory;
 use Modules\Quiz\Llm\OpenAi;
@@ -65,15 +67,55 @@ check('rejects a numbered detail that is not in the manifest', $courses->lesson(
 check('rejects a bare number', $courses->lesson($core1, '12') === null);
 check('rejects empty input', $courses->lesson('', '') === null);
 
-echo "History + prompt\n";
-check('cleanHistory drops non-strings and blanks',
-    QuizGenerator::cleanHistory(['a', 5, null, '  ', ['x'], 'b']) === ['a', 'b']);
-check('cleanHistory caps entry length',
-    mb_strlen(QuizGenerator::cleanHistory([str_repeat('x', 5000)])[0]) === QuizGenerator::MAX_HISTORY_CHARS);
-$many = array_map(static fn(int $i): string => "q$i", range(1, QuizGenerator::MAX_HISTORY + 10));
-$kept = QuizGenerator::cleanHistory($many);
-check('cleanHistory keeps the most recent entries',
-    count($kept) === QuizGenerator::MAX_HISTORY && end($kept) === 'q' . (QuizGenerator::MAX_HISTORY + 10));
+echo "History (session)\n";
+$session = [];
+$cpu = History::key($core1, '12. What Is a CPU');
+check('a new session has no history', History::get($session, $cpu) === []);
+History::add($session, $cpu, '  What is a CPU?  ');
+check('add stores the trimmed question', History::get($session, $cpu) === ['What is a CPU?']);
+History::add($session, $cpu, '   ');
+check('add ignores blank text', History::get($session, $cpu) === ['What is a CPU?']);
+History::add($session, $cpu, 'Second?');
+History::add($session, $cpu, 'What is a CPU?');
+check('a repeat moves to the end instead of being stored twice',
+    History::get($session, $cpu) === ['Second?', 'What is a CPU?']);
+History::add($session, $cpu, str_repeat('x', 5000));
+check('add caps each question',
+    mb_strlen(History::get($session, $cpu)[2]) === History::MAX_CHARS);
+foreach (range(1, History::MAX_PER_LESSON + 10) as $i) {
+    History::add($session, $cpu, "q$i");
+}
+$kept = History::get($session, $cpu);
+check('keeps the most recent questions per lesson',
+    count($kept) === History::MAX_PER_LESSON && end($kept) === 'q' . (History::MAX_PER_LESSON + 10));
+$other = History::key($core1, '13. Modern CPUs');
+check('lessons have different keys', $other !== $cpu);
+check('lessons have separate histories', History::get($session, $other) === []);
+check('keys are never numeric strings', !is_numeric($cpu) && str_starts_with($cpu, 'l'));
+
+$session = [];
+foreach (range(1, History::MAX_LESSONS + 2) as $i) {
+    History::add($session, History::key($core1, "lesson $i"), "question $i");
+}
+History::add($session, History::key($core1, 'lesson 3'), 'question 3b');
+History::add($session, History::key($core1, 'lesson 99'), 'question 99');
+check('remembers at most MAX_LESSONS lessons',
+    count($session[History::SESSION_KEY]) === History::MAX_LESSONS);
+check('drops the least recently used lesson first',
+    History::get($session, History::key($core1, 'lesson 4')) === []
+    && History::get($session, History::key($core1, 'lesson 3')) === ['question 3', 'question 3b']
+    && History::get($session, History::key($core1, 'lesson 99')) === ['question 99']);
+
+$junk = [History::SESSION_KEY => [$cpu => ['ok', 5, null, ['x']], $other => 'nope']];
+check('get ignores malformed session data',
+    History::get($junk, $cpu) === ['ok'] && History::get($junk, $other) === []);
+History::add($junk, $other, 'fresh');
+check('add recovers from malformed session data', History::get($junk, $other) === ['fresh']);
+$junk = [History::SESSION_KEY => 'garbage'];
+History::add($junk, $cpu, 'fresh');
+check('add replaces a malformed history store', History::get($junk, $cpu) === ['fresh']);
+
+echo "Prompt\n";
 
 $gen = new QuizGenerator($courses, null, true);
 $first = $gen->messages($lesson, []);
@@ -109,6 +151,28 @@ check('test mode returns the canned question with 200', $status === 200 && ($bod
 check('unknown lesson returns 404', $status === 404);
 [$status] = (new QuizGenerator($courses, null, false))->generate($core1, '12. What Is a CPU', []);
 check('live mode without an API client returns 500', $status === 500);
+
+echo "Question endpoint\n";
+$savedGet = $_GET;
+$savedMode = getenv('QUIZ_MODE');
+putenv('QUIZ_MODE=test');
+$_SESSION = [];
+$_GET = ['course' => $core1, 'detail' => '12. What Is a CPU'];
+$response = (new Controller())->question();
+check('returns the question with 200', $response->status === 200
+    && (json_decode($response->body, true)['questionText'] ?? '') === $canned['questionText']);
+check('records the returned question in the session',
+    History::get($_SESSION, History::key($core1, '12. What Is a CPU')) === [$canned['questionText']]);
+(new Controller())->question();
+check('the same question asked again is stored once',
+    count(History::get($_SESSION, History::key($core1, '12. What Is a CPU'))) === 1);
+$_GET = ['course' => $core1, 'detail' => '../../x'];
+$response = (new Controller())->question();
+check('unknown lesson returns 404 and records nothing',
+    $response->status === 404 && count($_SESSION[History::SESSION_KEY]) === 1);
+$_GET = $savedGet;
+$_SESSION = [];
+putenv($savedMode === false ? 'QUIZ_MODE' : 'QUIZ_MODE=' . $savedMode);
 
 echo "LLM providers\n";
 $schema = json_decode((string) file_get_contents(dirname(__DIR__) . '/data/responseSchema.json'), true);

@@ -372,9 +372,32 @@ system prompt, unescaped. That's fine for curated content, but for uploaded cont
 - This lowers the risk; it doesn't remove it. The real protection stays on the output
   side: `isValidQuestion()`, new length caps on question, option and explanation text,
   and `textContent` rendering.
-- **History is visitor input too.** It goes into the prompt as sent, up to
-  200 × 500 characters, so anyone can add about 100k characters of their own
-  instructions to every call. That doesn't break anything (output is validated), but it
-  multiplies the cost of each rate-limited call. Either cap the total characters or
-  keep the history server-side in the session, per lesson; the session is preferred,
-  since then the visitor can't write into the prompt at all.
+- **History was visitor input too. Done:** it is now kept server-side (below).
+
+### D18a. The do-not-repeat history lives in the session
+
+**Status: built.**
+
+The browser used to send the question texts it had shown, and they went into the
+prompt as sent: up to 200 entries of 500 characters, so anyone could add about 100k
+characters of their own instructions to every call. Output validation stopped that
+breaking anything, but it multiplied the cost of each rate-limited call. Capping the
+total would have bounded the cost but still let visitors write into the prompt.
+
+- `History` keeps the questions per lesson in `$_SESSION['quiz_history']`. The
+  controller reads it before the call and adds the returned question after a 200, so
+  only text the server produced and validated is stored. The endpoint no longer reads
+  the request body.
+- Caps: 300 characters per question, 50 questions per lesson, 10 lessons per session
+  (least recently used dropped). The history part of the prompt is at most about 15k
+  characters, and that bound holds whatever a visitor sends.
+- A repeat is stored once and moves to the end, so test mode (one canned question)
+  doesn't fill the list.
+- The history now survives a page reload and lasts as long as the session, so
+  reloading a lesson no longer lets the model repeat itself. Opening the same lesson in
+  two tabs shares one list.
+- The session file is locked for the whole request (as before), so two question
+  requests from the same browser run one after the other and can't lose each other's
+  additions.
+- Lesson keys are a hash of course + lesson title. After the SQLite move (D14) they
+  become the slugs; old session entries simply expire.

@@ -19,9 +19,9 @@ Behaviour of Infini Quiz as ported from `venabar.com-MVC`. Items marked
 |---|---|---|
 | GET | `/quiz` | Course picker. Listed on `/projects`, not in the nav. |
 | GET | `/quiz/lesson?course=<folder>&detail=<lesson title>` | Quiz page for one lesson. 404 if the pair is not in a manifest. |
-| POST | `/quiz/api/question?course=&detail=` | JSON body `{"history": [string]}`. Returns one question as JSON. |
+| POST | `/quiz/api/question?course=&detail=` | No body needed (one sent is ignored). Returns one question as JSON. |
 
-`/quiz/api/question` errors: 400 body is not JSON, 404 unknown lesson, 405 not
+`/quiz/api/question` errors: 404 unknown lesson, 405 not
 POST, 419 missing or wrong CSRF token (site-wide check), 429 rate limited (with a
 `Retry-After` header and `retry_after` seconds in the body), 502 provider failure or
 invalid model output, 500 server not configured. Error bodies are
@@ -43,8 +43,8 @@ invalid model output, 500 server not configured. Error bodies are
   Clicking an option selects it (highlighted).
 - **Submit** with an option selected shows "Correct!" or "Incorrect." and the
   explanation, then hides Submit. Submit with nothing selected does nothing **(changed: it used to throw)**.
-- **Next** loads another question. Question texts shown so far are sent as
-  `history`.
+- **Next** loads another question. The server remembers the questions already asked
+  for this lesson (see Prompt), so reloading the page doesn't start the list over.
 - If a request fails, the error is shown and Next stays available to retry
   **(changed)**.
 
@@ -71,8 +71,12 @@ re-checked server-side:
   not the request **(changed)**.
 - User: `Begin!` for the first question. Otherwise a `<history>` list of
   `<q>` entries plus "Do not repeat any of the questions listed in the history."
-- History: strings only, trimmed, each capped at 500 characters, the most recent
-  200 kept **(changed)**.
+- History: kept server-side in the visitor's session (`History`, session key
+  `quiz_history`), never taken from the request **(changed: the browser used to send
+  it, and it went into the prompt as sent)**. Only question texts the server returned
+  are stored: trimmed, each capped at 300 characters, a repeat stored once, the most
+  recent 50 per lesson, for at most 10 lessons per session (the least recently used
+  lesson is dropped first). It lasts as long as the session.
 - Provider and model come from `QUIZ_MODEL_PROVIDER` and `QUIZ_MODEL` **(changed: was
   OpenAI only)**. Defaults: `openai` / `gpt-4o-mini`, or `anthropic` /
   `claude-haiku-5-5`. Output limit 10000 tokens.
