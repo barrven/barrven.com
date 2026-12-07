@@ -88,9 +88,9 @@ final class AuthController
 
     public function logout(): Response
     {
-        $user = $_SESSION['tierlist_user'] ?? null;
-        if (is_array($user)) {
-            AuditLog::info("Logout: '" . AuditLog::clean((string) $user['username']) . "' (user " . (int) $user['id'] . ')');
+        $user = Session::user();
+        if ($user !== null) {
+            AuditLog::info("Logout: '" . AuditLog::clean($user['username']) . "' (user " . $user['id'] . ')');
         }
         unset($_SESSION['tierlist_user']);
         Security::regenerateSession();
@@ -129,27 +129,17 @@ final class AuthController
             return $this->fail('registerForm', $error, $username, $email);
         }
 
-        $existing = $this->store->findUserByName($username);
-        // A pre-password, username-only account can be claimed once by giving it an email and password.
-        $claiming = $existing !== null && $existing['password_hash'] === null;
-
-        if ($existing !== null && !$claiming) {
+        // Every existing username is taken, including old password-less ones: handing those
+        // to whoever registers first would give a stranger that account's lists and uploads.
+        if ($this->store->findUserByName($username) !== null) {
             return $this->fail('registerForm', 'That username is already taken.', $username, $email);
         }
         if ($this->store->findUserByEmail($email) !== null) {
             return $this->fail('registerForm', 'An account with that email already exists. Try logging in or resetting your password.', $username, $email);
         }
 
-        $hash = password_hash($password, PASSWORD_DEFAULT);
-        if ($claiming) {
-            $userId = (int) $existing['user_id'];
-            $username = (string) $existing['username'];
-            $this->store->claimUser($userId, $email, $hash);
-            AuditLog::info("Existing username claimed with password: '" . AuditLog::clean($username) . "' (user $userId)");
-        } else {
-            $userId = $this->store->createUser($username, $email, $hash);
-            AuditLog::info("New username created: '" . AuditLog::clean($username) . "' (user $userId)");
-        }
+        $userId = $this->store->createUser($username, $email, password_hash($password, PASSWORD_DEFAULT));
+        AuditLog::info("New username created: '" . AuditLog::clean($username) . "' (user $userId)");
 
         $this->signIn($userId, $username);
 
@@ -231,6 +221,13 @@ final class AuthController
 
     private function sendResetEmail(array $user, string $email): void
     {
+        try {
+            $base = Request::baseUrl();
+        } catch (\RuntimeException $e) {
+            Log::error('Password reset: ' . $e->getMessage(), 'tierlist');
+            return;
+        }
+
         $token = bin2hex(random_bytes(32));
         $this->store->createReset((int) $user['user_id'], hash('sha256', $token), self::RESET_TTL);
 
@@ -239,8 +236,7 @@ final class AuthController
             return;
         }
 
-        $link = (APP_URL !== '' ? APP_URL : (Request::isHttps() ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'barrven.com'))
-            . '/tierlist/reset?token=' . $token;
+        $link = $base . '/tierlist/reset?token=' . $token;
         $body = "Hi {$user['username']},\n\n"
             . "Someone asked to reset the password for your Tier List Maker account. "
             . "Use this link within an hour to choose a new one:\n\n$link\n\n"
@@ -270,14 +266,12 @@ final class AuthController
     private function signIn(int $userId, string $username): void
     {
         Security::regenerateSession();
-        $_SESSION['tierlist_user'] = ['id' => $userId, 'username' => $username];
+        Session::start($userId, (int) ($this->store->findUserById($userId)['session_version'] ?? 0), time());
     }
 
     private function signedIn(): bool
     {
-        $user = $_SESSION['tierlist_user'] ?? null;
-
-        return is_array($user) && isset($user['id'], $user['username']);
+        return Session::user() !== null;
     }
 
     private function flash(): ?string

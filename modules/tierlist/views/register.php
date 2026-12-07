@@ -11,9 +11,7 @@ declare(strict_types=1);
     <p class="eyebrow">Tier List Maker</p>
     <h1 class="page-title">Create an account</h1>
     <p class="muted">
-        Username: letters, numbers, underscores and hyphens. Your email is only used to reset your password.
-        If you used Tier List Maker before passwords existed, enter your old username to claim it.
-    </p>
+        Username: letters, numbers, underscores and hyphens. Your email is only used to reset your password.    </p>
 
     <?php if ($error): ?>
         <div class="alert alert-error" role="alert"><?= e($error) ?></div>

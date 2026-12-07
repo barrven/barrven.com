@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Tierlist;
 
+use Core\ClientIp;
 use Core\Log;
 
 /** Writes storage/logs/tierlist.log lines with the source IP appended. */
@@ -11,7 +12,7 @@ final class AuditLog
 {
     public static function info(string $message): void
     {
-        $ip = (string) ($_SERVER['HTTP_CF_CONNECTING_IP'] ?? $_SERVER['REMOTE_ADDR'] ?? '?');
+        $ip = ClientIp::resolve($_SERVER);
         Log::info($message . ' [ip ' . self::clean($ip) . ']', 'tierlist');
     }
 

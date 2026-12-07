@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Admin;
 
+use Core\ClientIp;
 use Core\Log;
 
 /** Records admin events in the admin_audit table and in storage/logs/admin.log. */
@@ -11,7 +12,7 @@ final class Audit
 {
     public static function record(string $action, ?int $adminId = null, string $username = '', string $target = ''): void
     {
-        $ip = self::clean((string) ($_SERVER['HTTP_CF_CONNECTING_IP'] ?? $_SERVER['REMOTE_ADDR'] ?? '?'));
+        $ip = self::clean(ClientIp::resolve($_SERVER));
         $username = self::clean($username);
         $target = self::clean($target);
 

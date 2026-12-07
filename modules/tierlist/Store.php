@@ -25,7 +25,7 @@ final class Store
 
     // ---- Users ----
 
-    private const USER_COLUMNS = 'user_id, username, email, password_hash, failed_logins, locked_until';
+    private const USER_COLUMNS = 'user_id, username, email, password_hash, failed_logins, locked_until, session_version';
 
     /** Case-insensitive, so "Sam" and "sam" are the same account. */
     public function findUserByName(string $username): ?array
@@ -53,16 +53,20 @@ final class Store
         return (int) $this->db->lastInsertId();
     }
 
-    /** Gives a legacy username-only account its email and password. */
-    public function claimUser(int $userId, string $email, string $passwordHash): void
+    public function findUserById(int $userId): ?array
     {
-        $stmt = $this->db->prepare('UPDATE users SET email = ?, password_hash = ? WHERE user_id = ? AND password_hash IS NULL');
-        $stmt->execute([strtolower($email), $passwordHash, $userId]);
+        $stmt = $this->db->prepare('SELECT ' . self::USER_COLUMNS . ' FROM users WHERE user_id = ?');
+        $stmt->execute([$userId]);
+
+        return $stmt->fetch() ?: null;
     }
 
+    /** New password. Bumping session_version signs the account out of every browser. */
     public function setPassword(int $userId, string $passwordHash): void
     {
-        $stmt = $this->db->prepare('UPDATE users SET password_hash = ?, failed_logins = 0, locked_until = 0 WHERE user_id = ?');
+        $stmt = $this->db->prepare(
+            'UPDATE users SET password_hash = ?, failed_logins = 0, locked_until = 0, session_version = session_version + 1 WHERE user_id = ?'
+        );
         $stmt->execute([$passwordHash, $userId]);
         $this->db->prepare('DELETE FROM password_resets WHERE user_id = ?')->execute([$userId]);
     }
