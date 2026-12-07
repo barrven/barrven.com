@@ -119,6 +119,16 @@ $retainYears = (int) round(Store::RETAIN_DAYS / 365);
         a quiz on a course, that course's text is sent to the AI provider to write the questions, as above.
     </p>
 
+    <h2 id="feedback">Feedback from my other software</h2>
+    <p>
+        Some of my apps have a "Send feedback" form that sends to this site. What you choose to send is stored on this
+        server until I delete it: your message, the product and version, details about your device and the app (such as
+        the operating system and which parts of the app were open), any email address you give, and any screenshots or
+        log files you attach. Each app shows you what will be sent first. Please don't include passwords or other
+        sensitive information in a screenshot or log. Only I can read it. To limit abuse, a one-way hash of your IP
+        address is kept for 24 hours. To have your feedback deleted, <a href="#contact">contact me</a>.
+    </p>
+
     <h2 id="cloudflare">Cloudflare and server logs</h2>
     <p>
         The site runs behind Cloudflare, which protects it from attacks and delivers pages faster. Cloudflare handles

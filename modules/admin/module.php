@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Modules\Admin\AuthController;
 use Modules\Admin\DashboardController;
 use Modules\Admin\DevicesController;
+use Modules\Admin\FeedbackController;
 use Modules\Admin\UsersController;
 
 return [
@@ -27,5 +28,12 @@ return [
         ['GET', '/admin/users', [UsersController::class, 'index']],
         ['POST', '/admin/users/{id:\d+}/unlock', [UsersController::class, 'unlock']],
         ['POST', '/admin/users/{id:\d+}/signout', [UsersController::class, 'signOut']],
+        ['GET', '/admin/feedback', [FeedbackController::class, 'index']],
+        ['POST', '/admin/feedback/mark-all-read', [FeedbackController::class, 'markAllRead']],
+        ['GET', '/admin/feedback/attachment/{id:\d+}', [FeedbackController::class, 'attachment']],
+        ['GET', '/admin/feedback/{id:\d+}', [FeedbackController::class, 'show']],
+        ['POST', '/admin/feedback/{id:\d+}', [FeedbackController::class, 'update']],
+        ['POST', '/admin/feedback/{id:\d+}/unread', [FeedbackController::class, 'unread']],
+        ['POST', '/admin/feedback/{id:\d+}/delete', [FeedbackController::class, 'delete']],
     ],
 ];
