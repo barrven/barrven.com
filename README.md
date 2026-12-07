@@ -195,6 +195,67 @@ when they haven't changed). Run it as the web user so a new database belongs to 
 cd /var/www/barrven.com && sudo -u www-data php modules/quiz/bin/import-course.php modules/quiz/data/seed/*.json
 ```
 
+## Backups
+
+User data lives in `storage/` (`db/*.sqlite` and `uploads/`), not in git. Backups
+are **pulled**: a machine you control (e.g. your home computer) connects to the
+server and stores the result in an encrypted restic repository (e.g. Cloudflare
+R2). The server holds no credentials for the repository, so an attacker on the
+server cannot delete or overwrite backups.
+
+```
+droplet  <--SSH, read-only key--  home machine  --S3 API, R2 token-->  R2 bucket
+```
+
+- `deploy/backup-user.sh` (server, root): creates the `bvbackup` user. It has no
+  password and reads `storage/` through the web user's group. Its SSH key has
+  `restrict`, an optional `from=` IP and a forced command,
+  `deploy/backup-serve.sh`, which ignores whatever is asked and streams one tar
+  of consistent database snapshots (`sqlite3 .backup`, never a raw copy of a live
+  file) plus `storage/uploads`. `--include-env` adds `.env` (API and SMTP
+  secrets); without it, keep `.env` in a password manager.
+- `deploy/backup-pull.sh` (home machine): pulls, checks that every database
+  passes `PRAGMA integrity_check` and that nothing is a link or special file,
+  then `restic backup`, `forget --prune` (7 daily, 4 weekly, 6 monthly) and a
+  monthly `restic check`. It pings `HEALTHCHECK_URL` only on success. Settings
+  are in `~/.config/barrven-backup.env`; the header of the script lists them.
+
+Set up once:
+
+```
+# home machine
+ssh-keygen -t ed25519 -f ~/.ssh/barrven_backup -N ''
+ssh-keyscan <droplet-ip> >> ~/.ssh/known_hosts      # then compare the fingerprint
+# server
+sudo bash deploy/backup-user.sh --key /path/to/barrven_backup.pub --from <home-ip>
+# home machine: create the R2 bucket and a bucket-scoped API token, write the
+# env file (chmod 600), then
+bash deploy/backup-pull.sh --init && bash deploy/backup-pull.sh
+```
+
+Schedule it from cron/launchd/systemd on the home machine. If the machine is
+off or a run fails, no health-check ping arrives and you get alerted.
+
+The R2 token needs delete rights for `forget --prune`, so if the home machine is
+compromised the repository can be too: also enable a retention (bucket lock)
+rule on the bucket, and keep the restic password in a password manager.
+
+**Rebuild from nothing:** new droplet, clone, `sudo bash deploy/install.sh --prod`,
+recreate `.env` (from the backup if `--include-env` was used, else your password
+manager), then from the home machine:
+
+```
+restic restore latest --tag barrven --target /tmp/restore
+rsync -a /tmp/restore/db/ root@<droplet>:/var/www/barrven.com/storage/db/
+rsync -a /tmp/restore/uploads/ root@<droplet>:/var/www/barrven.com/storage/uploads/
+# server:
+sudo chown -R www-data:www-data /var/www/barrven.com/storage
+sudo chmod -R u=rwX,g=rX,o= /var/www/barrven.com/storage
+```
+
+Then run the quiz course import above. Test a restore into a scratch directory
+before relying on the backups. Restoring replaces whatever databases exist.
+
 ## Notes
 
 - Timezone is `America/New_York` (`APP_TIMEZONE` in `src/config.php`).
