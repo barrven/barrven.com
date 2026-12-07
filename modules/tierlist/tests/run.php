@@ -69,6 +69,15 @@ $legacy->execute();
 check('a password-less legacy username still exists as a taken name', $store->findUserByName('OldTimer') !== null);
 check('Store has no way to claim a legacy account', !method_exists($store, 'claimUser'));
 
+$legacyId = (int) $store->findUserByName('oldtimer')['user_id'];
+$pdo->prepare('INSERT INTO lists (user_id, list_name) VALUES (?, ?)')->execute([$legacyId, 'old list']);
+check('passwordlessUsers lists only accounts with no password', array_column($store->passwordlessUsers(), 'username') === ['oldtimer']);
+check('deletePasswordless refuses an account that has a password', !$store->deletePasswordless($id));
+check('the password account is still there', $store->findUserById($id) !== null);
+check('deletePasswordless removes the legacy account', $store->deletePasswordless($legacyId));
+check('the legacy account is gone', $store->findUserByName('oldtimer') === null);
+check('its lists were removed with it', (int) $pdo->query('SELECT COUNT(*) FROM lists WHERE user_id = ' . $legacyId)->fetchColumn() === 0);
+
 echo "Client IP\n";
 check('a spoofed CF header from a non-Cloudflare address is ignored',
     ClientIp::resolve(['REMOTE_ADDR' => '203.0.113.9', 'HTTP_CF_CONNECTING_IP' => '198.51.100.7']) === '203.0.113.9');
