@@ -1,12 +1,15 @@
 // Quiz page: fetch a question, let the user answer, show the explanation, repeat.
 // Answers, thumbs up/down and review flags are recorded with stats.js (localStorage).
+// Thumbs up/down are also reported to the site's visitor stats (POST .../rating).
 (function () {
     'use strict';
 
     var main = document.getElementById('quiz-lesson');
     var apiUrl = main.dataset.api;
-    var course = main.dataset.course;
-    var detail = main.dataset.detail;
+    var ratingUrl = main.dataset.rating;
+    var course = main.dataset.course;   // slugs
+    var lesson = main.dataset.lesson;
+    var title = main.dataset.title;     // display text
     var section = main.dataset.section;
     var inputGroup = document.getElementById('inputGroup');
     var btnGroup = document.getElementById('btnGroup');
@@ -15,7 +18,6 @@
     var lessonStats = document.getElementById('lessonStats');
     var stats = window.quizStats;
 
-    var history = [];        // question texts shown so far, sent so the model doesn't repeat them
     var question = null;
     var result = null;       // 'correct' | 'incorrect' once the current question is submitted
     var visitCounted = false; // a quiz = one visit with at least one answer
@@ -52,7 +54,7 @@
     // ---- stats line ----
 
     function renderLessonStats() {
-        var s = stats.lessonSummary(course, detail);
+        var s = stats.lessonSummary(course, lesson);
         lessonStats.textContent = s.answered === 0
             ? ''
             : 'This lesson: ' + s.answered + ' answered · ' + s.correct + ' correct (' + s.percent + '%)';
@@ -60,10 +62,26 @@
 
     // ---- thumbs and flag ----
 
+    // Tell the visitor stats about a rating change (null = removed). Best effort:
+    // the server answers 204 whatever happens. Skipped, like visit.js, for
+    // automated browsers and for a browser excluded with the button on /admin.
+    function reportRating(text, rating) {
+        if (navigator.webdriver) { return; }
+        try {
+            if (localStorage.getItem('barrven:exclude-stats') === '1') { return; }
+        } catch (e) { /* storage blocked: report as normal */ }
+        site.fetch(ratingUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ question: text, rating: rating })
+        }).catch(function () { /* never bother the reader about stats */ });
+    }
+
     function snapshot() {
         return {
             course: course,
-            detail: detail,
+            lesson: lesson,
+            title: title,
             section: section,
             questionText: question.questionText,
             options: question.options,
@@ -88,7 +106,7 @@
         var flag = actionButton('⚑ Flag for review', 'Flag this question to review later');
 
         function refresh() {
-            var saved = stats.getQuestion(course, detail, question.questionText);
+            var saved = stats.getQuestion(course, lesson, question.questionText);
             var rating = saved ? saved.rating : null;
             var flagged = saved ? saved.flagged : false;
             up.setAttribute('aria-pressed', String(rating === 'up'));
@@ -98,15 +116,17 @@
         }
 
         function rate(value) {
-            var saved = stats.getQuestion(course, detail, question.questionText);
-            stats.setRating(snapshot(), saved && saved.rating === value ? null : value);   // click again to clear
+            var saved = stats.getQuestion(course, lesson, question.questionText);
+            var rating = saved && saved.rating === value ? null : value;   // click again to clear
+            stats.setRating(snapshot(), rating);
+            reportRating(question.questionText, rating);
             refresh();
         }
 
         up.addEventListener('click', function () { rate('up'); });
         down.addEventListener('click', function () { rate('down'); });
         flag.addEventListener('click', function () {
-            var saved = stats.getQuestion(course, detail, question.questionText);
+            var saved = stats.getQuestion(course, lesson, question.questionText);
             stats.setFlag(snapshot(), !(saved && saved.flagged));
             refresh();
         });
@@ -152,13 +172,13 @@
         showLoading();
         try {
             // site.postJson adds the CSRF token and throws Error(server message) on non-2xx.
-            var body = await site.postJson(apiUrl, { history: history });
+            // The server remembers the questions already asked (in the session), so none are sent.
+            var body = await site.postJson(apiUrl, {});
             if (!body || !body.questionText) {
                 showError('The server returned an unexpected response.');
                 return;
             }
             question = body;
-            history.push(body.questionText);
             renderQuestion();
         } catch (err) {
             console.error(err);
@@ -175,10 +195,10 @@
 
         stats.recordAnswer({
             course: course,
-            detail: detail,
+            lesson: lesson,
             correct: correct,
             newQuiz: !visitCounted,
-            questionId: stats.questionId(course, detail, question.questionText)
+            questionId: stats.questionId(course, lesson, question.questionText)
         });
         visitCounted = true;
         renderLessonStats();

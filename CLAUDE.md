@@ -2,7 +2,8 @@
 
 Personal PHP website hosting small apps ("modules"): a homepage, a scale
 randomizer, a drone/metronome, a tier list maker, a quiz generator, a
-data-driven resume page, a Markdown-backed blog, and a private admin portal. See `README.md` for setup and deployment.
+data-driven resume page, a Markdown-backed blog, and a private admin portal,
+with switchable colour themes. See `README.md` for setup and deployment.
 
 ## Stack
 
@@ -19,8 +20,9 @@ data-driven resume page, a Markdown-backed blog, and a private admin portal. See
 ## Layout
 
 - `public/`: web root. Only `index.php` (the front controller) and `assets/`.
-  - `assets/core/`: shared `site.css` (design tokens + components) and
-    `site.js` (nav toggle, `site.fetch`/`site.postJson` with CSRF, dialogs).
+  - `assets/core/`: shared `site.css` (design tokens + components),
+    `site.js` (nav toggle, `site.fetch`/`site.postJson` with CSRF, dialogs)
+    and `theme.js` (theme picker), plus `themes/<id>.css` (one per theme).
   - `assets/<module>/`: that module's CSS/JS (and vendored libraries).
 - `src/`: the core.
   - `bootstrap.php`: constants, autoloader, timezone, error handler.
@@ -30,16 +32,24 @@ data-driven resume page, a Markdown-backed blog, and a private admin portal. See
     with Range support), `View.php` (templates + shared layout),
     `Modules.php` (discovers `modules/*/module.php`), `Security.php` (session,
     headers/CSP, CSRF), `Db.php` (per-module SQLite + migrations),
-    `Upload.php` (content-sniffed uploads), `Mailer.php` (the one place
+    `Upload.php` (content-sniffed uploads), `Markdown.php` +
+    `Highlighter.php` (Markdown and code highlighting), `ClientIp.php` (real
+    visitor IP behind Cloudflare), `Consent.php` (the cookie banner's answer and
+    the visitor id cookie), `Mailer.php` (the one place
     email is sent: plain-text SMTP, e.g. Amazon SES, configured by `SMTP_HOST`,
     `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `MAIL_FROM`; the contact
     form also reads `MAIL_TO`), `ErrorHandler.php`, `Log.php`,
-    `HttpException.php`.
-  - `templates/layout.php` (the one page shell), `templates/error.php`.
+    `HttpException.php`, `Theme.php` (discovers themes, reads the
+    `barrven_theme` cookie).
+  - `templates/layout.php` (the one page shell, with the footer),
+    `templates/theme-picker.php` (the header's theme menu),
+    `templates/consent-banner.php` (cookie banner, every page except /admin),
+    `templates/error.php`.
   - `helpers.php`: `e()`, `url()`, `asset()`, `csrf_token()`, `csrf_field()`.
 - `modules/<name>/`: one folder per module (`home`, `projects`, `tierlist`, `drone`,
-  `randomizer`, `quiz`, `resume`, `blog`, `admin`). `modules/quiz` has its own
-  `CLAUDE.md`, `docs/` and `tests/run.php`; `modules/admin` has `tests/run.php`
+  `randomizer`, `quiz`, `resume`, `blog`, `admin`, `analytics`, `theme`). `modules/quiz` has its own
+  `CLAUDE.md`, `docs/`, `tests/run.php` and `bin/import-course.php` (loads courses from
+  `data/seed/`; run after every deploy); `modules/admin` has `tests/run.php`
   and `bin/create-admin.php`.
   - `module.php` returns its definition: title, description, nav, url,
     project flag, order, routes, redirects (format documented in
@@ -54,6 +64,27 @@ data-driven resume page, a Markdown-backed blog, and a private admin portal. See
   is password then 6-digit authenticator code, with lockout and replay protection.
   Every admin action starts with `Guard::require($role)` (fails closed) and
   writes `Audit::record()`. Tests: `php modules/admin/tests/run.php`.
+- Visitor stats (`modules/analytics`): `public/assets/core/visit.js` (loaded by
+  the layout on every page) beacons `POST /visit` on page open and on leave
+  (engaged time, scroll depth); `Collector` filters bots, admin paths and
+  signed-in admins, `Store` writes `analytics.sqlite`, `Report` reads it for the
+  dashboard (`modules/admin/views/stats.php`, charts in `Modules\Admin\StatsView`,
+  tooltips in `public/assets/admin/admin.js`). The same module serves
+  `POST /consent` (banner Accept/Reject; works without JS) and `GET /privacy`
+  (`views/privacy.php`, the privacy policy).
+  Consent rules (`Core\Consent`, cookies set by the server, 13 months, never
+  extended): only after "Accept" may a view carry the `barrven_vid` visitor id,
+  the IP address and the user agent (`views.consent = 1`; IP and user agent are
+  cleared after `Store::IP_RETAIN_DAYS`). Without consent a visitor is only an
+  HMAC of IP + user agent with a daily random salt that is deleted the next day
+  (`Store::salt`), and nothing personal is stored. Accepting adopts that day's
+  anonymous views (`Store::adopt`). Never store a full referrer URL. If the
+  site starts collecting anything new (ads, forms, third parties), update the
+  privacy policy and its date. Quiz thumbs up/down are kept here too
+  (`quiz_ratings`, one row per visitor and question, same visitor key via
+  `Store::visitorFor()`), posted by the quiz's `.../rating` endpoint after it checks
+  the question was served, and shown on the dashboard as "Quiz ratings".
+  Tests: `php modules/analytics/tests/run.php`.
 - Resume: content lives in `modules/resume/data/*.json`, read by
   `Modules\Resume\Content` (skills link to jobs/duties by id).
 - Older practice projects are static pages in `public/assets/older/`, linked
@@ -62,6 +93,30 @@ data-driven resume page, a Markdown-backed blog, and a private admin portal. See
   `date`, `summary`, `tags`, `draft`, `updated`), rendered by `Core\Markdown`
   (safe: raw HTML is escaped) and parsed by `Core\FrontMatter`. Only
   `Modules\Blog\PostStore` reads posts, so a CMS can swap the storage later.
+- Colour themes: every `public/assets/core/themes/<id>.css` is a theme. It
+  sets the palette tokens of the "Theme contract" (top of `core/site.css`)
+  under `:root[data-theme="<id>"]` and starts with a `Theme:` / `Scheme:` /
+  `Order:` header comment that `Core\Theme` reads; nothing else registers it.
+  `site.css` derives the rest (hover, header, overlay, glows, shadows, viz) with
+  `color-mix()`; a theme may override those too, and may add a few rules
+  scoped to its selector. The layout puts `data-theme`, `data-scheme`
+  (light|dark) and `data-theme-choice` on `<html>` from the `barrven_theme`
+  cookie (set by `POST /theme`, `modules/theme`) and loads only the needed
+  theme stylesheets. No cookie means "system": `core/theme.js` runs in `<head>`
+  (not deferred) and swaps `Theme::SYSTEM_DARK` for `SYSTEM_LIGHT` before first
+  paint when the device prefers light. The picker is a `<details>` form, so it
+  works without JS. `php tests/run.php` checks every theme sets the contract
+  and passes WCAG AA. Fixed colours that must not follow the theme: `--ink`
+  (text on silver, medals and tier colours), `--silver-gradient`, the tier
+  list's media viewer and lightbox, the QR code, sheet music paper and the
+  drone's piano keys. Scripts can listen for `barrven:theme` on `document`.
+- Code highlighting: `Core\Markdown` passes fenced blocks that name a language
+  to `Core\Highlighter` (server-side, no JS). It emits semantic classes
+  (`tok-keyword`, `tok-function`, `tok-type`, `tok-property`, ... plus `tok-def`
+  on definitions), never colours; the palette is each theme's `--syn-*`
+  tokens and the `.tok-*` rules in `core/site.css`. A language is a list of `[role, regex]`
+  rules plus a classify pass that reads neighbouring tokens. Unknown languages
+  fall back to escaped plain text. Core tests: `php tests/run.php`.
 - `storage/`: git-ignored, not web-accessible. `db/`, `uploads/<module>/`,
   `logs/` (`app.log`, `php-error.log`, per-module logs), `backups/`.
 - `deploy/apache-vhost.conf`: copy of the live vhost
@@ -91,7 +146,11 @@ data-driven resume page, a Markdown-backed blog, and a private admin portal. See
    'default'|'wide'|'app'])` so they get the shared header and styles.
 3. Put CSS/JS in `public/assets/<name>/`. Build on the tokens (`var(--surface)`,
    `var(--accent)`, ...) and components (`.btn`, `.card`, `.dialog`, `.field`,
-   `.alert`) in `core/site.css` rather than hard-coding colours.
+   `.alert`) in `core/site.css`. Never hard-code a colour: every page must work
+   in light and dark themes. Derive module colours from tokens (e.g.
+   `color-mix(in srgb, var(--accent) 20%, transparent)`, `var(--hover)`,
+   `var(--overlay)`), use `var(--on-accent)` for text on accent fills, and check
+   the page in at least Dark and Light from the header's theme menu.
 4. Data: `Db::module('<name>')` plus `migrations/001_*.sql`. Uploads:
    `Upload::store()` into `STORAGE_ROOT . '/uploads/<name>/...'`, served
    through a route that checks ownership via `Response::file()`.
@@ -103,6 +162,17 @@ data-driven resume page, a Markdown-backed blog, and a private admin portal. See
 - No inline `<script>` or `on*=""` attributes: the CSP is `script-src 'self'`.
   Pass data to JS with `data-*` attributes; wire events in the module's JS.
 - No third-party script CDNs; vendor libraries into `public/assets/<module>/vendor/`.
+- Cloudflare Turnstile (the one allowed third-party script): render widgets only
+  with `site.turnstile.render(box, options)` (it sets the widget's light/dark
+  `theme` from the site theme unless `options` names one) and
+  `site.turnstile.reset(box)` from
+  `core/site.js`, never by injecting `api.js` or setting its onload callback
+  yourself. The contact dialog is on every page, so a second loader would load
+  the script twice and steal the other widget's callback. A token is single-use:
+  run cheap checks before `Turnstile::verify()`, and for JSON forms throw them
+  with `['captcha' => 'unused']` so the client keeps its token.
+- Embed YouTube from `www.youtube-nocookie.com` (the only YouTube host the CSP
+  allows), so no third-party cookies are set before a visitor presses play.
 - Escape all output with `e()`. Use prepared statements only.
 - Every POST needs the CSRF token: `csrf_field()` in forms, `site.fetch()` /
   `site.postJson()` for fetch calls. Logout and other state changes are POST.

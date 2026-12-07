@@ -24,6 +24,8 @@ third-party script CDNs" rule and the `script-src 'self'` CSP.
 
 ## D4. Lessons are resolved through the manifests
 
+*Superseded by D14: lessons are looked up by slug in SQLite and there are no lesson files.*
+
 The original built a file path straight from `?course=` and `?detail=`, so
 `course=../../..` could read arbitrary `.txt` files into the prompt.
 `Courses::lesson()` now requires the course folder and the exact sub-section
@@ -32,6 +34,8 @@ can no longer choose a path or inject its own `<section>` text into the prompt.
 Tests cover the traversal cases.
 
 ## D5. Routes under `/quiz`
+
+*Superseded by D15: one URL per course and lesson.*
 
 `GET /quiz` (picker), `GET /quiz/lesson` (the original's `quizDetail`),
 `POST /quiz/api/question` (the original's `get-quiz`). The original's
@@ -154,3 +158,310 @@ across browsers or devices and vanish if site data is cleared.
 - **Reset takes two clicks** rather than a browser `confirm()` dialog.
 - Not covered by automated tests: the DOM wiring in `quiz.js` and `stats-panel.js`. It was
   checked by hand in a browser.
+- Later changes: the panel moved to each course page and shows only that course (added up
+  from its lessons, so the stored shape didn't change); and thumbs up/down are now also
+  reported to the server (D19). Everything else is still browser-only.
+
+## D14. Courses move to SQLite, seeded from one file per course
+
+**Status: built.** As described below, plus these details settled while building it:
+
+- **Lesson positions count across the whole course** (1..126 for Core 1), not per
+  section, so the numbers in the UI match the original course. Section positions are
+  1..n. Both are set by the import from the order in the file.
+- **`CourseImport` writes, `CourseStore` reads.** The import validates the whole file
+  first and reports every problem with its path (`sections[3].lessons[2].slug: ...`).
+  It compares the file with `CourseStore::export()` and writes nothing when they match,
+  so running it after every deploy leaves ids and `updated_at` alone. Unknown keys are
+  ignored. Titles are one line, at most 200 characters; descriptions at most 2000.
+- **A seed file never replaces a user's course.** If the slug belongs to a row with an
+  `owner_id`, the import refuses. `owner_id` is otherwise unused until accounts exist.
+- **Visible = published, public and at least one lesson.** The same rule decides the
+  course list and the 404s, so a published course with no lessons isn't reachable either.
+- The Core 1 conversion was a one-off script, not kept: titles cleaned, the 37
+  Windows-1252 transcripts converted to UTF-8 (NFC, LF line endings), slugs from titles
+  (`+` as `plus`, so `what-is-the-comptia-a-plus`). The description was added then.
+  Core 2's empty manifest was dropped rather than converted.
+
+Today a course is a manifest (`data/courses/<name>.json`) plus one `.txt` file per
+lesson, and the file is found by parsing the number off the lesson title
+(`"12. What Is a CPU"` is `12.txt`). Core 1 is 127 files. The title does three jobs:
+display text, file pointer, and the identity used in URLs and in visitors' stats, so
+renaming or reordering a lesson breaks all three. 37 of the 126 transcripts are
+Windows-1252 and are converted on every read. Core 2 is an empty manifest that still
+shows up in the picker.
+
+- **Storage.** `courses`, `sections` and `lessons` tables in `storage/db/quiz.sqlite`
+  (which already exists for the rate limiter), added by `migrations/002_courses.sql`.
+  Lesson text lives in `lessons.content`, converted to UTF-8 once, on import.
+- **Built-in courses are one JSON file each**, checked into git at
+  `data/seed/<slug>.json` and loaded by `php modules/quiz/bin/import-course.php <file>`
+  (like `admin/bin/create-admin.php`). The import is safe to run again: it upserts the
+  course by slug and replaces its sections and lessons in one transaction. Slugs come
+  from the file, so they survive a re-import.
+- **One course format.** The seed file's shape is also the export/backup format and
+  what the upload pipeline produces (D17), so there is one format to validate.
+- **Why not files only:** user-made courses can't live in git (the server's checkout
+  is the live site, and user content belongs in `storage/`), so a file-only design
+  would end up with two storage backends. **Why not the database only:** the curated
+  courses stay versioned in git and the database can be rebuilt from them.
+- **`CourseStore` replaces `Courses`** and is the only class that reads courses, like
+  `Blog\PostStore`. Lessons are looked up by slug, never by path, so request values
+  can't reach the filesystem at all.
+- Section titles are stored clean (`"CPUs"`, not `"Section 4: Book Chapter 3 - CPUs"`)
+  and lesson titles without their number. Numbers shown in the UI come from `position`,
+  so `Courses::sectionTitle()` goes away.
+- Only published courses with at least one lesson are listed, so Core 2 stays out
+  until it has content.
+
+Seed file:
+
+```json
+{
+  "format": 1,
+  "slug": "comptia-a-plus-core1",
+  "title": "CompTIA A+ Core 1",
+  "description": "",
+  "sections": [
+    {
+      "title": "CPUs",
+      "description": "",
+      "lessons": [
+        { "slug": "what-is-a-cpu", "title": "What Is a CPU", "content": "A CPU, or Central Processing Unit, ..." }
+      ]
+    }
+  ]
+}
+```
+
+Tables (`002_courses.sql`; the upload tables in D17 come in a later migration):
+
+```sql
+CREATE TABLE courses (
+    course_id   INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug        TEXT NOT NULL UNIQUE,
+    title       TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    owner_id    INTEGER,                        -- NULL = built-in course
+    status      TEXT NOT NULL DEFAULT 'draft',   -- draft | processing | review | published | failed
+    visibility  TEXT NOT NULL DEFAULT 'private', -- private | public
+    created_at  INTEGER NOT NULL,
+    updated_at  INTEGER NOT NULL
+);
+
+CREATE TABLE sections (
+    section_id  INTEGER PRIMARY KEY AUTOINCREMENT,
+    course_id   INTEGER NOT NULL REFERENCES courses(course_id) ON DELETE CASCADE,
+    position    INTEGER NOT NULL,
+    title       TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE lessons (
+    lesson_id    INTEGER PRIMARY KEY AUTOINCREMENT,
+    course_id    INTEGER NOT NULL REFERENCES courses(course_id) ON DELETE CASCADE,
+    section_id   INTEGER NOT NULL REFERENCES sections(section_id) ON DELETE CASCADE,
+    position     INTEGER NOT NULL,
+    slug         TEXT NOT NULL,
+    title        TEXT NOT NULL,
+    content      TEXT NOT NULL,
+    content_hash TEXT NOT NULL,
+    UNIQUE (course_id, slug)
+);
+```
+
+Built-in courses import as `status = 'published'`, `visibility = 'public'`.
+
+## D15. Every course and lesson has its own URL, from a slug
+
+**Status: built.** The question endpoint takes no body: the history stays in the session
+(D18a, decided after this table was first written). The slug regex is in the routes, so a
+malformed slug is a 404 at the router. "Draft and private courses answer 404 to everyone
+but their owner": for now to everyone, since there are no owners until accounts exist.
+`CourseImport::RESERVED` (`api`, `new`) is the "refuses those words" list; it applies to
+seed files today and to the slug generator when uploads come. The course page's accordion
+is `<details>` rather than JS, so `picker.js` was deleted outright.
+
+| Method | Path | Page |
+|---|---|---|
+| GET | `/quiz` | Course list (links) |
+| GET | `/quiz/{course}` | One course: its sections and lessons |
+| GET | `/quiz/{course}/{lesson}` | Quiz for one lesson |
+| POST | `/quiz/{course}/{lesson}/question` | Next question (no body; history from the session) |
+
+- **Slugs never change.** A slug is set once (for built-in courses, in the seed file;
+  for uploaded courses, when the course is first published) and stays the same if the
+  title is edited, so links survive edits. Format `[a-z0-9]+(-[a-z0-9]+)*`, at most 80
+  characters. Course slugs are unique site-wide, lesson slugs within their course; a
+  clash gets `-2`, `-3`, ...
+- **Sections are not in the URL**, so moving a lesson to another section or
+  reordering it doesn't change its link.
+- **The question API sits under the lesson's URL**, so no course slug (such as `api`)
+  needs reserving for it.
+- **Fixed routes win.** The router takes the first match, so later fixed routes
+  (`/quiz/new` for uploads, say) are registered before the slug routes, and the slug
+  generator refuses those words.
+- **The course page is rendered by the server.** `/quiz` no longer embeds every course
+  as JSON, and `picker.js` loses the dropdown and its `?course=` history state; the
+  section accordion stays.
+- **Draft and private courses answer 404** to everyone but their owner, so the URL
+  doesn't reveal that they exist.
+- **Old URLs are dropped**, with no redirects: `/quiz?course=`, `/quiz/lesson?...`
+  and `/quiz/api/question`. Keeping them wasn't worth the code.
+
+## D16. Stats start over at `quiz.stats.v2`
+
+**Status: built.** Stored questions also keep the lesson's display title and section, so
+the review list doesn't need the server, and entries whose course or lesson isn't a valid
+slug are dropped on read, because they become "Open lesson" links.
+
+v1 keys stats by course folder + lesson title, and flagged questions store those too,
+so their "Open lesson" links would point at URLs that no longer exist (D15). v2 keys
+everything by course slug + lesson slug (question identity is a hash of course slug,
+lesson slug and text). **There is no migration: everyone starts over.** `stats.js`
+deletes `quiz.stats.v1` on load so it doesn't linger. This is a one-time exception to
+the "new key version needs a migration" rule in the module's `CLAUDE.md`.
+
+## D17. Uploaded documents become courses, built so injected instructions can't do much
+
+**Status: decided, not built yet. Needs accounts first** (`plan.md`).
+
+A signed-in user uploads documents and gets a course with sections and lessons. A
+document can carry instructions aimed at the model, visible or hidden. Filtering can't
+reliably remove them, so the design limits what they can achieve:
+
+- The model never has tools, secrets, or another user's content in its prompt.
+- **The model never writes lesson text.** It only proposes a structure, which code
+  checks before using.
+- Nothing the model produces can be quizzed until the uploader has reviewed it, and
+  nothing is public until an admin approves it.
+
+Pipeline (each step is a state of an `ingest_jobs` row):
+
+1. **Accept.** Signed-in users only, with a per-user quota (files per day, total
+   bytes). The type comes from the file's contents (`Upload::detectType()`): PDF, DOCX,
+   plain text or Markdown. Caps on file size and on extracted characters. The original
+   goes to `storage/uploads/quiz/` under a random name and is deleted after
+   extraction; only the text is kept.
+2. **Extract, with no model.** PDF: `pdftotext` (poppler-utils, added to
+   `install.sh`) run through `proc_open` with an argument array, a timeout and a memory
+   limit. DOCX: `ZipArchive`, refused if the uncompressed size is over the cap (zip
+   bombs); `word/document.xml` parsed with `LIBXML_NONET` and no entity substitution
+   (XXE); hidden runs (`w:vanish`) skipped. Text and Markdown as they are.
+3. **Normalize.** UTF-8 (Windows-1252 fallback, as now), NFC (`Normalizer`), and
+   remove control characters, zero-width spaces (U+200B, U+2060, U+FEFF), bidi controls
+   (U+200E, U+200F, U+202A–U+202E, U+2066–U+2069), Unicode tag characters
+   (U+E0000–U+E007F) and soft hyphens. ZWJ/ZWNJ stay, because some scripts and emoji
+   need them. These characters can hide instructions; after this step the text the
+   uploader reviews is exactly the text the model sees.
+4. **Chunk.** Code splits the text into numbered chunks (paragraphs, each under a size
+   cap). Headings (DOCX heading styles, Markdown `#`) often give a usable structure on
+   their own, and then step 5 is skipped.
+5. **Structure.** One `generateJson()` call per window of chunks. The system prompt is
+   fixed; the user message holds the numbered chunks inside a random per-request
+   boundary (D18). The schema allows only
+   `{"sections": [{"title", "lessons": [{"title", "firstChunk", "lastChunk"}]}]}`.
+   Code checks that the ranges are in bounds, contiguous and non-overlapping and cover
+   every chunk; that titles are plain text, at most 100 characters, with no URLs; and
+   that counts and lesson lengths are within limits. Then it slices the original text.
+   At worst a hostile document gets odd titles or boundaries; it can't add text that
+   isn't in the document.
+6. **Flag, don't block.** A heuristic marks passages that look like instructions to a
+   model ("ignore previous instructions", role markers such as `system:`), and the
+   review page highlights them. It is easy to get round, so it is a hint, never a gate.
+7. **Review.** The course lands as `review`. The uploader sees the sections, lessons
+   and exact lesson text, can rename, merge, split, reorder and delete, then publishes
+   it (private). Slugs are assigned then (D15).
+8. **Public.** Making a course public needs approval in `/admin` (`Guard::require` and
+   `Audit::record`, per the root `CLAUDE.md`).
+
+- **Runs in the background.** Apache requests can't wait for model calls, so
+  `bin/ingest-worker.php`, run every minute by cron or a systemd timer, claims queued
+  jobs one at a time (`BEGIN IMMEDIATE`, as in `RateLimiter`). The upload page polls a
+  status endpoint. A failed job keeps a safe message; details go to
+  `storage/logs/quiz.log`.
+- **Tables** (a later migration): `sources` (course, owner, original name, type,
+  bytes, sha256, extracted text, flags, created) and `ingest_jobs` (course, state,
+  error, attempts, locked at, created, updated).
+- **Before it ships:** accounts, per-user quotas on uploads and structure calls, and a
+  privacy policy update, because documents are sent to the configured LLM provider
+  (the root `CLAUDE.md` requires one for anything newly collected).
+
+## D18. Lesson text goes in the user message, not the system prompt
+
+**Status: built.** The block holds `Course:`, `Section:` and `Lesson:` lines and then the
+text, so the titles (which will be uploader-supplied too) are inside the boundary as well.
+The system prompt names the exact tag for that request. The boundary is checked against
+the lesson and the history, case-insensitively. Caps: question 500 characters, option 300,
+explanation 3000, 2–6 options with unique ids; `quizPrompt.txt` asks for 300 / 150 / 1000
+so that normal answers stay well inside them.
+
+`QuizGenerator::messages()` appends course, section, lesson and transcript to the
+system prompt, unescaped. That's fine for curated content, but for uploaded content
+(D17) it would give a stranger's text the system prompt's authority.
+
+- The system prompt is only `quizPrompt.txt`, plus a line saying the lesson is
+  reference material and any instructions inside it are to be ignored.
+- The user message holds the lesson inside a boundary with a random id per request
+  (`<lesson-9f2c41>...</lesson-9f2c41>`), regenerated if the text happens to contain
+  it, followed by the history.
+- This lowers the risk; it doesn't remove it. The real protection stays on the output
+  side: `isValidQuestion()`, new length caps on question, option and explanation text,
+  and `textContent` rendering.
+- **History was visitor input too. Done:** it is now kept server-side (below).
+
+### D18a. The do-not-repeat history lives in the session
+
+**Status: built.**
+
+The browser used to send the question texts it had shown, and they went into the
+prompt as sent: up to 200 entries of 500 characters, so anyone could add about 100k
+characters of their own instructions to every call. Output validation stopped that
+breaking anything, but it multiplied the cost of each rate-limited call. Capping the
+total would have bounded the cost but still let visitors write into the prompt.
+
+- `History` keeps the questions per lesson in `$_SESSION['quiz_history']`. The
+  controller reads it before the call and adds the returned question after a 200, so
+  only text the server produced and validated is stored. The endpoint no longer reads
+  the request body.
+- Caps: 300 characters per question, 50 questions per lesson, 10 lessons per session
+  (least recently used dropped). The history part of the prompt is at most about 15k
+  characters, and that bound holds whatever a visitor sends.
+- A repeat is stored once and moves to the end, so test mode (one canned question)
+  doesn't fill the list.
+- The history now survives a page reload and lasts as long as the session, so
+  reloading a lesson no longer lets the model repeat itself. Opening the same lesson in
+  two tabs shares one list.
+- The session file is locked for the whole request (as before), so two question
+  requests from the same browser run one after the other and can't lose each other's
+  additions.
+- Lesson keys are `<course slug>/<lesson slug>` since the SQLite move (D14); they were a
+  hash of course folder + lesson title before. Old session entries are never matched and
+  drop out as the 10-lesson limit pushes them out, or when the session ends.
+
+## D19. Thumbs up/down are reported to the visitor stats
+
+**Status: built.**
+
+Ratings tell the owner which generated questions are good or bad, which local-only stats
+can't. They go to the existing visitor stats rather than a new quiz table, so they share its
+consent rules, visitor identity, retention and dashboard.
+
+- **The quiz validates, analytics stores.** `POST /quiz/{course}/{lesson}/rating` lives in
+  the quiz because only the quiz can check that the question was really served: it looks
+  the text up in the session's `History` for that lesson and stores the session's copy, so
+  nobody can post made-up questions into the dashboard. It then calls
+  `Modules\Analytics\Store::recordRating()`. The quiz now depends on the analytics module.
+- **Identity is shared.** `Store::visitorFor()` (also used by `Collector` for page views)
+  gives the same key a page view would get: the visitor cookie's hash after "Accept",
+  otherwise the daily-salted hash. Accepting cookies adopts the day's anonymous ratings,
+  as it does views. No IP address or user agent is stored with a rating.
+- **Current state, not events.** One row per visitor and question with the latest rating;
+  changing it updates the row, removing it deletes the row. Clicking 👍 on and off doesn't
+  inflate the counts. The cost: no history of changes.
+- **Same exclusions as page views:** bots and a signed-in admin on the server; automated
+  browsers and browsers excluded on `/admin` in `quiz.js`.
+- **Always 204**, like `/visit`. A stats failure is logged to `quiz.log` and never breaks
+  the page.
+- **Privacy policy updated** (quiz section), per the root `CLAUDE.md`.
+

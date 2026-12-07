@@ -7,9 +7,9 @@
     var successEl = form.querySelector('[data-form-success]');
     var submitBtn = form.querySelector('button[type="submit"]');
     var captchaEl = document.getElementById('contactCaptcha');
-    var widgetId = null;
-    var captchaRequested = false;
-    var token = '';
+    var token = '';         // the widget's current, unsent token
+    var stale = false;      // a token was used: get a new one when it's next needed
+    var submitting = false;
 
     function showError(message) {
         errorEl.textContent = message;
@@ -17,34 +17,35 @@
     }
 
     // Cloudflare Turnstile is loaded only when the dialog is first opened.
-    // Guard on the request, not on widgetId: widgetId is only set once the
-    // script has loaded, so reopening the dialog before then would inject
-    // api.js a second time and render a second widget into the same box.
+    // site.turnstile loads api.js once per page and renders this box once,
+    // however often the dialog is opened, and shares the script with the tier
+    // list sign-in widget on those pages.
     function loadCaptcha() {
-        if (captchaRequested || !captchaEl.dataset.sitekey) return;
-        captchaRequested = true;
-        window.onTurnstileLoad = function () {
-            widgetId = turnstile.render(captchaEl, {
-                sitekey: captchaEl.dataset.sitekey,
-                callback: function (t) { token = t; },
-                'expired-callback': function () { token = ''; },
-                'error-callback': function () { token = ''; }
-            });
-        };
-        var script = document.createElement('script');
-        script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad';
-        script.async = true;
-        // If it fails (offline, blocked), let the next open try again.
-        script.onerror = function () {
-            script.remove();
-            captchaRequested = false;
-        };
-        document.head.appendChild(script);
+        if (!captchaEl.dataset.sitekey) return;
+        site.turnstile.render(captchaEl, {
+            sitekey: captchaEl.dataset.sitekey,
+            callback: function (t) { token = t; stale = false; },
+            'expired-callback': function () { token = ''; },
+            'error-callback': function () { token = ''; }
+        }).catch(function () { /* offline or blocked: the next open tries again */ });
     }
 
-    function resetCaptcha() {
+    // A token is single-use. Once one has been used, ask for a new one only
+    // when the visitor is about to need it (the dialog opens again, or they
+    // start typing another message), not straight after a send that may well
+    // be their last.
+    function refreshCaptcha() {
+        if (!stale) return;
+        stale = false;
         token = '';
-        if (widgetId !== null) turnstile.reset(widgetId);
+        site.turnstile.reset(captchaEl);
+    }
+
+    // The server has verified (and so used up) this token.
+    function used(sent) {
+        if (token !== sent) return; // the widget has already replaced it
+        token = '';
+        stale = true;
     }
 
     // Any [data-contact-open] button (nav bar, home page) opens the dialog.
@@ -54,10 +55,14 @@
         successEl.hidden = true;
         site.dialog.open(overlay);
         loadCaptcha();
+        refreshCaptcha();
     });
+
+    form.addEventListener('input', refreshCaptcha);
 
     form.addEventListener('submit', async function (event) {
         event.preventDefault();
+        if (submitting) return; // one request at a time: never send a token twice
         errorEl.hidden = true;
         successEl.hidden = true;
 
@@ -66,21 +71,32 @@
             return;
         }
 
+        submitting = true;
         submitBtn.disabled = true;
 
+        var sent = token;
         var data = {};
         new FormData(form).forEach(function (value, key) { data[key] = value; });
-        data.turnstile = token;
+        data.turnstile = sent;
 
         try {
             await site.postJson(form.dataset.url, data);
             form.reset();
             successEl.hidden = false;
+            used(sent);
         } catch (err) {
             showError(err.message);
+            // The server refuses bad input, the hourly limit and a missing
+            // mail setup before it checks the token, and says so: the token is
+            // still good, so the visitor can fix the form and resend without
+            // another check. Otherwise it may have been used: get a new one now,
+            // since they're still here and likely to retry.
+            if (!(err.data && err.data.captcha === 'unused')) {
+                used(sent);
+                refreshCaptcha();
+            }
         } finally {
-            // A token is single-use, so always get a fresh one.
-            resetCaptcha();
+            submitting = false;
             submitBtn.disabled = false;
         }
     });

@@ -18,12 +18,21 @@ namespace Core;
  * rules, links, images, <autolinks>, bare URLs, hard line breaks and
  * backslash escapes.
  *
+ * Fenced code blocks that name a language go through the code highlighter
+ * (Core\Highlighter by default), which adds semantic tok-* spans. Languages it
+ * doesn't know, and blocks with no language, stay plain escaped text. Pass
+ * null to turn highlighting off.
+ *
  *   $md = new Markdown();
  *   $html = $md->convert($source);
  *   $md->headings();   // [['level' => 2, 'id' => 'intro', 'text' => 'Intro'], ...]
  */
 final class Markdown
 {
+    public function __construct(private readonly ?Highlighter $highlighter = new Highlighter())
+    {
+    }
+
     /** @var list<array{level:int,id:string,text:string}> */
     private array $headings = [];
 
@@ -54,7 +63,7 @@ final class Markdown
     /** Plain text of some Markdown, for excerpts and search. */
     public static function plainText(string $markdown): string
     {
-        $html = (new self())->convert($markdown);
+        $html = (new self(null))->convert($markdown); // no highlighting: the tags are stripped anyway
         $text = html_entity_decode(strip_tags(str_replace(['</p>', '</li>', '<br>'], ' ', $html)), ENT_QUOTES, 'UTF-8');
 
         return trim((string) preg_replace('/\s+/', ' ', $text));
@@ -168,7 +177,9 @@ final class Markdown
 
     private function codeBlock(string $code, string $lang): string
     {
-        $escaped = htmlspecialchars($code, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        // The highlighter escapes all source text itself; null means "unknown language".
+        $highlighted = $lang === '' ? null : $this->highlighter?->highlight($code, $lang);
+        $escaped = $highlighted ?? htmlspecialchars($code, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
         if ($lang === '') {
             return "<pre><code>$escaped</code></pre>\n";

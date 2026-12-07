@@ -14,8 +14,9 @@ security rules for contributors live in [`CLAUDE.md`](CLAUDE.md).
 | Scale Randomizer | `/randomizer` | Shows four scales at a time to play from memory, with suggested articulations and a matching arpeggio. Renders notation with a vendored copy of [OpenSheetMusicDisplay](https://opensheetmusicdisplay.org/). Progress and "problem" scales are kept in `localStorage`. |
 | Infini Quiz | `/quiz` | Pick a course and lesson and get generated multiple-choice questions with explanations. Questions come from an LLM (OpenAI or Anthropic) using the lesson transcript; needs `QUIZ_API_KEY` (or `QUIZ_MODE=test` for a canned question). See `modules/quiz/README.md`. |
 | Resume | `/resume` | Resume page driven by JSON in `modules/resume/data/` (`experience.json`, `skills.json`), with a skills UI linking skills to jobs and duties. |
-| Blog | `/blog`, `/blog/<slug>` | Markdown posts in `modules/blog/posts/<slug>.md` with front matter (`title`, `date`, `summary`, `tags`, `draft`, `updated`), rendered by a built-in safe Markdown parser. Drafts are hidden. |
-| Admin | `/admin` | Private admin portal, not linked from the nav or `/projects`. Separate accounts from the tier list, password plus authenticator-app (TOTP) sign-in. Currently a dashboard with recent activity; log viewer, user management and CMS are planned. See [Admin portal](#admin-portal). |
+| Blog | `/blog`, `/blog/<slug>` | Markdown posts in `modules/blog/posts/<slug>.md` with front matter (`title`, `date`, `summary`, `tags`, `draft`, `updated`), rendered by a built-in safe Markdown parser, with fenced code highlighted on the server (`Core\Highlighter`; tests: `php tests/run.php`). Drafts are hidden. |
+| Admin | `/admin` | Private admin portal, not linked from the nav or `/projects`. Separate accounts from the tier list, password plus authenticator-app (TOTP) sign-in. The dashboard shows visitor stats and recent admin activity; log viewer, user management and CMS are planned. See [Admin portal](#admin-portal). |
+| Visitor stats | `POST /visit`, `POST /consent`, `/privacy` | First-party page-view counting (`modules/analytics`, beacon `public/assets/core/visit.js`) with a cookie banner and privacy policy, shown on the admin dashboard. See [Visitor stats](#visitor-stats). |
 
 ## Stack
 
@@ -31,7 +32,8 @@ security rules for contributors live in [`CLAUDE.md`](CLAUDE.md).
 
 ```
 public/             Web root: index.php (front controller) and assets/
-  assets/core/      Shared site.css (design tokens, components) and site.js
+  assets/core/      Shared site.css (design tokens, components), site.js, theme.js
+  assets/core/themes/  One CSS file per colour theme (palette tokens only)
   assets/<module>/  Per-module CSS/JS (and vendored libraries)
 src/                Core: bootstrap, config, helpers, Core\* classes, templates
 modules/<name>/     module.php (routes, nav), controllers, views/, migrations/, data/
@@ -45,6 +47,27 @@ Every request goes through `public/index.php` -> `Core\App::run()`, which
 starts the session, sends security headers, checks CSRF on POSTs, loads every
 `modules/*/module.php` and dispatches the route. See `src/Core/Modules.php`
 for the module definition format and `CLAUDE.md` for how to add one.
+
+## Colour themes
+
+Visitors pick a theme from the sun/moon button in the header; with no choice
+the site follows the device's light/dark setting. A theme is one file,
+`public/assets/core/themes/<id>.css`, that sets the palette tokens listed in
+the "Theme contract" at the top of `public/assets/core/site.css`:
+
+```css
+/* Theme: Forest
+   Scheme: dark
+   Order: 70 */
+:root[data-theme="forest"] {
+    color-scheme: dark;
+    --bg: #0f1a14;
+    /* ...every token in the contract... */
+}
+```
+
+Drop the file in and it appears in the picker; `php tests/run.php` checks it
+sets every token and that its text colours pass WCAG AA contrast.
 
 ## Running locally
 
@@ -77,7 +100,8 @@ php -S localhost:8000 -t public dev-server.php
    `QUIZ_MODEL`, `QUIZ_API_KEY` and `QUIZ_LIMIT_PER_HOUR` / `QUIZ_LIMIT_PER_DAY` (rate limits, default
    30 per visitor per hour and 300 per day overall) and `QUIZ_MODE=test` (serve a
    canned question without calling an LLM).
-   Live mode spends API credits.
+   Live mode spends API credits. Load the quiz's courses once with
+   `php modules/quiz/bin/import-course.php modules/quiz/data/seed/*.json`.
 
 ## Admin portal
 
@@ -106,6 +130,36 @@ Then sign in at `/admin`.
   `storage/logs/admin.log`.
 - Tests: `php modules/admin/tests/run.php`.
 
+### Visitor stats
+
+The dashboard (`/admin`, ranges today / 7 / 30 / 90 days / 12 months) shows
+unique visitors, pageviews, visits, returning visitors, pages per visit, bounce
+rate, time on page, visit length, people active now, the share of visits that
+accepted cookies, a daily chart, top and landing pages, recent visits (with IP
+address and the pages viewed, for visitors who accepted cookies), traffic
+sources (search, social, AI assistants, other sites, `utm_` campaigns),
+countries, devices, browsers, operating systems, languages and time of day.
+
+How it works: `public/assets/core/visit.js` (on every page via the layout) sends
+a beacon to `POST /visit` when a page opens, and again with the time the page
+was visible and in use and how far it was scrolled when the visitor leaves.
+
+- A cookie banner (every page; "Cookie settings" in the footer reopens it)
+  asks for consent. **Accept**: a 13-month `barrven_vid` cookie recognises
+  returning visitors, and the IP address and user agent are stored with each
+  view (cleared after 13 months). **Reject or no answer**: no cookie and no IP
+  stored; the visitor is a hash of IP + user agent keyed with a random salt
+  that is replaced every day and then deleted, so they count once per day.
+- The privacy policy is at `/privacy` (`modules/analytics/views/privacy.php`).
+  Update it, and its date, whenever the site collects something new (for
+  example when ads are added).
+- Not counted: bots, automated browsers, error pages, `/admin`, a signed-in
+  admin, and any browser excluded with the button on the dashboard.
+- Countries come from Cloudflare's `CF-IPCountry` header (only believed when the
+  request came through Cloudflare). Raw rows are kept for two years in
+  `storage/db/analytics.sqlite`.
+- Tests: `php modules/analytics/tests/run.php`.
+
 On a new server, create your admin with the CLI right after deploying: until you
 do, `/admin` is only a sign-in page with no accounts behind it.
 
@@ -132,6 +186,13 @@ key (checks they match) and enables HTTPS on :443; without them it serves HTTP
 only, for Cloudflare "Flexible" SSL. `deploy/apache-vhost.conf` is a copy of
 the live vhost; keep it in sync. On the live server the working tree is the
 site, so edits go live immediately.
+
+After each deploy, load the quiz's built-in courses (safe to re-run; it writes nothing
+when they haven't changed). Run it as the web user so a new database belongs to Apache:
+
+```
+cd /var/www/barrven.com && sudo -u www-data php modules/quiz/bin/import-course.php modules/quiz/data/seed/*.json
+```
 
 ## Notes
 

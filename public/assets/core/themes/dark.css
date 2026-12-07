@@ -1,0 +1,36 @@
+/* Theme: Dark
+   Scheme: dark
+   Order: 10
+   The original barrven palette: near-black blue with a cyan to violet accent. */
+:root[data-theme="dark"] {
+    color-scheme: dark;
+
+    --bg: #0b0d12;
+    --surface: #12151c;
+    --surface-2: #1a1e28;
+    --border: #232832;
+    --text: #e8eaf0;
+    --text-dim: #9aa1b0;
+    --accent: #6ee7ff;
+    --accent-2: #a78bfa;
+    --accent-3: #f472b6;
+    --on-accent: #0b0d12;
+    --success: #40c057;
+    --danger: #f87171;
+    --danger-strong: #e5484d;
+
+    --bg-glow-1: #1c2130;
+    --bg-glow-2: #201a33;
+    --viz-1: #16a9c9;
+    --viz-2: #8a6cf2;
+
+    --syn-string: #a6e3a1;
+    --syn-number: #fdba74;       /* numbers and constants */
+    --syn-type: #fde68a;         /* types, classes, builtins, CSS selectors */
+    --syn-variable: #fca5a5;     /* variables, HTML tags */
+    --syn-property: #a5c8ff;     /* properties, CSS properties */
+    --syn-regex: #f9a8d4;
+    --syn-meta: #c4b5fd;         /* <?php, #[Attributes], @decorators */
+    --syn-operator: #b4e9f5;
+    --syn-comment: #7f8899;
+}

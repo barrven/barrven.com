@@ -47,13 +47,13 @@
     background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-pill);
     padding: .3rem .8rem; font-size: .9rem;
 }
-/* Level colour: solid fills sampled along the site gradient, cyan (high) to violet to pink (low). */
+/* Level colour: solid fills sampled along the theme's accents, --accent (high) to --accent-2 to --accent-3 (low). */
 .resume {
     --lvl-5: var(--accent);
     --lvl-4: color-mix(in srgb, var(--accent) 60%, var(--accent-2));
     --lvl-3: var(--accent-2);
-    --lvl-2: color-mix(in srgb, var(--accent-2) 55%, #f472b6);
-    --lvl-1: #f472b6;
+    --lvl-2: color-mix(in srgb, var(--accent-2) 55%, var(--accent-3));
+    --lvl-1: var(--accent-3);
 }
 /* Colour key: vertical bar left of the pills, stretching to the list's height. */
 .skill-body { display: flex; gap: .9rem; align-items: stretch; }

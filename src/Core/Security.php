@@ -7,7 +7,7 @@ namespace Core;
 /** Session hardening, security headers and CSRF protection for every request. */
 final class Security
 {
-    private const SESSION_NAME = 'barrven_sid';
+    public const SESSION_NAME = 'barrven_sid'; // named in the privacy policy
 
     public static function startSession(): void
     {
@@ -45,7 +45,8 @@ final class Security
 
         // Scripts only from this site: no inline <script>, no inline event
         // handlers, no third-party CDNs (the one exception is Cloudflare
-        // Turnstile, used by the contact form). Inline styles stay allowed because
+        // Turnstile, used by the contact form and the tier list sign-in forms,
+        // loaded only through site.turnstile in core/site.js). Inline styles stay allowed because
         // the sheet-music renderer and several views set element styles.
         $csp = implode('; ', [
             "default-src 'self'",
@@ -54,7 +55,7 @@ final class Security
             "img-src 'self' data: blob:",
             "media-src 'self' blob:",
             "font-src 'self'",
-            "frame-src https://www.youtube.com https://challenges.cloudflare.com",
+            "frame-src https://www.youtube-nocookie.com https://challenges.cloudflare.com",
             "connect-src 'self'",
             "object-src 'none'",
             "base-uri 'self'",
