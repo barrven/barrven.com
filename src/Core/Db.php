@@ -29,11 +29,16 @@ final class Db
             throw new \InvalidArgumentException("Invalid module name: $module");
         }
 
-        $pdo = new PDO('sqlite:' . STORAGE_ROOT . '/db/' . $module . '.sqlite', null, null, [
+        $file = STORAGE_ROOT . '/db/' . $module . '.sqlite';
+        $pdo = new PDO('sqlite:' . $file, null, null, [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             PDO::ATTR_EMULATE_PREPARES => false,
         ]);
+        // Password hashes and TOTP secrets live in these files: owner only.
+        if (is_file($file) && (fileperms($file) & 0077) !== 0) {
+            @chmod($file, 0640);
+        }
         $pdo->exec('PRAGMA foreign_keys = ON');
         $pdo->exec('PRAGMA busy_timeout = 5000');
 

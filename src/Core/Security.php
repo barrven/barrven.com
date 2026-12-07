@@ -72,7 +72,7 @@ final class Security
         header('Cross-Origin-Opener-Policy: same-origin');
 
         if (Request::isHttps()) {
-            header('Strict-Transport-Security: max-age=31536000');
+            header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
         }
     }
 

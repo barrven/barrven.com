@@ -103,7 +103,8 @@ final class Collector
             return null; // the browser sends location.pathname; anything else is junk
         }
         $path = self::clean(rawurldecode(explode('?', strtok($raw, '#') ?: '/', 2)[0]), 200);
-        if (!str_starts_with($path, '/')) {
+        // Browsers read "/\host" as "//host", and the dashboard links every path.
+        if (!str_starts_with($path, '/') || str_starts_with($path, '//') || str_contains($path, '\\')) {
             return null;
         }
         $path = $path === '/' ? '/' : rtrim($path, '/');

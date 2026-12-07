@@ -81,6 +81,7 @@ check('paths are decoded and tidied', Collector::path('/blog/hello%20world/') ==
 check('admin pages and the beacon itself are never counted', Collector::path('/admin') === null && Collector::path('/admin/login') === null && Collector::path('/visit') === null);
 check('"/administrator" is not mistaken for /admin', Collector::path('/administrator') === '/administrator');
 check('invalid paths are refused', Collector::path('https://evil.example/x') === null && Collector::path('blog') === null && Collector::path('') === null);
+check('backslash paths are refused', Collector::path('/\\evil.example') === null && Collector::path('/%5Cevil.example') === null && Collector::path('/a%5Cb') === null && Collector::path('//evil.example') === null);
 check('control characters are stripped', Collector::path("/a\nb") === '/a b');
 check('title loses the site-name suffix', Collector::title('Hello, world · ' . APP_NAME) === 'Hello, world');
 check('language is the primary subtag', Collector::language('en-CA,en;q=0.9,fr;q=0.8') === 'en' && Collector::language('') === '');
