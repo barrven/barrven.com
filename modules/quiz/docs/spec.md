@@ -145,7 +145,8 @@ migrated; it is deleted on load (D16).
   dropped first; flagged ones never are).
 - **Lesson page:** a line "This lesson: N answered · C correct (P%)".
 - **Course page:** a stats panel (Quizzes, Answered, Correct, Good, Bad, Flagged) for that
-  course only, added up from its lessons, that appears once there is anything to show; a
+  course only, added up from its lessons, that appears once there is anything to show (when
+  something is flagged, the Flagged box is a link that scrolls down to the list); a
   "Flagged for review" list of that course's flagged questions (expand a question for the
   options, correct answer and explanation; Unflag; Open lesson); and "Reset stats", which
   erases that course's counts, ratings and flags and leaves other courses alone (two

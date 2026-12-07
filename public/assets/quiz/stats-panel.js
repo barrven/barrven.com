@@ -18,8 +18,10 @@
         return node;
     }
 
-    function tile(label, value) {
-        var t = el('div', 'quiz-stat');
+    // A box in the stats panel. With href it is a link (the Flagged box jumps to the review list).
+    function tile(label, value, href) {
+        var t = el(href ? 'a' : 'div', 'quiz-stat');
+        if (href) { t.href = href; }
         t.appendChild(el('div', 'quiz-stat-value', String(value)));
         t.appendChild(el('div', 'quiz-stat-label', label));
         return t;
@@ -37,7 +39,7 @@
         grid.appendChild(tile('Correct', s.answered ? s.correct + ' (' + s.percent + '%)' : '0'));
         grid.appendChild(tile('👍 Good', s.up));
         grid.appendChild(tile('👎 Bad', s.down));
-        grid.appendChild(tile('⚑ Flagged', s.flagged));
+        grid.appendChild(s.flagged > 0 ? tile('⚑ Flagged ↓', s.flagged, '#reviewList') : tile('⚑ Flagged', 0));
     }
 
     // course and lesson are slugs (stats.js drops entries with anything else), so this stays under /quiz/.

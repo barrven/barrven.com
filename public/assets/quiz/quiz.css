@@ -144,6 +144,11 @@ details[open] > .section-button .icon { transform: rotate(180deg); }
 .quiz-stat-value { font-size: 1.4rem; font-weight: 700; }
 .quiz-stat-label { color: var(--text-dim); font-size: .8rem; }
 
+/* The Flagged box links to the review list further down. */
+a.quiz-stat { display: block; color: var(--text); text-decoration: none; transition: border-color .15s ease; }
+a.quiz-stat:hover { border-color: var(--accent); }
+a.quiz-stat .quiz-stat-label { color: var(--accent); }
+
 .quiz-stats-note { margin: 10px 0 0; font-size: .85rem; }
 
 .quiz-link-button {
@@ -179,7 +184,7 @@ details[open] > .section-button .icon { transform: rotate(180deg); }
     color: var(--on-accent);
 }
 
-.quiz-review { margin-top: 40px; }
+.quiz-review { margin-top: 40px; scroll-margin-top: calc(var(--header-h) + 16px); }   /* clear the sticky header */
 
 .review-item { margin-bottom: 12px; padding: 14px 18px; }
 .review-question { font-weight: 600; cursor: pointer; }
