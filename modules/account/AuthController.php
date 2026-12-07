@@ -153,7 +153,7 @@ final class AuthController
         if ($this->store->findUserByName($username) !== null) {
             return $this->fail('registerForm', 'That username is already taken.', $username, $email);
         }
-        if ($this->store->findUserByEmail($email) !== null) {
+        if ($this->store->emailTaken($email)) {
             return $this->fail('registerForm', 'An account with that email already exists. Try logging in or resetting your password.', $username, $email);
         }
         $lastSent = $this->store->lastCodeSentTo($email);
@@ -234,7 +234,7 @@ final class AuthController
             AuditLog::info("New account created: '" . AuditLog::clean($username) . "' (user $userId)");
         } catch (\PDOException $e) {
             // Someone else finished signing up with the same username or email first.
-            if ($this->store->findUserByEmail($email) !== null) {
+            if ($this->store->emailTaken($email)) {
                 return $this->restartSignup('An account with that email already exists. Try logging in or resetting your password.', $username, $email);
             }
             if ($this->store->findUserByName($username) !== null) {

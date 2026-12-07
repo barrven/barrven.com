@@ -22,6 +22,7 @@ final class Store
     {
         if ($db !== null) {
             $this->db = $db;
+            $this->fillEmailKeys();
             return;
         }
 
@@ -30,6 +31,66 @@ final class Store
             $legacy = STORAGE_ROOT . '/db/tierlist.sqlite';
             $this->importLegacyUsers(is_file($legacy) ? Db::module('tierlist') : null);
         }
+        $this->fillEmailKeys();
+    }
+
+    /**
+     * The address reduced to what decides the inbox, for "is this email taken?":
+     * lower case, any "+tag" dropped from the part before the @, and for Gmail
+     * the dots dropped too (googlemail.com is the same as gmail.com).
+     */
+    public static function emailKey(string $email): string
+    {
+        $email = strtolower(trim($email));
+        $at = strrpos($email, '@');
+        if ($at === false) {
+            return $email;
+        }
+
+        $local = substr($email, 0, $at);
+        $domain = substr($email, $at + 1);
+        $plus = strpos($local, '+');
+        if ($plus !== false && $plus > 0) {
+            $local = substr($local, 0, $plus);
+        }
+        if ($domain === 'googlemail.com') {
+            $domain = 'gmail.com';
+        }
+        if ($domain === 'gmail.com') {
+            $local = str_replace('.', '', $local);
+        }
+
+        return $local . '@' . $domain;
+    }
+
+    /**
+     * Gives every account without one an email_key (accounts from before the
+     * column, and imported ones). If an older account already holds the same
+     * key the later one is left without, so it keeps working but blocks nothing.
+     */
+    private function fillEmailKeys(): void
+    {
+        $rows = $this->db->query('SELECT user_id, email FROM users WHERE email IS NOT NULL AND email_key IS NULL ORDER BY user_id')
+            ->fetchAll(PDO::FETCH_ASSOC);
+        $update = $this->db->prepare('UPDATE users SET email_key = :key WHERE user_id = :id');
+        foreach ($rows as $row) {
+            $update->bindValue(':key', self::emailKey((string) $row['email']));
+            $update->bindValue(':id', (int) $row['user_id'], PDO::PARAM_INT);
+            try {
+                $update->execute();
+            } catch (\PDOException) {
+                // Another account has this key already: see above.
+            }
+        }
+    }
+
+    /** True when an account already uses this address or an alias of it. */
+    public function emailTaken(string $email): bool
+    {
+        $stmt = $this->db->prepare('SELECT 1 FROM users WHERE email = ? OR email_key = ? LIMIT 1');
+        $stmt->execute([strtolower($email), self::emailKey($email)]);
+
+        return $stmt->fetchColumn() !== false;
     }
 
     // ---- Users ----
@@ -64,9 +125,9 @@ final class Store
     public function createUser(string $username, string $email, string $passwordHash): int
     {
         $stmt = $this->db->prepare(
-            'INSERT INTO users (username, email, password_hash, email_verified_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP)'
+            'INSERT INTO users (username, email, email_key, password_hash, email_verified_at) VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)'
         );
-        $stmt->execute([$username, strtolower($email), $passwordHash]);
+        $stmt->execute([$username, strtolower($email), self::emailKey($email), $passwordHash]);
 
         return (int) $this->db->lastInsertId();
     }

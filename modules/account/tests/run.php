@@ -44,7 +44,7 @@ function memoryDb(string ...$migrations): PDO
 
 function accountDb(): PDO
 {
-    return memoryDb(dirname(__DIR__) . '/migrations/001_accounts.sql');
+    return memoryDb(dirname(__DIR__) . '/migrations/001_accounts.sql', dirname(__DIR__) . '/migrations/002_email_key.sql');
 }
 
 function location(Response $response): string
@@ -142,6 +142,26 @@ check('a password-less account with the highest id still keeps its id and name t
 check('an imported password-less account has no email or password to log in with', $store2->findUserByName('ghost')['password_hash'] === null);
 $empty = new Store(accountDb());
 check('no tier list database: nothing to copy, still marked done', $empty->importLegacyUsers(null) === 0 && $empty->imported(Store::LEGACY_IMPORT));
+
+echo "Store: email aliases\n";
+check('+tag is dropped', Store::emailKey('Me+shop@Example.com') === 'me@example.com');
+check('gmail dots and googlemail are folded', Store::emailKey('m.e+x@googlemail.com') === 'me@gmail.com');
+check('dots count on other domains', Store::emailKey('m.e@example.com') === 'm.e@example.com');
+$aliasStore = new Store(accountDb());
+$aliasStore->createUser('alias1', 'jo.hn@gmail.com', 'h');
+check('a +tag alias is taken', $aliasStore->emailTaken('john+2@gmail.com'));
+check('a dotted alias is taken', $aliasStore->emailTaken('j.o.h.n@googlemail.com'));
+check('a different address is free', !$aliasStore->emailTaken('jane@gmail.com'));
+try {
+    $aliasStore->createUser('alias2', 'john+x@gmail.com', 'h');
+    check('an alias cannot create a second account', false);
+} catch (PDOException) {
+    check('an alias cannot create a second account', true);
+}
+$legacyDb = accountDb();
+$legacyDb->exec("INSERT INTO users (username, email, password_hash) VALUES ('a', 'x@example.com', 'h'), ('b', 'x+1@example.com', 'h')");
+$legacyStore = new Store($legacyDb);
+check('existing accounts get keys; a colliding later one is left without', (int) $legacyDb->query('SELECT COUNT(*) FROM users WHERE email_key IS NOT NULL')->fetchColumn() === 1);
 
 echo "Store: users\n";
 check('name lookup is case-insensitive', (int) ($store->findUserByName('SAM')['user_id'] ?? 0) === 3);
