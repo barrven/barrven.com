@@ -44,7 +44,9 @@ final class Guard
         $session = $_SESSION['admin'] ?? null;
         if (!self::sessionValid($session, time())) {
             unset($_SESSION['admin']);
-            return null;
+
+            // A remembered device (90 days) starts a fresh session in place of the expired one.
+            return Devices::restore(new Store());
         }
 
         // Re-read the account every request, so disabling or deleting an admin takes effect at once.

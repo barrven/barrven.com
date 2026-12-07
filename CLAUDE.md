@@ -88,7 +88,13 @@ with switchable colour themes and site accounts shared by the tier list and quiz
   `<username> --reset`), which prints a random password and TOTP key once. Sign-in
   is password then 6-digit authenticator code, with lockout and replay protection.
   Every admin action starts with `Guard::require($role)` (fails closed) and
-  writes `Audit::record()`. Tests: `php modules/admin/tests/run.php`.
+  writes `Audit::record()`. "Remember this device" at sign-in (`Admin\Devices`,
+  `admin_devices`) keeps a browser signed in for 90 days, fixed, via an HttpOnly
+  cookie whose SHA-256 is stored; `Guard::current()` restores a session from it (no
+  password or code), and sign-out, "Forget" (`/admin/devices`) and
+  `Store::resetCredentials()` delete it. `/admin/users` (owner only) lists site
+  accounts with unlock and sign-out-everywhere, via `Modules\Account\Store`.
+  Tests: `php modules/admin/tests/run.php`.
 - Visitor stats (`modules/analytics`): `public/assets/core/visit.js` (loaded by
   the layout on every page) beacons `POST /visit` on page open and on leave
   (engaged time, scroll depth); `Collector` filters bots, admin paths and

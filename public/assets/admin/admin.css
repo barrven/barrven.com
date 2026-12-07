@@ -192,3 +192,14 @@
     .chart-plot { height: 170px; }
     .chart-x span:nth-last-child(even) { display: none; } /* half the ticks; the latest one stays */
 }
+
+/* ---- Section nav, accounts, devices ---- */
+.admin-nav { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.admin-nav a[aria-current="page"] { font-weight: 700; text-decoration: none; }
+.admin-remember label { display: flex; gap: 8px; align-items: center; }
+.admin-remember .muted { margin: 4px 0 0; font-size: 0.85rem; }
+.admin-search { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; }
+.admin-search label { flex-basis: 100%; margin: 0; }
+.admin-search .input { flex: 1 1 200px; max-width: 320px; }
+.admin-actions form { display: inline-block; margin-right: 8px; }
+.admin-forget-all { margin-top: 16px; }

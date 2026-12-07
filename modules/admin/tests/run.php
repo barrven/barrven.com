@@ -10,6 +10,7 @@ declare(strict_types=1);
 require dirname(__DIR__, 3) . '/src/bootstrap.php';
 
 use Modules\Admin\Audit;
+use Modules\Admin\Devices;
 use Modules\Admin\Guard;
 use Modules\Admin\StatsView;
 use Modules\Admin\Store;
@@ -68,7 +69,9 @@ check('unknown role gets nothing', !Guard::roleAtLeast('hacker', 'editor') && !G
 
 echo "Store (in-memory database)\n";
 $pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+$pdo->exec('PRAGMA foreign_keys = ON');
 $pdo->exec((string) file_get_contents(dirname(__DIR__) . '/migrations/001_admins.sql'));
+$pdo->exec((string) file_get_contents(dirname(__DIR__) . '/migrations/002_devices.sql'));
 $store = new Store($pdo);
 
 $id = $store->create('Boss', 'boss@example.com', 'hash', 'SECRET', 'owner');
@@ -102,6 +105,30 @@ check('reset replaces password hash and secret, clears step', $row['password_has
 
 $store->audit('test', $id, 'Boss', 'target', '1.2.3.4');
 check('audit rows are stored and listed newest first', ($store->recentAudit(5)[0]['action'] ?? '') === 'test');
+
+echo "Remembered devices\n";
+$other = $store->create('Other', 'o@example.com', 'hash', 'S2', 'owner');
+$t0 = 1_000_000;
+$d1 = $store->createDevice($id, Devices::hash('tok1'), 'Firefox on Linux', '1.2.3.4', $t0, Devices::TTL);
+$d2 = $store->createDevice($other, Devices::hash('tok2'), 'Chrome on Windows', '5.6.7.8', $t0, Devices::TTL);
+check('remember lasts 90 days', Devices::DAYS === 90 && Devices::TTL === 7_776_000);
+check('a live device is found by its token hash', ($store->findDevice(Devices::hash('tok1'), $t0 + 100)['device_id'] ?? null) == $d1);
+check('the raw token is not what is stored', $store->findDevice('tok1', $t0 + 100) === null);
+check('a device is valid on day 89', $store->findDevice(Devices::hash('tok1'), $t0 + 89 * 86400) !== null);
+check('a device expires after 90 days', $store->findDevice(Devices::hash('tok1'), $t0 + Devices::TTL) === null
+    && $store->devicesFor($id, $t0 + Devices::TTL) === []);
+check('devices are listed per admin', count($store->devicesFor($id, $t0 + 1)) === 1 && ($store->devicesFor($id, $t0 + 1)[0]['label'] ?? '') === 'Firefox on Linux');
+check("one admin cannot forget another admin's device", !$store->deleteDevice($id, $d2) && $store->findDevice(Devices::hash('tok2'), $t0 + 1) !== null);
+check('forgetting a device stops its token', $store->deleteDevice($id, $d1) && $store->findDevice(Devices::hash('tok1'), $t0 + 1) === null);
+$store->createDevice($id, Devices::hash('tok3'), 'x', '', $t0, Devices::TTL);
+$store->resetCredentials($id, 'h', 'S');
+check('resetting credentials forgets every device of that admin, only', $store->devicesFor($id, $t0 + 1) === [] && count($store->devicesFor($other, $t0 + 1)) === 1);
+$store->createDevice($other, Devices::hash('old'), 'x', '', $t0 - 2 * Devices::TTL, Devices::TTL);
+$store->createDevice($other, Devices::hash('new'), 'x', '', $t0, Devices::TTL);
+check('expired devices are purged when a new one is made', $store->findDevice(Devices::hash('old'), 0) === null);
+check('user agents become short labels', Devices::label('Mozilla/5.0 (X11; Linux x86_64; rv:120.0) Gecko/20100101 Firefox/120.0') === 'Firefox on Linux'
+    && Devices::label('Mozilla/5.0 (Windows NT 10.0) AppleWebKit Chrome/120 Safari/537 Edg/120') === 'Edge on Windows'
+    && Devices::label('') === 'Browser on unknown system');
 
 echo "Audit\n";
 check('clean strips newlines so log lines cannot be forged', !str_contains(Audit::clean("a\nb\r[x]"), "\n"));

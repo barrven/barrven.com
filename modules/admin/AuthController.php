@@ -59,7 +59,11 @@ final class AuthController
 
         // Password is right; the session isn't an admin session until the 2FA code is too.
         Security::regenerateSession();
-        $_SESSION['admin_pending'] = ['id' => (int) $admin['admin_id'], 'at' => time()];
+        $_SESSION['admin_pending'] = [
+            'id' => (int) $admin['admin_id'],
+            'at' => time(),
+            'remember' => Request::post('remember') === '1',
+        ];
 
         return Response::redirect('/admin/2fa');
     }
@@ -111,12 +115,18 @@ final class AuthController
 
         $this->store->recordLogin($id, $step);
 
+        $remember = ($_SESSION['admin_pending']['remember'] ?? false) === true;
+
         Security::regenerateSession();
         unset($_SESSION['admin_pending']);
         $now = time();
         $_SESSION['admin'] = ['id' => $id, 'login_at' => $now, 'seen' => $now];
 
-        Audit::record('login', $id, $username);
+        if ($remember) {
+            $_SESSION['admin']['device'] = Devices::remember($this->store, $id);
+        }
+
+        Audit::record('login', $id, $username, $remember ? 'remembered for ' . Devices::DAYS . ' days' : '');
 
         return Response::redirect('/admin');
     }
@@ -127,6 +137,9 @@ final class AuthController
         if ($admin !== null) {
             Audit::record('logout', (int) $admin['admin_id'], (string) $admin['username']);
         }
+
+        // Signing out also forgets this browser, or the cookie would sign it straight back in.
+        Devices::forgetCurrent($this->store);
 
         unset($_SESSION['admin'], $_SESSION['admin_pending']);
         Security::regenerateSession();

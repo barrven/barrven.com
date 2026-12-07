@@ -254,5 +254,22 @@ check('a resend within a minute is refused', $controller->resendCode()->status =
 $db->exec("UPDATE signups SET sends = " . AuthController::CODE_SENDS . ", sent_at = 1 WHERE signup_id = $id");
 check('no more resends after the limit', $controller->resendCode()->status === 422 && (int) $store->signup($id)['sends'] === AuthController::CODE_SENDS);
 
+echo "Admin portal helpers (user list, unlock, sign out everywhere)\n";
+$adminStore = new Store(accountDb());
+$ann = $adminStore->createUser('Ann_100%', 'ann@example.com', 'hash');
+$bob = $adminStore->createUser('bob', 'bob@example.com', 'hash');
+check('list is newest first and omits password hashes', ($adminStore->listUsers()[0]['username'] ?? '') === 'bob' && !array_key_exists('password_hash', $adminStore->listUsers()[0]));
+check('search matches username or email, case-insensitively', count($adminStore->listUsers('BOB')) === 1 && count($adminStore->listUsers('ann@exam')) === 1);
+check('search treats % and _ literally', count($adminStore->listUsers('%')) === 1 && count($adminStore->listUsers('n_1')) === 1 && count($adminStore->listUsers('n.1')) === 0);
+check('count', $adminStore->countUsers() === 2);
+$adminStore->recordFailedLogin($bob, 1, 900);
+check('a locked account is flagged', (int) $adminStore->findUserById($bob)['locked_until'] > time());
+$adminStore->unlockUser($bob);
+check('unlock clears the lock and failure count', (int) $adminStore->findUserById($bob)['locked_until'] === 0 && (int) $adminStore->findUserById($bob)['failed_logins'] === 0);
+$v = (int) $adminStore->findUserById($ann)['session_version'];
+$adminStore->signOutEverywhere($ann);
+check('sign out everywhere bumps only that account\'s session_version', (int) $adminStore->findUserById($ann)['session_version'] === $v + 1
+    && (int) $adminStore->findUserById($bob)['session_version'] === 0);
+
 echo "\n$passed passed, $failed failed\n";
 exit($failed === 0 ? 0 : 1);

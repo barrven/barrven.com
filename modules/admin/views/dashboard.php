@@ -13,6 +13,7 @@ declare(strict_types=1);
             <p class="eyebrow">Admin</p>
             <h1 class="page-title">Welcome, <?= e($admin['username']) ?></h1>
         </div>
+        <?= Core\View::render('admin', '_nav', ['active' => 'dashboard']) ?>
         <form method="post" action="<?= e(url('/admin/logout')) ?>">
             <?= csrf_field() ?>
             <button type="submit" class="btn btn-secondary">Sign out</button>

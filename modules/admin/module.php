@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use Modules\Admin\AuthController;
 use Modules\Admin\DashboardController;
+use Modules\Admin\DevicesController;
+use Modules\Admin\UsersController;
 
 return [
     'title' => 'Admin',
@@ -19,5 +21,11 @@ return [
         ['GET', '/admin/2fa', [AuthController::class, 'codeForm']],
         ['POST', '/admin/2fa', [AuthController::class, 'code']],
         ['POST', '/admin/logout', [AuthController::class, 'logout']],
+        ['GET', '/admin/devices', [DevicesController::class, 'index']],
+        ['POST', '/admin/devices/forget-all', [DevicesController::class, 'forgetAll']],
+        ['POST', '/admin/devices/{id:\d+}/forget', [DevicesController::class, 'forget']],
+        ['GET', '/admin/users', [UsersController::class, 'index']],
+        ['POST', '/admin/users/{id:\d+}/unlock', [UsersController::class, 'unlock']],
+        ['POST', '/admin/users/{id:\d+}/signout', [UsersController::class, 'signOut']],
     ],
 ];

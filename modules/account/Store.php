@@ -161,6 +161,52 @@ final class Store
         $stmt->execute();
     }
 
+    // ---- Admin portal (modules/admin/UsersController) ----
+
+    /**
+     * Accounts for the admin list, newest first. $search matches part of the username or email.
+     * Never returns password hashes.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listUsers(string $search = '', int $limit = 100): array
+    {
+        $like = '%' . addcslashes(strtolower(trim($search)), '\\%_') . '%';
+        $stmt = $this->db->prepare(
+            "SELECT user_id, username, email, email_verified_at, failed_logins, locked_until, created_at,
+                    (password_hash IS NULL) AS legacy
+             FROM users
+             WHERE :s = '%%' OR lower(username) LIKE :s ESCAPE '\\' OR lower(COALESCE(email, '')) LIKE :s ESCAPE '\\'
+             ORDER BY user_id DESC LIMIT :n"
+        );
+        $stmt->bindValue(':s', $like);
+        $stmt->bindValue(':n', $limit, PDO::PARAM_INT);
+        $stmt->execute();
+
+        return $stmt->fetchAll();
+    }
+
+    public function countUsers(): int
+    {
+        return (int) $this->db->query('SELECT COUNT(*) FROM users')->fetchColumn();
+    }
+
+    /** Clears a lockout and the failed-sign-in count. */
+    public function unlockUser(int $userId): void
+    {
+        $stmt = $this->db->prepare('UPDATE users SET failed_logins = 0, locked_until = 0 WHERE user_id = ?');
+        $stmt->bindValue(1, $userId, PDO::PARAM_INT);
+        $stmt->execute();
+    }
+
+    /** Signs the account out of every browser (Auth::valid() compares session_version). */
+    public function signOutEverywhere(int $userId): void
+    {
+        $stmt = $this->db->prepare('UPDATE users SET session_version = session_version + 1 WHERE user_id = ?');
+        $stmt->bindValue(1, $userId, PDO::PARAM_INT);
+        $stmt->execute();
+    }
+
     /** Counts a failed sign-in; locks the account for $lockSeconds after $maxFailures in a row. */
     public function recordFailedLogin(int $userId, int $maxFailures, int $lockSeconds): void
     {
