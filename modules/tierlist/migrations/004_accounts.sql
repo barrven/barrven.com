@@ -1,5 +1,6 @@
 -- Real accounts: email + password, lockout counters, and password-reset tokens.
--- Legacy username-only rows keep NULL email/password_hash until claimed at registration.
+-- Older rows may still have NULL email and password_hash. Registration does not
+-- claim them. Remove them with modules/tierlist/bin/delete-legacy-users.php.
 
 ALTER TABLE users ADD COLUMN email TEXT;
 ALTER TABLE users ADD COLUMN password_hash TEXT;
