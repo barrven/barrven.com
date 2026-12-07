@@ -9,10 +9,12 @@
     'use strict';
 
     var VIDEO_EXTS = ['mp4', 'webm', 'ogv', 'ogg', 'mov'];
+    var SVG_NS = 'http://www.w3.org/2000/svg';
 
     var overlay = null;
     var stage = null;
     var captionEl = null;
+    var closeBtn = null;
     var prevBtn = null;
     var nextBtn = null;
     var items = [];
@@ -33,12 +35,22 @@
         captionEl = document.createElement('p');
         captionEl.className = 'lightbox-caption';
 
-        function button(cls, label, text, onClick) {
+        // Same round icon buttons as the editor's media viewer (.viewer-btn in
+        // tierlist.css); iconPath is an SVG path on a 24x24 grid.
+        function button(cls, label, iconPath, onClick) {
             var b = document.createElement('button');
             b.type = 'button';
-            b.className = 'lightbox-btn ' + cls;
+            b.className = 'viewer-btn ' + cls;
             b.setAttribute('aria-label', label);
-            b.textContent = text;
+
+            var svg = document.createElementNS(SVG_NS, 'svg');
+            svg.setAttribute('viewBox', '0 0 24 24');
+            svg.setAttribute('aria-hidden', 'true');
+            var path = document.createElementNS(SVG_NS, 'path');
+            path.setAttribute('d', iconPath);
+            svg.appendChild(path);
+            b.appendChild(svg);
+
             b.addEventListener('click', function (event) {
                 event.stopPropagation();
                 onClick();
@@ -46,9 +58,9 @@
             return b;
         }
 
-        var closeBtn = button('lightbox-close', 'Close', '×', close);
-        prevBtn = button('lightbox-prev', 'Previous item', '‹', function () { step(-1); });
-        nextBtn = button('lightbox-next', 'Next item', '›', function () { step(1); });
+        closeBtn = button('viewer-close', 'Close', 'M6 6l12 12M18 6 6 18', close);
+        prevBtn = button('nav-btn prev-btn', 'Previous item', 'M15 5l-7 7 7 7', function () { step(-1); });
+        nextBtn = button('nav-btn next-btn', 'Next item', 'M9 5l7 7-7 7', function () { step(1); });
 
         overlay.appendChild(stage);
         overlay.appendChild(captionEl);
@@ -115,7 +127,7 @@
         show();
         overlay.hidden = false;
         document.body.classList.add('lightbox-open');
-        overlay.querySelector('.lightbox-close').focus();
+        closeBtn.focus();
     }
 
     function close() {
