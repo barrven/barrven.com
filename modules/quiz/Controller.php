@@ -8,6 +8,7 @@ use Core\ClientIp;
 use Core\Db;
 use Core\HttpException;
 use Core\Log;
+use Core\Request;
 use Core\Response;
 use Core\View;
 use Modules\Account\Auth;
@@ -20,18 +21,37 @@ final class Controller
 {
     private ?CourseStore $store;
     private ?Analytics $analytics;
+    /** @var \Closure(): ?array{id:int,username:string} */
+    private \Closure $accountFn;
+    private ?\PDO $db;
+    private bool $accountLoaded = false;
+    /** @var array{id:int,username:string}|null */
+    private ?array $account = null;
 
-    /** Tests pass stores over in-memory databases. */
-    public function __construct(?CourseStore $store = null, ?Analytics $analytics = null)
+    /**
+     * Tests pass stores over in-memory databases, and a closure that returns
+     * the signed-in account (default: Modules\Account\Auth::user()). `$db` is
+     * the database behind `$store`, for creating courses.
+     */
+    public function __construct(?CourseStore $store = null, ?Analytics $analytics = null, ?\Closure $account = null, ?\PDO $db = null)
     {
+        $this->db = $db;
         $this->store = $store;
         $this->analytics = $analytics;
+        $this->accountFn = $account ?? static fn (): ?array => Auth::user();
     }
 
-    /** GET /quiz: the course list. Signed-out visitors also see a note on signing in to make their own quizzes. */
+    /** GET /quiz: the course list. Signed-out visitors see a note on signing in to make quizzes; signed-in ones see their own courses. */
     public function index(array $params = []): Response
     {
-        return View::page('quiz', 'index', ['courses' => $this->store()->listed(), 'account' => Auth::user()], [
+        $account = $this->account();
+
+        return View::page('quiz', 'index', [
+            'courses' => $this->store()->listed(),
+            'account' => $account,
+            'owned' => $account === null ? [] : $this->store()->ownedBy($account['id']),
+            'maxOwned' => CourseStore::MAX_OWNED,
+        ], [
             'title' => 'Infini Quiz',
             'styles' => ['quiz/quiz.css'],
         ]);
@@ -40,12 +60,12 @@ final class Controller
     /** GET /quiz/{course}: one course's sections and lessons, plus this browser's stats and review list for it. */
     public function course(array $params): Response
     {
-        $course = $this->store()->course((string) ($params['course'] ?? ''));
+        $course = $this->store()->course((string) ($params['course'] ?? ''), $this->viewerId());
         if ($course === null) {
             throw new HttpException(404, 'That course does not exist.');
         }
 
-        return View::page('quiz', 'course', ['course' => $course], [
+        return View::page('quiz', 'course', ['course' => $course, 'shareUrl' => Request::baseUrl() . '/quiz/' . $course['slug']], [
             'title' => $course['title'] . ' · Infini Quiz',
             'styles' => ['quiz/quiz.css'],
             'scripts' => ['quiz/stats.js', 'quiz/stats-panel.js'],
@@ -68,6 +88,73 @@ final class Controller
             'styles' => ['quiz/quiz.css'],
             'scripts' => ['quiz/stats.js', 'quiz/quiz.js'],
         ]);
+    }
+
+    /** GET /quiz/new: the form for making a course from pasted text. Needs a site account. */
+    public function newCourse(array $params = []): Response
+    {
+        return $this->account() === null
+            ? Response::redirect(Auth::loginUrl('/quiz/new'))
+            : $this->form(['title' => '', 'description' => '', 'visibility' => 'private', 'text' => ''], []);
+    }
+
+    /**
+     * POST /quiz/new: build a course from the pasted text (CourseBuilder) and
+     * store it as the account's own, private or public (D21). A problem with
+     * the text shows the form again with what was typed.
+     */
+    public function create(array $params = []): Response
+    {
+        $account = $this->account();
+        if ($account === null) {
+            return Response::redirect(Auth::loginUrl('/quiz/new'));
+        }
+
+        $values = [
+            'title' => Request::post('title'),
+            'description' => Request::post('description'),
+            'visibility' => Request::post('visibility', 'private') === 'public' ? 'public' : 'private',
+            // Not trimmed: the author's text is kept as typed.
+            'text' => is_string($_POST['text'] ?? null) ? $_POST['text'] : '',
+        ];
+
+        try {
+            $course = CourseBuilder::build($values['title'], $values['description'], $values['text']);
+            $made = (new CourseImport($this->db()))->create($account['id'], $values['visibility'], $course);
+        } catch (\InvalidArgumentException $e) {
+            return $this->form($values, explode("\n", $e->getMessage()), 422);
+        }
+
+        return Response::redirect('/quiz/' . $made['slug']);
+    }
+
+    /** POST /quiz/{course}/visibility: the owner makes the course private or public. */
+    public function visibility(array $params): Response
+    {
+        $account = $this->account();
+        if ($account === null) {
+            return Response::redirect(Auth::loginUrl('/quiz'));
+        }
+        $slug = (string) ($params['course'] ?? '');
+        if (!$this->store()->setVisibility($account['id'], $slug, Request::post('visibility'))) {
+            throw new HttpException(404, 'That course does not exist.');
+        }
+
+        return Response::redirect('/quiz/' . $slug);
+    }
+
+    /** POST /quiz/{course}/delete: the owner deletes the course and its lessons. */
+    public function delete(array $params): Response
+    {
+        $account = $this->account();
+        if ($account === null) {
+            return Response::redirect(Auth::loginUrl('/quiz'));
+        }
+        if (!$this->store()->delete($account['id'], (string) ($params['course'] ?? ''))) {
+            throw new HttpException(404, 'That course does not exist.');
+        }
+
+        return Response::redirect('/quiz');
     }
 
     /**
@@ -154,15 +241,55 @@ final class Controller
         ], $rating, $now);
     }
 
+    /**
+     * @param array{title:string,description:string,visibility:string,text:string} $values
+     * @param list<string> $errors
+     */
+    private function form(array $values, array $errors, int $status = 200): Response
+    {
+        $response = View::page('quiz', 'new', ['values' => $values, 'errors' => $errors, 'limits' => [
+            'lesson' => CourseBuilder::MAX_LESSON_CHARS,
+            'total' => CourseBuilder::MAX_TOTAL_CHARS,
+            'lessons' => CourseBuilder::MAX_LESSONS,
+        ]], [
+            'title' => 'New course · Infini Quiz',
+            'styles' => ['quiz/quiz.css'],
+        ]);
+        $response->status = $status;
+
+        return $response;
+    }
+
+    /** @return array{id:int,username:string}|null the signed-in site account, looked up once per request */
+    private function account(): ?array
+    {
+        if (!$this->accountLoaded) {
+            $this->account = ($this->accountFn)();
+            $this->accountLoaded = true;
+        }
+
+        return $this->account;
+    }
+
+    private function viewerId(): ?int
+    {
+        return $this->account()['id'] ?? null;
+    }
+
+    private function db(): \PDO
+    {
+        return $this->db ?? Db::module('quiz');
+    }
+
     private function store(): CourseStore
     {
         return $this->store ??= new CourseStore(Db::module('quiz'));
     }
 
-    /** @return array<string,mixed>|null the lesson named by the route's slugs, if it is visible */
+    /** @return array<string,mixed>|null the lesson named by the route's slugs, if the viewer may open it */
     private function findLesson(array $params): ?array
     {
-        return $this->store()->lesson((string) ($params['course'] ?? ''), (string) ($params['lesson'] ?? ''));
+        return $this->store()->lesson((string) ($params['course'] ?? ''), (string) ($params['lesson'] ?? ''), $this->viewerId());
     }
 
     /** Limits from QUIZ_LIMIT_PER_HOUR (per visitor, default 30) and QUIZ_LIMIT_PER_DAY (everyone, default 300). 0 = off. */

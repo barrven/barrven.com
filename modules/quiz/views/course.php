@@ -1,7 +1,10 @@
 <?php
 declare(strict_types=1);
 
-/** @var array{slug:string,title:string,description:string,sections:list<array{position:int,title:string,description:string,lessons:list<array{position:int,slug:string,title:string}>}>} $course */
+/**
+ * @var string $shareUrl  the course's full address, for the owner to share
+ * @var array{slug:string,title:string,description:string,visibility:string,owned:bool,sections:list<array{position:int,title:string,description:string,lessons:list<array{position:int,slug:string,title:string}>}>} $course
+ */
 ?>
 <div class="quiz" id="quiz-course" data-course="<?= e($course['slug']) ?>">
     <p class="eyebrow">Infini Quiz</p>
@@ -10,6 +13,35 @@ declare(strict_types=1);
         <p class="lede"><?= e($course['description']) ?></p>
     <?php endif; ?>
     <p class="muted"><a href="<?= e(url('/quiz')) ?>">All courses</a></p>
+
+<?php if ($course['owned']): ?>
+    <section class="quiz-owner" aria-label="Manage this course">
+        <form method="post" action="<?= e(url('/quiz/' . $course['slug'] . '/visibility')) ?>" class="quiz-owner-row">
+            <?= csrf_field() ?>
+            <label for="visibility">Who can open it</label>
+            <select class="input" id="visibility" name="visibility">
+                <option value="private"<?= $course['visibility'] === 'private' ? ' selected' : '' ?>>Private: only you</option>
+                <option value="public"<?= $course['visibility'] === 'public' ? ' selected' : '' ?>>Public: anyone with the link</option>
+            </select>
+            <button type="submit" class="btn btn-secondary">Save</button>
+        </form>
+        <?php if ($course['visibility'] === 'public'): ?>
+            <div class="field">
+                <label for="shareUrl">Link to share</label>
+                <input class="input" type="text" id="shareUrl" value="<?= e($shareUrl) ?>" readonly>
+                <p class="hint">Anyone with this link can take quizzes on it. It isn't on the course list.</p>
+            </div>
+        <?php endif; ?>
+        <details class="quiz-delete">
+            <summary>Delete this course</summary>
+            <form method="post" action="<?= e(url('/quiz/' . $course['slug'] . '/delete')) ?>">
+                <?= csrf_field() ?>
+                <p>This deletes the course and its lessons for good, and its link stops working.</p>
+                <button type="submit" class="btn btn-danger">Yes, delete it</button>
+            </form>
+        </details>
+    </section>
+<?php endif; ?>
 
     <section class="quiz-stats-panel" id="quizStats" aria-label="Your stats for this course" hidden>
         <div class="quiz-stats" id="statsGrid"></div>

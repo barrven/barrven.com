@@ -6,6 +6,8 @@ use Modules\Account\Auth;
 /**
  * @var list<array{slug:string,title:string,description:string,sections:int,lessons:int}> $courses
  * @var array{id:int,username:string}|null $account  the signed-in site account (modules/account)
+ * @var list<array{slug:string,title:string,description:string,visibility:string,sections:int,lessons:int}> $owned  the account's own courses
+ * @var int $maxOwned
  */
 ?>
 <div class="quiz" id="quiz-home">
@@ -23,9 +25,38 @@ use Modules\Account\Auth;
     <form class="quiz-account-note" method="post" action="<?= e(url('/account/logout')) ?>">
         <?= csrf_field() ?>
         <input type="hidden" name="next" value="/quiz">
-        Signed in as <strong><?= e($account['username']) ?></strong>. Making your own quizzes is coming soon.
+        Signed in as <strong><?= e($account['username']) ?></strong>.
         <button class="quiz-link-button" type="submit">Log out</button>
     </form>
+<?php endif; ?>
+
+<?php if ($account !== null): ?>
+    <section class="quiz-owned" aria-labelledby="quiz-owned-title">
+        <h2 id="quiz-owned-title">Your courses</h2>
+        <?php if ($owned === []): ?>
+            <p class="muted">You haven't made a course yet.</p>
+        <?php else: ?>
+            <div class="card-grid quiz-courses">
+                <?php foreach ($owned as $course): ?>
+                    <div class="card">
+                        <h3><?= e($course['title']) ?></h3>
+                        <p class="quiz-course-count">
+                            <span class="quiz-badge"><?= $course['visibility'] === 'public' ? 'Public' : 'Private' ?></span>
+                            <?= e($course['sections']) ?> sections &middot; <?= e($course['lessons']) ?> lessons
+                        </p>
+                        <a href="<?= e(url('/quiz/' . $course['slug'])) ?>" class="card-link">Open course &rarr;</a>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+        <?php if (count($owned) < $maxOwned): ?>
+            <p><a class="btn" href="<?= e(url('/quiz/new')) ?>">Make a course</a></p>
+        <?php else: ?>
+            <p class="muted">You have <?= e($maxOwned) ?> courses, the most allowed. Delete one to make another.</p>
+        <?php endif; ?>
+    </section>
+
+    <h2>Courses</h2>
 <?php endif; ?>
 
     <?php if ($courses === []): ?>

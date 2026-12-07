@@ -14,6 +14,7 @@ use Core\ClientIp;
 use Core\HttpException;
 use Core\Router;
 use Modules\Quiz\Controller;
+use Modules\Quiz\CourseBuilder;
 use Modules\Quiz\CourseImport;
 use Modules\Quiz\CourseStore;
 use Modules\Quiz\History;
@@ -199,6 +200,7 @@ $db->exec("UPDATE courses SET owner_id = NULL");
 
 echo "CourseStore\n";
 $store = new CourseStore($db);
+$courseDb = $db;  // $db is reused for other databases further down
 $listed = $store->listed();
 check('lists the course with its counts', $listed === [[
     'slug' => $C, 'title' => 'CompTIA A+ Core 1', 'description' => $seed['description'], 'sections' => 22, 'lessons' => 126,
@@ -697,6 +699,147 @@ check('old URLs no longer reach the old handlers',
     $hit('POST', '/quiz/api/question') === 405 && ($hit('GET', '/quiz/lesson')['p'] ?? null) === ['course' => 'lesson']);
 check('reserved words are never course slugs on a page that exists',
     array_filter(CourseImport::RESERVED, static fn (string $w): bool => $store->course($w) !== null) === []);
+
+echo "Making courses from pasted text (D21)\n";
+$built = CourseBuilder::build('My Notes', ' About me ', "# Basics\n\n## What is a CPU\nIt computes.\n\n## What is RAM\nIt remembers.\n\n# Extras\nJust one lesson.\n");
+check('headings become sections and lessons',
+    $built['title'] === 'My Notes' && $built['description'] === 'About me' && $built['slug'] === 'my-notes'
+    && count($built['sections']) === 2 && $built['sections'][0]['title'] === 'Basics'
+    && array_column($built['sections'][0]['lessons'], 'slug') === ['what-is-a-cpu', 'what-is-ram']
+    && $built['sections'][0]['lessons'][0]['content'] === 'It computes.');
+check('a "#" with text and no "##" is one lesson named after the section',
+    $built['sections'][1]['lessons'] === [['slug' => 'extras', 'title' => 'Extras', 'content' => 'Just one lesson.']]);
+check('a built course passes the seed file validation', CourseImport::validate($built) === []);
+$plain = CourseBuilder::build('Plain', '', "Some notes\r\nwith no headings.");
+check('no headings is one lesson with the whole text',
+    count($plain['sections']) === 1 && $plain['sections'][0]['title'] === 'Plain'
+    && $plain['sections'][0]['lessons'][0]['content'] === "Some notes\nwith no headings.");
+$fenced = CourseBuilder::build('Code', '', "## Shell\n```\n# not a heading\n## nor this\n```\nafter");
+check('headings inside code fences are text', count($fenced['sections'][0]['lessons']) === 1
+    && str_contains($fenced['sections'][0]['lessons'][0]['content'], '## nor this'));
+$dupes = CourseBuilder::build('Dupes', '', "## Same\none\n# Other\n## Same\ntwo");
+check('lesson slugs stay unique across sections',
+    array_column($dupes['sections'][0]['lessons'], 'slug') === ['same'] && array_column($dupes['sections'][1]['lessons'], 'slug') === ['same-2']);
+check('hidden characters are stripped', CourseBuilder::build('Z', '', "a\u{200B}b\u{202E}c\x00d")['sections'][0]['lessons'][0]['content'] === 'abcd');
+check('slugify', CourseBuilder::slugify('CompTIA A+ Core 1') === 'comptia-a-plus-core-1' && CourseBuilder::slugify('???') === 'course'
+    && strlen(CourseBuilder::slugify(str_repeat('word ', 40))) <= 80 && CourseStore::isSlug(CourseBuilder::slugify(str_repeat('word ', 40))));
+$rejected = static function (string $title, string $text) {
+    try {
+        CourseBuilder::build($title, '', $text);
+    } catch (InvalidArgumentException $e) {
+        return $e->getMessage();
+    }
+    return '';
+};
+check('refuses a missing title and empty text', str_contains($rejected('', 'x'), 'title') && str_contains($rejected('T', "  \n"), 'Paste'));
+check('refuses text before the first heading', str_contains($rejected('T', "intro\n## A\nbody"), 'before the first heading'));
+check('refuses an empty lesson', str_contains($rejected('T', "## A\n## B\nbody"), 'Lesson "A" has no text'));
+check('refuses text between a section heading and its first lesson', str_contains($rejected('T', "# S\nloose\n## A\nbody"), 'before its first lesson'));
+check('refuses a lesson over the limit', str_contains($rejected('T', "## A\n" . str_repeat('x', CourseBuilder::MAX_LESSON_CHARS + 1)), 'too long'));
+check('refuses too many lessons', str_contains($rejected('T', str_repeat("## L\nx\n", CourseBuilder::MAX_LESSONS + 1)), 'most is'));
+
+$mine = 7;
+$other = 8;
+$import = new CourseImport($courseDb);
+$made = $import->create($mine, 'private', $built);
+check('create() stores an owned, published course', $made === ['result' => 'created', 'slug' => 'my-notes', 'sections' => 2, 'lessons' => 3]
+    && $courseDb->query("SELECT owner_id || status || visibility FROM courses WHERE slug = 'my-notes'")->fetchColumn() === '7publishedprivate');
+$again = $import->create($other, 'public', $built);
+check('a taken slug gets -2, and a reserved word is never used', $again['slug'] === 'my-notes-2'
+    && $import->create($other, 'public', ['slug' => 'new'] + $built)['slug'] === 'new-2');
+$builtinClash = $import->create($other, 'public', ['slug' => $C] + $built);
+check('a user can not take a built-in course slug', $builtinClash['slug'] === $C . '-2' && $store->export($C) === $seed);
+check('create() refuses an invalid course or visibility',
+    array_sum(array_map(static function (callable $f): int {
+        try {
+            $f();
+        } catch (InvalidArgumentException) {
+            return 1;
+        }
+        return 0;
+    }, [static fn () => $import->create($mine, 'private', ['format' => 1]), static fn () => $import->create($mine, 'friends', $built)])) === 2);
+check('a seed import can not overwrite a user course', (function () use ($courseDb, $seed): bool {
+    try {
+        (new CourseImport($courseDb))->import(['slug' => 'my-notes'] + $seed);
+    } catch (InvalidArgumentException $e) {
+        return str_contains($e->getMessage(), "user's course");
+    }
+    return false;
+})());
+
+echo "Course ownership and sharing\n";
+check('a private course is visible to its owner only',
+    $store->course('my-notes', $mine) !== null && $store->course('my-notes', $mine)['owned'] === true
+    && $store->course('my-notes') === null && $store->course('my-notes', $other) === null
+    && $store->lesson('my-notes', 'extras', $mine) !== null && $store->lesson('my-notes', 'extras') === null
+    && $store->lesson('my-notes', 'extras', $other) === null);
+check('a public user course opens for anyone by its link but is not listed',
+    $store->course('my-notes-2')['owned'] === false && $store->course('my-notes-2')['visibility'] === 'public'
+    && $store->lesson('my-notes-2', 'extras') !== null
+    && array_column($store->listed(), 'slug') === [$C]);
+check('ownedBy lists only that account\'s courses', array_column($store->ownedBy($mine), 'slug') === ['my-notes']
+    && array_column($store->ownedBy($other), 'slug') === ['new-2', 'my-notes-2', $C . '-2'] || array_column($store->ownedBy($other), 'slug') === [$C . '-2', 'new-2', 'my-notes-2']);
+check('only the owner can change visibility or delete',
+    !$store->setVisibility($other, 'my-notes', 'public') && $store->course('my-notes') === null
+    && !$store->delete($other, 'my-notes') && $store->course('my-notes', $mine) !== null
+    && !$store->setVisibility($mine, 'my-notes', 'friends') && !$store->setVisibility($mine, '../x', 'public'));
+check('the owner can share and unshare', $store->setVisibility($mine, 'my-notes', 'public') && $store->course('my-notes') !== null
+    && $store->setVisibility($mine, 'my-notes', 'private') && $store->course('my-notes') === null);
+
+$_SESSION = [];
+$as = static fn (?int $id): Controller => new Controller($store, null, static fn (): ?array => $id === null ? null : ['id' => $id, 'username' => "u$id"], $courseDb);
+check('a hidden private course answers 404 on its page, lesson page and question endpoint for others',
+    httpStatus(static fn () => $as(null)->course(['course' => 'my-notes'])) === 404
+    && httpStatus(static fn () => $as($other)->lesson(['course' => 'my-notes', 'lesson' => 'extras'])) === 404
+    && $as(null)->question(['course' => 'my-notes', 'lesson' => 'extras'])->status === 404);
+check('the owner opens it', $as($mine)->course(['course' => 'my-notes'])->status === 200
+    && $as($mine)->lesson(['course' => 'my-notes', 'lesson' => 'extras'])->status === 200);
+check('signed out, /quiz/new goes to the log-in page and a POST creates nothing',
+    $as(null)->newCourse()->status === 302 && str_starts_with($as(null)->newCourse()->headers['Location'] ?? '', '/account/login')
+    && $as(null)->create()->status === 302);
+check('signed in, /quiz/new shows the form', $as($mine)->newCourse()->status === 200);
+
+$before = (int) $courseDb->query('SELECT COUNT(*) FROM courses')->fetchColumn();
+$_POST = ['title' => 'From the form', 'description' => '', 'visibility' => 'public', 'text' => "## One\nbody"];
+$response = $as($mine)->create();
+check('POST /quiz/new creates the course and redirects to it', $response->status === 302
+    && ($response->headers['Location'] ?? '') === '/quiz/from-the-form'
+    && $store->course('from-the-form')['visibility'] === 'public');
+$_POST = ['title' => 'Bad', 'description' => '', 'visibility' => 'private', 'text' => "intro\n## One\nbody"];
+$response = $as($mine)->create();
+check('a problem shows the form again with 422 and creates nothing', $response->status === 422
+    && str_contains($response->body, 'before the first heading') && str_contains($response->body, 'value="Bad"')
+    && (int) $courseDb->query('SELECT COUNT(*) FROM courses')->fetchColumn() === $before + 1);
+$_POST = ['title' => 'x<script>', 'description' => '', 'visibility' => 'private', 'text' => '## <b>t</b>' . "\n" . '<img src=x onerror=1>'];
+$_POST['visibility'] = 'nonsense';
+$as($mine)->create();
+check('the form output is escaped and an unknown visibility means private',
+    $store->course('x-script', $mine) !== null && $store->course('x-script') === null
+    && !str_contains($as($mine)->course(['course' => 'x-script'])->body, '<script>')
+    && !str_contains($as($mine)->lesson(['course' => 'x-script', 'lesson' => 'b-t-b'])->body, '<img src=x'));
+$_POST = [];
+
+for ($i = 0; (int) $courseDb->query('SELECT COUNT(*) FROM courses WHERE owner_id = 99')->fetchColumn() < CourseStore::MAX_OWNED; $i++) {
+    $import->create(99, 'private', ['slug' => "limit-$i"] + $built);
+}
+$_POST = ['title' => 'One too many', 'description' => '', 'visibility' => 'private', 'text' => 'x'];
+$response = $as(99)->create();
+check('an account can own at most MAX_OWNED courses', $response->status === 422 && str_contains($response->body, 'most allowed')
+    && $store->course('one-too-many', 99) === null);
+$_POST = ['visibility' => 'public'];
+check('visibility POST is owner-only and works',
+    httpStatus(static fn () => $as($other)->visibility(['course' => 'limit-0'])) === 404
+    && httpStatus(static fn () => $as(null)->visibility(['course' => 'limit-0'])) === 0
+    && $as(99)->visibility(['course' => 'limit-0'])->status === 302 && $store->course('limit-0') !== null);
+check('delete POST is owner-only and removes the lessons too',
+    httpStatus(static fn () => $as($other)->delete(['course' => 'limit-0'])) === 404
+    && $as(99)->delete(['course' => 'limit-0'])->status === 302 && $store->course('limit-0', 99) === null
+    && (int) $courseDb->query("SELECT COUNT(*) FROM lessons l LEFT JOIN courses c ON c.course_id = l.course_id WHERE c.course_id IS NULL")->fetchColumn() === 0);
+$_POST = [];
+check('routes: /quiz/new and the owner actions',
+    $hit('GET', '/quiz/new')['h'] === 'newCourse' && $hit('POST', '/quiz/new')['h'] === 'create'
+    && $hit('POST', "/quiz/$C/visibility")['h'] === 'visibility' && $hit('POST', "/quiz/$C/delete")['h'] === 'delete'
+    && $hit('GET', "/quiz/$C/delete")['h'] === 'lesson');  // a lesson may be named "delete": the owner actions are POST only
 
 echo "Module definition\n";
 check('is listed on the projects page', $def['project'] === true && $def['url'] === '/quiz');

@@ -6,8 +6,7 @@ Behaviour of Infini Quiz as ported from `venabar.com-MVC`. Items marked
 ## Content model **(changed: courses moved from files to SQLite, D14)**
 
 - A **course** has a `slug`, `title`, `description`, `status`, `visibility` and an
-  optional `owner_id` (`NULL` for built-in courses; user-made courses need accounts, which exist (D20), and
-  aren't built). Tables `courses`, `sections`, `lessons` in `storage/db/quiz.sqlite`.
+  optional `owner_id` (`NULL` for built-in courses; the account id for a course a user made, D21). Tables `courses`, `sections`, `lessons` in `storage/db/quiz.sqlite`.
 - A **section** has a `position` (1..n in the course), `title` and `description`.
 - A **lesson** has a `slug`, `title`, `position` (1..n across the whole course, so the
   numbers match the original course), the lesson text (`content`, UTF-8) and a SHA-256 of
@@ -16,8 +15,9 @@ Behaviour of Infini Quiz as ported from `venabar.com-MVC`. Items marked
 - Built-in courses are seed files `data/seed/<slug>.json`, loaded by
   `bin/import-course.php` as published and public. Slugs come from the file and never
   change.
-- A course is **visible** when it is published, public and has at least one lesson.
-  Anything else is not listed and its URLs answer 404, as if it didn't exist.
+- A course is **visible** to a viewer when it is published, has at least one lesson and is public,
+  or private and owned by that viewer. Anything else answers 404, as if it didn't exist. Only built-in
+  courses are **listed** on `/quiz`.
 - Shipped: **CompTIA A+ Core 1** (`comptia-a-plus-core1`, 22 sections, 126 lessons).
   Core 2 had an empty manifest and is not shipped until it has content (`plan.md`).
 
@@ -39,13 +39,26 @@ invalid model output, 500 server not configured. Error bodies are `{"error": "..
 The old URLs (`/quiz?course=`, `/quiz/lesson?...`, `/quiz/api/question`) are gone, with
 no redirects.
 
+## Making a course (D21)
+
+- `GET /quiz/new` (signed in; otherwise it goes to log in and comes back): title, optional
+  description, the text, and Private or Public. `POST /quiz/new` builds the course and goes to its
+  page; a problem shows the form again (422) with what was typed.
+- The text is split by headings: `# Section`, `## Lesson`. No headings: one lesson. Limits: 20,000
+  characters a lesson, 200,000 in all, 100 lessons, 10 courses per account.
+- **Private**: only the owner can open it (404 for anyone else). **Public**: anyone with the link
+  `/quiz/<slug>`; not listed on `/quiz`. The slug comes from the title (`-2`, `-3` if taken).
+- On their course's page the owner can switch private/public (`POST /quiz/{course}/visibility`),
+  copy the link when public, and delete it (`POST /quiz/{course}/delete`). `/quiz` lists "Your courses".
+
 ## Course list and course page
 
 - `/quiz`: a card per visible course (title, description, section and lesson counts),
   "No courses yet" when there are none. Under the intro, a sign-in note. Signed out:
   "You can create your own quizzes when you're signed in with an account." with Log in
   and create an account links (site accounts, `/account/login?next=/quiz`). Signed in:
-  "Signed in as <name>. Making your own quizzes is coming soon." and a Log out button.
+  "Signed in as <name>." with a Log out button, then "Your courses" (each with a Public or Private badge)
+  and a "Make a course" button.
   Taking quizzes never needs an account (`decisions.md` D20).
 - `/quiz/{course}`: the course title and description, a link back to all courses, this
   course's stats panel and review list (below), and one collapsible row per section,

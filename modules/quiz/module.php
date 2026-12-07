@@ -12,13 +12,17 @@ return [
     'url' => '/quiz',
     'project' => true,
     'order' => 40,
-    // Slug routes (decisions.md D15). A fixed route under /quiz (an upload page
-    // at /quiz/new, say) must be listed before them, and its word added to
+    // Slug routes (decisions.md D15). A fixed route under /quiz (like /quiz/new)
+    // must be listed before them, and its word added to
     // CourseImport::RESERVED, because the router takes the first match.
     'routes' => [
         ['GET', '/quiz', [Controller::class, 'index']],
+        ['GET', '/quiz/new', [Controller::class, 'newCourse']],
+        ['POST', '/quiz/new', [Controller::class, 'create']],
         ['GET', '/quiz/{course:' . CourseStore::SLUG . '}', [Controller::class, 'course']],
         ['GET', '/quiz/{course:' . CourseStore::SLUG . '}/{lesson:' . CourseStore::SLUG . '}', [Controller::class, 'lesson']],
+        ['POST', '/quiz/{course:' . CourseStore::SLUG . '}/visibility', [Controller::class, 'visibility']],
+        ['POST', '/quiz/{course:' . CourseStore::SLUG . '}/delete', [Controller::class, 'delete']],
         ['POST', '/quiz/{course:' . CourseStore::SLUG . '}/{lesson:' . CourseStore::SLUG . '}/question', [Controller::class, 'question']],
         ['POST', '/quiz/{course:' . CourseStore::SLUG . '}/{lesson:' . CourseStore::SLUG . '}/rating', [Controller::class, 'rating']],
     ],

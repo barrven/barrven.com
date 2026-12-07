@@ -12,10 +12,9 @@ use PDO;
  * CourseImport writes them.
  *
  * Lessons are looked up by slug, never by path, so request values can't reach
- * the filesystem. A course is visible when it is published, public and has at
- * least one lesson; anything else answers null, so a URL doesn't reveal that a
- * draft or private course exists. (Owners seeing their own private courses
- * comes with accounts; see plan.md.)
+ * the filesystem. A course is visible to a viewer when it is published, has at
+ * least one lesson, and is public or owned by that viewer (D21); anything else
+ * answers null, so a URL doesn't reveal that a draft or private course exists.
  */
 final class CourseStore
 {
@@ -23,8 +22,20 @@ final class CourseStore
     public const SLUG = '[a-z0-9]+(?:-[a-z0-9]+)*';
     public const SLUG_MAX = 80;
 
-    private const VISIBLE = "c.status = 'published' AND c.visibility = 'public'"
-        . ' AND EXISTS (SELECT 1 FROM lessons x WHERE x.course_id = c.course_id)';
+    /** Most courses one account may own (D21). */
+    public const MAX_OWNED = 10;
+
+    private const HAS_LESSONS = ' AND EXISTS (SELECT 1 FROM lessons x WHERE x.course_id = c.course_id)';
+
+    /** The course list: built-in courses only. A user's public course is reached by its link, never listed. */
+    private const LISTED = "c.owner_id IS NULL AND c.status = 'published' AND c.visibility = 'public'" . self::HAS_LESSONS;
+
+    /**
+     * Who may open a course: anyone if it is public, and its owner if it is private.
+     * Binds :viewer (the signed-in account id, or NULL).
+     */
+    private const VISIBLE = "c.status = 'published' AND (c.visibility = 'public' OR (c.owner_id IS NOT NULL AND c.owner_id = :viewer))"
+        . self::HAS_LESSONS;
 
     public function __construct(private readonly PDO $db)
     {
@@ -46,7 +57,7 @@ final class CourseStore
             'SELECT c.slug, c.title, c.description,
                     (SELECT COUNT(*) FROM sections s WHERE s.course_id = c.course_id) AS sections,
                     (SELECT COUNT(*) FROM lessons l WHERE l.course_id = c.course_id) AS lessons
-             FROM courses c WHERE ' . self::VISIBLE . ' ORDER BY c.title COLLATE NOCASE, c.slug'
+             FROM courses c WHERE ' . self::LISTED . ' ORDER BY c.title COLLATE NOCASE, c.slug'
         )->fetchAll(PDO::FETCH_ASSOC);
 
         return array_map(static fn (array $r): array => [
@@ -59,13 +70,14 @@ final class CourseStore
     }
 
     /**
-     * One visible course with its sections and lesson titles (no lesson text).
+     * One course the viewer may open, with its sections and lesson titles (no
+     * lesson text). `owned` is true when the viewer made it.
      *
-     * @return array{slug:string,title:string,description:string,sections:list<array{position:int,title:string,description:string,lessons:list<array{position:int,slug:string,title:string}>}>}|null
+     * @return array{slug:string,title:string,description:string,visibility:string,owned:bool,sections:list<array{position:int,title:string,description:string,lessons:list<array{position:int,slug:string,title:string}>}>}|null
      */
-    public function course(string $slug): ?array
+    public function course(string $slug, ?int $viewer = null): ?array
     {
-        $course = $this->findCourse($slug, true);
+        $course = $this->findCourse($slug, true, $viewer);
         if ($course === null) {
             return null;
         }
@@ -74,16 +86,18 @@ final class CourseStore
             'slug' => $course['slug'],
             'title' => $course['title'],
             'description' => $course['description'],
+            'visibility' => $course['visibility'],
+            'owned' => $viewer !== null && $course['owner_id'] === $viewer,
             'sections' => $this->sections((int) $course['course_id'], false),
         ];
     }
 
     /**
-     * One lesson of a visible course, with what the quiz page and the prompt need.
+     * One lesson of a course the viewer may open, with what the quiz page and the prompt need.
      *
      * @return array{course:string,courseTitle:string,section:string,sectionPosition:int,lesson:string,title:string,position:int,content:string}|null
      */
-    public function lesson(string $course, string $lesson): ?array
+    public function lesson(string $course, string $lesson, ?int $viewer = null): ?array
     {
         if (!self::isSlug($course) || !self::isSlug($lesson)) {
             return null;
@@ -97,7 +111,10 @@ final class CourseStore
              JOIN sections s ON s.section_id = l.section_id
              WHERE c.slug = :course AND l.slug = :lesson AND ' . self::VISIBLE
         );
-        $stmt->execute(['course' => $course, 'lesson' => $lesson]);
+        $stmt->bindValue('course', $course);
+        $stmt->bindValue('lesson', $lesson);
+        self::bindViewer($stmt, $viewer);
+        $stmt->execute();
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         if ($row === false) {
             return null;
@@ -148,18 +165,22 @@ final class CourseStore
         ];
     }
 
-    /** @return array{course_id:int,slug:string,title:string,description:string}|null */
-    private function findCourse(string $slug, bool $visibleOnly): ?array
+    /** @return array{course_id:int,slug:string,title:string,description:string,visibility:string,owner_id:?int}|null */
+    private function findCourse(string $slug, bool $visibleOnly, ?int $viewer = null): ?array
     {
         if (!self::isSlug($slug)) {
             return null;
         }
 
         $stmt = $this->db->prepare(
-            'SELECT c.course_id, c.slug, c.title, c.description FROM courses c WHERE c.slug = :slug'
+            'SELECT c.course_id, c.slug, c.title, c.description, c.visibility, c.owner_id FROM courses c WHERE c.slug = :slug'
             . ($visibleOnly ? ' AND ' . self::VISIBLE : '')
         );
-        $stmt->execute(['slug' => $slug]);
+        $stmt->bindValue('slug', $slug);
+        if ($visibleOnly) {
+            self::bindViewer($stmt, $viewer);
+        }
+        $stmt->execute();
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
 
         return $row === false ? null : [
@@ -167,7 +188,70 @@ final class CourseStore
             'slug' => (string) $row['slug'],
             'title' => (string) $row['title'],
             'description' => (string) $row['description'],
+            'visibility' => (string) $row['visibility'],
+            'owner_id' => $row['owner_id'] === null ? null : (int) $row['owner_id'],
         ];
+    }
+
+    private static function bindViewer(\PDOStatement $stmt, ?int $viewer): void
+    {
+        $viewer === null ? $stmt->bindValue('viewer', null, PDO::PARAM_NULL) : $stmt->bindValue('viewer', $viewer, PDO::PARAM_INT);
+    }
+
+    /**
+     * An account's own courses, newest first, whatever their visibility.
+     *
+     * @return list<array{slug:string,title:string,description:string,visibility:string,sections:int,lessons:int}>
+     */
+    public function ownedBy(int $userId): array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT c.slug, c.title, c.description, c.visibility,
+                    (SELECT COUNT(*) FROM sections s WHERE s.course_id = c.course_id) AS sections,
+                    (SELECT COUNT(*) FROM lessons l WHERE l.course_id = c.course_id) AS lessons
+             FROM courses c WHERE c.owner_id = :owner ORDER BY c.created_at DESC, c.course_id DESC'
+        );
+        $stmt->bindValue('owner', $userId, PDO::PARAM_INT);
+        $stmt->execute();
+
+        return array_map(static fn (array $r): array => [
+            'slug' => (string) $r['slug'],
+            'title' => (string) $r['title'],
+            'description' => (string) $r['description'],
+            'visibility' => (string) $r['visibility'],
+            'sections' => (int) $r['sections'],
+            'lessons' => (int) $r['lessons'],
+        ], $stmt->fetchAll(PDO::FETCH_ASSOC));
+    }
+
+    /** Make the owner's course private or public. False when the owner has no such course. */
+    public function setVisibility(int $userId, string $slug, string $visibility): bool
+    {
+        if (!in_array($visibility, ['private', 'public'], true) || !self::isSlug($slug)) {
+            return false;
+        }
+        $stmt = $this->db->prepare('UPDATE courses SET visibility = :visibility, updated_at = :now WHERE slug = :slug AND owner_id = :owner');
+        $stmt->bindValue('visibility', $visibility);
+        $stmt->bindValue('now', time(), PDO::PARAM_INT);
+        $stmt->bindValue('slug', $slug);
+        $stmt->bindValue('owner', $userId, PDO::PARAM_INT);
+        $stmt->execute();
+
+        return $stmt->rowCount() === 1;
+    }
+
+    /** Delete the owner's course with its sections and lessons. False when the owner has no such course. */
+    public function delete(int $userId, string $slug): bool
+    {
+        if (!self::isSlug($slug)) {
+            return false;
+        }
+        $stmt = $this->db->prepare('DELETE FROM courses WHERE slug = :slug AND owner_id = :owner');
+        $stmt->bindValue('slug', $slug);
+        $stmt->bindValue('owner', $userId, PDO::PARAM_INT);
+        $stmt->execute();
+
+        return $stmt->rowCount() === 1;
     }
 
     /** @return list<array{position:int,title:string,description:string,lessons:list<array<string,mixed>>}> */

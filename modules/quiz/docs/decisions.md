@@ -465,6 +465,34 @@ consent rules, visitor identity, retention and dashboard.
   the page.
 - **Privacy policy updated** (quiz section), per the root `CLAUDE.md`.
 
+## D21. Make a course by pasting text: private, or public by link
+
+**Status: built.** The first slice of D17, without files, the worker or any model call.
+
+- **Input:** a signed-in user (D20) pastes text at `/quiz/new`. `CourseBuilder` splits it with
+  Markdown headings: `# Section`, `## Lesson`; no headings means one lesson; headings in code
+  fences are text. Text that would be dropped (before the first heading, between a section and its
+  first lesson, an empty lesson) is refused with a message instead. Hidden and control characters
+  are stripped (D17 step 3). The lesson text is exactly what was pasted, so the model writes no
+  lesson text and prompt injection stays limited to the lesson boundary (D18).
+- **Storage:** the existing tables. `owner_id` is the account id; the course is `published` at once
+  with `visibility` `private` or `public`. No migration. `CourseImport::create()` takes the first free
+  slug (`slug`, `slug-2`, ... ; never a reserved word or a built-in course) and checks the per-account
+  limit inside one `BEGIN IMMEDIATE`. A seed import still can't overwrite a user's course.
+- **Private** = the owner only, signed in: everyone else gets the same 404 as for a missing course.
+  **Public** = anyone with the link can read the course and take quizzes, but it is **not listed**
+  on `/quiz`, which stays built-in courses, so nothing is discoverable and nobody needs to moderate
+  a public list. This differs from D17 step 8 (admin approval before anything is public): the link
+  is the only way in, and a public course costs the same LLM calls as any other, under the same
+  rate limits. If a list of public courses is wanted later, that is where approval comes in.
+- **The owner** sees a panel on the course page: switch private/public (the shareable link appears
+  when public), and delete (two clicks). `/quiz` shows "Your courses" with a Public/Private badge.
+- **Limits:** 20,000 characters per lesson (each question re-sends the lesson), 200,000 per course,
+  100 lessons, 10 courses per account. These are first guesses; see "Open questions" in `plan.md`.
+- **Slugs of user courses can be deleted and reused**, unlike built-in ones (D15): deleting a
+  course frees its slug, and a visitor's local stats for it become orphaned. Acceptable for now.
+- Privacy policy updated (stored text, public by link).
+
 ## D20. Making quizzes needs a site account, the same one as the tier list
 
 **Status: sign-in built; nothing in the quiz uses it yet.**

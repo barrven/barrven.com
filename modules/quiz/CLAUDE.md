@@ -8,17 +8,21 @@ for the spec, plan and decisions.
 
 ## Layout
 
-- `module.php`: routes `GET /quiz`, `GET /quiz/{course}`, `GET /quiz/{course}/{lesson}`,
+- `module.php`: routes `GET /quiz`, `GET`/`POST /quiz/new` (make a course), `GET /quiz/{course}`,
+  `POST /quiz/{course}/visibility` and `.../delete` (owner only), `GET /quiz/{course}/{lesson}`,
   `POST /quiz/{course}/{lesson}/question`, `POST /quiz/{course}/{lesson}/rating` (slugs,
-  `CourseStore::SLUG`).
+  `CourseStore::SLUG`). Fixed routes come before the slug routes.
 - `Controller.php`: thin; renders views, returns the generator's JSON, and passes checked
   thumbs up/down to `Modules\Analytics\Store::recordRating()` (D19).
 - `CourseStore.php`: the only class that reads courses (`courses`, `sections`, `lessons`
-  tables, `migrations/002_courses.sql`). Looks lessons up by slug; draft and private
-  courses come back as null.
+  tables, `migrations/002_courses.sql`). Looks lessons up by slug. Takes the viewer's
+  account id: a course comes back only if it is public or the viewer owns it, else null.
+  `listed()` is built-in courses only (a user's public course is never listed).
 - `CourseImport.php`: validates a seed file and upserts it by slug (sections and lessons
   replaced in one transaction; an unchanged file writes nothing). `bin/import-course.php`
-  is its CLI.
+  is its CLI. `create()` stores a signed-in user's course (private or public), picks the
+  first free slug and enforces `CourseStore::MAX_OWNED` in one transaction.
+- `CourseBuilder.php`: pasted text to a seed-format course, by `#` / `##` headings (D21). No model.
 - `RateLimiter.php`: per-visitor hourly and global daily caps on live calls (SQLite,
   `migrations/001_rate_limit.sql`). `ClientIp.php`: the visitor's IP, Cloudflare-aware.
 - `QuizGenerator.php`: builds the prompt from a `CourseStore::lesson()` record, calls the
@@ -65,7 +69,11 @@ for the spec, plan and decisions.
   with the tier list, `docs/decisions.md` D20). Never read the session key or
   `account.sqlite` directly, and don't add quiz-only accounts.
 - Courses are read only through `CourseStore`, by slug. No request value goes near the
-  filesystem. A draft or private course answers 404, the same as one that doesn't exist.
+  filesystem. A draft course, or a private one seen by anyone but its owner, answers 404,
+  the same as one that doesn't exist. Pass the viewer (`Auth::user()['id']`) to every
+  `CourseStore` read that serves a page or a question; owner actions check `owner_id` in SQL.
+- User-made course text is as untrusted as model output: escape it, and it only ever reaches the
+  model inside the lesson boundary (D18). The model never writes lesson text (D21).
 - A slug never changes once published (D15): links and visitors' stats depend on it.
   Edit titles freely; don't rename slugs in a seed file.
 - Visitors see provider errors only as `The <provider> API request failed with status N.`
@@ -100,7 +108,14 @@ for the spec, plan and decisions.
 2. Register it in `Llm/Factory.php` `PROVIDERS`.
 3. Add request/response checks to `tests/run.php` using the fake transport.
 
-## Adding a course
+## Adding a course (as a user)
+
+A signed-in user pastes text at `/quiz/new`; `CourseBuilder` splits it by headings and
+`CourseImport::create()` stores it as theirs. Limits: `CourseBuilder::MAX_*` (lesson, total,
+lessons) and `CourseStore::MAX_OWNED` courses per account. Public means anyone with the link
+(D21). PDF/DOCX upload and model-proposed structure (D17) are not built.
+
+## Adding a course (built-in)
 
 1. Write `data/seed/<slug>.json` (format 1, D14): `format`, `slug`, `title`,
    `description`, `sections[{title, description, lessons[{slug, title, content}]}]`.

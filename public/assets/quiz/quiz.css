@@ -19,6 +19,32 @@
 .quiz-account-note a, .quiz-account-note strong { color: var(--text); }
 .quiz-account-note a { text-decoration: underline; }
 
+/* ---------- making courses (D21) ---------- */
+
+.quiz-owned { margin-bottom: 28px; }
+.quiz-errors { margin: 0; padding-left: 1.2em; }
+.quiz-new-text { font-family: var(--font-mono, monospace); min-height: 16em; }
+.quiz-visibility { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px 16px; }
+.quiz-visibility label { display: block; font-weight: 400; margin: 6px 0; }
+.quiz-badge {
+    display: inline-block;
+    margin-right: 6px;
+    padding: 1px 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-pill);
+    font-size: .75rem;
+}
+.quiz-owner {
+    margin: 0 0 24px;
+    padding: 12px 16px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+}
+.quiz-owner-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.quiz-owner-row select { width: auto; }
+.quiz-delete summary { cursor: pointer; color: var(--text-dim); }
+
 .card p.quiz-course-count { margin-top: 10px; font-size: .85rem; }
 
 .quiz-sections-title { margin-top: 28px; }

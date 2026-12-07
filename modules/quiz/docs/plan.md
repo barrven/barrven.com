@@ -36,6 +36,10 @@
   - [x] Updated `spec.md`, the module `CLAUDE.md` (layout, rules, "Adding a course")
     and `README.md`.
 
+- [x] **Make a course by pasting text** (`decisions.md` D21): `/quiz/new`, headings split the
+  text into sections and lessons, private or public-by-link, owner can switch and delete.
+  `CourseBuilder`, `CourseImport::create()`, owner-aware `CourseStore`, tests, privacy policy.
+
 ## Next
 
 Roughly in priority order, carried over from the original `todo.md`. (Item 1, courses in
@@ -47,11 +51,13 @@ SQLite, is done; see above.)
 3. **Fill in Core 2.** As a seed file `data/seed/comptia-a-plus-core2.json` (D14).
 4. **Server-side stats.** Local stats exist (localStorage). Moving them to SQLite would
    need an identity first, and would let stats follow you across devices.
-5. **Use the accounts.** Sign-in exists (D20); nothing in the quiz is tied to an account
-   yet. Owned courses (6) and stats across devices (4) key on `Auth::user()['id']`.
-   Until 6 ships, the course list's signed-in line says making quizzes is coming soon.
-6. **Create a course from uploaded documents** (D17). Signed-in users only (D20). Needs
-   per-user quotas, the ingest worker on cron, and a privacy policy update.
+5. **Use the accounts.** Owned courses exist (D21); stats across devices (4) still key on
+   `Auth::user()['id']` and are not built.
+6. **Create a course from uploaded documents** (D17). Pasted text exists (D21); this adds PDF
+   and DOCX extraction, model-proposed structure, the review step, the ingest worker on cron and
+   upload quotas. Reuse `CourseBuilder`'s cleaning and `CourseImport::create()`.
+6a. **Edit a user's course** (rename, edit lesson text, add or remove lessons). Today a user
+   deletes and re-pastes.
 7. **Follow-up questions** about the current question (chat).
 8. **Course generation** from a described goal. Can reuse the seed format and the
    review step from D17, but needs its own decision: here the model does write lesson
@@ -70,4 +76,5 @@ SQLite, is done; see above.)
   goes in `CourseImport::RESERVED`; `api` and `new` are reserved already. Any others?
 - Upload limits: file size, extracted characters, files per user per day, and the
   maximum lesson length (every question re-sends the whole lesson).
-- Should a private course be shareable by link, without being public?
+- Should public courses ever be listed (with admin approval, D17), or stay link-only (D21)?
+- Are the paste limits in D21 right (20,000 characters a lesson, 100 lessons, 10 courses)?

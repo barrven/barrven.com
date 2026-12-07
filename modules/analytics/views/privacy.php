@@ -12,7 +12,7 @@ $retainYears = (int) round(Store::RETAIN_DAYS / 365);
 ?>
 <article class="privacy">
     <h1>Privacy policy</h1>
-    <p class="privacy-updated">Last updated December 6, 2026</p>
+    <p class="privacy-updated">Last updated December 7, 2026</p>
 
     <p>
         This is a personal website. This page explains what it collects about you, why, and what you can do about it.
@@ -111,6 +111,12 @@ $retainYears = (int) round(Store::RETAIN_DAYS / 365);
         <a href="#stats">visitor stats</a>, under the same visitor ID or daily key as your page views, so your cookie
         choice applies to them too. They are kept for the same time. Removing a rating removes it. Your other quiz
         stats (answers, scores and flagged questions) stay in your browser and are never sent to this site.
+    </p>
+    <p>
+        If you're signed in, you can make your own quiz courses by pasting text. The course (its title, description and
+        text) is stored on this server under your account until you delete it. A private course can only be opened by
+        you. A public course can be opened by anyone who has its link; it isn't listed on the site. When someone takes
+        a quiz on a course, that course's text is sent to the AI provider to write the questions, as above.
     </p>
 
     <h2 id="cloudflare">Cloudflare and server logs</h2>

@@ -39,11 +39,12 @@ final class CourseImport
 
     /**
      * Everything wrong with a decoded seed file, as "path: problem" lines.
-     * Empty when the file can be imported.
+     * Empty when the file can be imported. `$reservedOk` accepts a reserved
+     * slug, for `create()`, which never uses the slug as given.
      *
      * @return list<string>
      */
-    public static function validate(mixed $data): array
+    public static function validate(mixed $data, bool $reservedOk = false): array
     {
         if (!self::isObject($data) || $data === []) {
             return ['The file must contain a JSON object.'];
@@ -56,7 +57,7 @@ final class CourseImport
         $slug = $data['slug'] ?? null;
         if (!is_string($slug) || !CourseStore::isSlug($slug)) {
             $problems[] = 'slug: must be lowercase words of a-z and 0-9 joined by hyphens, at most ' . CourseStore::SLUG_MAX . ' characters.';
-        } elseif (in_array($slug, self::RESERVED, true)) {
+        } elseif (!$reservedOk && in_array($slug, self::RESERVED, true)) {
             $problems[] = "slug: \"$slug\" is reserved for a fixed route.";
         }
         self::checkTitle($data['title'] ?? null, 'title', $problems);
@@ -177,6 +178,78 @@ final class CourseImport
         }
 
         return ['result' => $existing === false ? 'created' : 'updated'] + $summary;
+    }
+
+    /**
+     * Store a new course that belongs to a signed-in user (D21), published at
+     * once as private or public. The file's slug is only a starting point: the
+     * first free one is used (`slug`, `slug-2`, ...), so a user can't take a
+     * name or collide with a built-in course, and the count and the slug are
+     * settled in one transaction.
+     *
+     * @return array{result:'created',slug:string,sections:int,lessons:int}
+     * @throws \InvalidArgumentException when the data is invalid or the user is at the course limit
+     */
+    public function create(int $ownerId, string $visibility, mixed $data): array
+    {
+        if (!in_array($visibility, ['private', 'public'], true)) {
+            throw new \InvalidArgumentException('visibility: must be private or public.');
+        }
+        $problems = self::validate($data, true);
+        if ($problems !== []) {
+            throw new \InvalidArgumentException(implode("\n", $problems));
+        }
+        $course = self::normalize($data);
+
+        $this->db->exec('BEGIN IMMEDIATE');
+        try {
+            $count = $this->db->prepare('SELECT COUNT(*) FROM courses WHERE owner_id = ?');
+            $count->bindValue(1, $ownerId, PDO::PARAM_INT);
+            $count->execute();
+            if ((int) $count->fetchColumn() >= CourseStore::MAX_OWNED) {
+                throw new \InvalidArgumentException('You already have ' . CourseStore::MAX_OWNED . ' courses, the most allowed. Delete one to make another.');
+            }
+
+            $taken = $this->db->prepare('SELECT 1 FROM courses WHERE slug = ?');
+            $slug = $course['slug'];
+            for ($n = 2; in_array($slug, self::RESERVED, true) || self::exists($taken, $slug); $n++) {
+                $slug = rtrim(substr($course['slug'], 0, CourseStore::SLUG_MAX - strlen("-$n")), '-') . "-$n";
+            }
+
+            $now = ($this->clock)();
+            $insert = $this->db->prepare(
+                "INSERT INTO courses (slug, title, description, owner_id, status, visibility, created_at, updated_at)
+                 VALUES (?, ?, ?, ?, 'published', ?, ?, ?)"
+            );
+            $insert->bindValue(1, $slug);
+            $insert->bindValue(2, $course['title']);
+            $insert->bindValue(3, $course['description']);
+            $insert->bindValue(4, $ownerId, PDO::PARAM_INT);
+            $insert->bindValue(5, $visibility);
+            $insert->bindValue(6, $now, PDO::PARAM_INT);
+            $insert->bindValue(7, $now, PDO::PARAM_INT);
+            $insert->execute();
+
+            $this->replaceContent((int) $this->db->lastInsertId(), $course['sections']);
+            $this->db->exec('COMMIT');
+        } catch (\Throwable $e) {
+            $this->db->exec('ROLLBACK');
+            throw $e;
+        }
+
+        return [
+            'result' => 'created',
+            'slug' => $slug,
+            'sections' => count($course['sections']),
+            'lessons' => array_sum(array_map(static fn (array $s): int => count($s['lessons']), $course['sections'])),
+        ];
+    }
+
+    private static function exists(\PDOStatement $stmt, string $slug): bool
+    {
+        $stmt->execute([$slug]);
+
+        return $stmt->fetchColumn() !== false;
     }
 
     /** @param list<array{title:string,description:string,lessons:list<array{slug:string,title:string,content:string}>}> $sections */
