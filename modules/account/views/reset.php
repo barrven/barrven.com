@@ -6,15 +6,15 @@ declare(strict_types=1);
  * @var string      $token
  */
 ?>
-<section class="tierlist-login card">
-    <p class="eyebrow">Tier List Maker</p>
+<section class="account-form card">
+    <p class="eyebrow">Your account</p>
     <h1 class="page-title">Choose a new password</h1>
 
     <?php if ($error): ?>
         <div class="alert alert-error" role="alert"><?= e($error) ?></div>
     <?php endif; ?>
 
-    <form method="post" action="<?= e(url('/tierlist/reset')) ?>">
+    <form method="post" action="<?= e(url('/account/reset')) ?>">
         <?= csrf_field() ?>
         <input type="hidden" name="token" value="<?= e($token) ?>">
         <div class="field">

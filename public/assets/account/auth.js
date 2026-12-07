@@ -1,5 +1,5 @@
-// Cloudflare Turnstile on the tier list sign-in forms (log in, register,
-// forgot password). The widget, rendered inside the form, puts its token in a
+// Cloudflare Turnstile on the account forms (log in, sign up, forgot
+// password). The widget, rendered inside the form, puts its token in a
 // hidden "cf-turnstile-response" input and the form posts normally.
 //
 // A token can be verified only once, and every page load renders a new

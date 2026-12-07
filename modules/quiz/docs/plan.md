@@ -13,6 +13,9 @@
   call, card on `/projects`.
 - [x] Do-not-repeat history kept in the session instead of sent by the browser
   (`decisions.md` D18a).
+- [x] Sign-in with the site accounts shared with the tier list (`modules/account`,
+  `decisions.md` D20). The course list tells signed-out visitors they can make their own
+  quizzes once signed in, with log-in and sign-up links.
 - [x] **Courses in SQLite, with a URL per course and lesson** (`decisions.md` D14–D16, D18).
   - [x] `migrations/002_courses.sql`: `courses`, `sections`, `lessons`.
   - [x] One-off conversion of the Core 1 manifest and transcripts into
@@ -44,9 +47,11 @@ SQLite, is done; see above.)
 3. **Fill in Core 2.** As a seed file `data/seed/comptia-a-plus-core2.json` (D14).
 4. **Server-side stats.** Local stats exist (localStorage). Moving them to SQLite would
    need an identity first, and would let stats follow you across devices.
-5. **Accounts.** Needed for uploads (6), and for stats across devices (4).
-6. **Create a course from uploaded documents** (D17). Needs accounts (5), per-user
-   quotas, the ingest worker on cron, and a privacy policy update.
+5. **Use the accounts.** Sign-in exists (D20); nothing in the quiz is tied to an account
+   yet. Owned courses (6) and stats across devices (4) key on `Auth::user()['id']`.
+   Until 6 ships, the course list's signed-in line says making quizzes is coming soon.
+6. **Create a course from uploaded documents** (D17). Signed-in users only (D20). Needs
+   per-user quotas, the ingest worker on cron, and a privacy policy update.
 7. **Follow-up questions** about the current question (chat).
 8. **Course generation** from a described goal. Can reuse the seed format and the
    review step from D17, but needs its own decision: here the model does write lesson

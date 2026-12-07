@@ -1,0 +1,238 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Dependency-free test runner:  php modules/account/tests/run.php
+ * Exits non-zero if any check fails. Uses in-memory databases, never storage/db,
+ * and sends no email.
+ */
+
+require dirname(__DIR__, 3) . '/src/bootstrap.php';
+
+use Core\Response;
+use Modules\Account\Auth;
+use Modules\Account\AuthController;
+use Modules\Account\SignupCode;
+use Modules\Account\Store;
+
+$passed = 0;
+$failed = 0;
+
+function check(string $name, bool $ok): void
+{
+    global $passed, $failed;
+    if ($ok) {
+        $passed++;
+        echo "  ok   $name\n";
+    } else {
+        $failed++;
+        echo "  FAIL $name\n";
+    }
+}
+
+function memoryDb(string ...$migrations): PDO
+{
+    $pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+    $pdo->exec('PRAGMA foreign_keys = ON');
+    foreach ($migrations as $file) {
+        $pdo->exec((string) file_get_contents($file));
+    }
+
+    return $pdo;
+}
+
+function accountDb(): PDO
+{
+    return memoryDb(dirname(__DIR__) . '/migrations/001_accounts.sql');
+}
+
+function location(Response $response): string
+{
+    return (string) ($response->headers['Location'] ?? '');
+}
+
+echo "Auth::safeNext (no open redirects)\n";
+check('keeps a site path', Auth::safeNext('/tierlist') === '/tierlist');
+check('keeps a path with a query', Auth::safeNext('/quiz?course=a&detail=b%20c') === '/quiz?course=a&detail=b%20c');
+check('refuses //host', Auth::safeNext('//evil.com') === '/');
+check('refuses /\\host', Auth::safeNext('/\\evil.com') === '/');
+check('refuses a full URL', Auth::safeNext('https://evil.com/') === '/');
+check('refuses a relative path', Auth::safeNext('tierlist') === '/');
+check('refuses control characters and spaces', Auth::safeNext("/a\r\nLocation: x") === '/' && Auth::safeNext('/a b') === '/');
+check('refuses non-strings and very long paths', Auth::safeNext(['/x']) === '/' && Auth::safeNext('/' . str_repeat('a', 400)) === '/');
+check('uses the given default', Auth::safeNext(null, '/quiz') === '/quiz');
+check('login URL carries next', Auth::loginUrl('/quiz') === '/account/login?next=%2Fquiz');
+check('register URL carries next', Auth::registerUrl('/tierlist/lists/3') === '/account/register?next=%2Ftierlist%2Flists%2F3');
+check('no next for the homepage or a bad path', Auth::loginUrl('/') === '/account/login' && Auth::loginUrl('//x') === '/account/login');
+
+echo "Auth::user and sessions\n";
+$sessionStore = new Store(accountDb());
+$sessionUserId = $sessionStore->createUser('sam', 'sam@example.com', 'hash');
+$_SESSION = [];
+check('signed out', Auth::user($sessionStore) === null);
+$_SESSION[Auth::SESSION_KEY] = ['id' => '3', 'username' => 'sam'];
+check('a string id is not trusted', Auth::user($sessionStore) === null);
+$_SESSION[Auth::SESSION_KEY] = 'sam';
+check('garbage is ignored', Auth::user($sessionStore) === null);
+$_SESSION[Auth::SESSION_KEY] = ['id' => $sessionUserId, 'username' => 'sam'];
+check('an old-format session (no version) is not honoured', Auth::user($sessionStore) === null && !isset($_SESSION[Auth::SESSION_KEY]));
+Auth::signIn($sessionUserId, 0, time());
+check('signIn stores a session the account accepts', Auth::user($sessionStore) === ['id' => $sessionUserId, 'username' => 'sam']);
+Auth::signOut();
+check('signOut clears it', Auth::user($sessionStore) === null);
+
+$account = $sessionStore->findUserById($sessionUserId);
+$now = 1_000_000;
+$session = ['id' => $sessionUserId, 'v' => (int) $account['session_version'], 'login_at' => $now, 'seen' => $now];
+check('a fresh session is valid', Auth::valid($session, $account, $now + 10));
+check('no session is invalid', !Auth::valid(null, $account, $now));
+check('a deleted account is invalid', !Auth::valid($session, null, $now));
+check('a session for another account is invalid', !Auth::valid(['id' => $sessionUserId + 1] + $session, $account, $now));
+check('idle too long is invalid', !Auth::valid($session, $account, $now + Auth::IDLE_SECONDS + 1));
+check('just inside the idle limit is valid', Auth::valid($session, $account, $now + Auth::IDLE_SECONDS));
+$busy = ['seen' => $now + Auth::MAX_SECONDS] + $session;
+check('past the absolute limit is invalid even if active', !Auth::valid($busy, $account, $now + Auth::MAX_SECONDS + 1));
+check('string ids are rejected', !Auth::valid(['id' => (string) $sessionUserId] + $session, $account, $now));
+Auth::signIn($sessionUserId, 0, time());
+$sessionStore->setPassword($sessionUserId, 'newhash');
+check('a password reset bumps session_version', (int) $sessionStore->findUserById($sessionUserId)['session_version'] === (int) $account['session_version'] + 1);
+check('a session from before the reset is no longer honoured', Auth::user($sessionStore) === null);
+Auth::signOut();
+
+echo "SignupCode\n";
+$codes = array_map(static fn (): string => SignupCode::generate(), range(1, 50));
+check('codes are 6 digits', array_filter($codes, static fn (string $c): bool => !preg_match('/^\d{6}$/', $c)) === []);
+check('codes vary', count(array_unique($codes)) > 40);
+check('pasted code with spaces works', SignupCode::normalize(" 123 456\n") === '123456');
+check('dashes work', SignupCode::normalize('123-456') === '123456');
+check('too short or too long is refused', SignupCode::normalize('12345') === null && SignupCode::normalize('1234567') === null);
+check('empty is refused', SignupCode::normalize('') === null);
+check('matches its hash', SignupCode::matches('012345', SignupCode::hash('012345')));
+check('another code does not match', !SignupCode::matches('012346', SignupCode::hash('012345')));
+
+echo "Store: one-time import of the tier list's accounts\n";
+$tierlistMigrations = glob(dirname(__DIR__, 2) . '/tierlist/migrations/*.sql');
+sort($tierlistMigrations, SORT_NATURAL);
+$tier = memoryDb(...$tierlistMigrations);
+$tier->exec("INSERT INTO users (user_id, username, home_directory, email, password_hash, failed_logins, locked_until)
+             VALUES (3, 'Sam', '', 'Sam@Example.com', 'hash-sam', 2, 0),
+                    (8, 'oldtimer', 'x', NULL, NULL, 0, 0),
+                    (12, 'kim', '', 'kim@example.com', 'hash-kim', 0, 0)");
+$db = accountDb();
+$store = new Store($db);
+check('nothing imported yet', !$store->imported(Store::LEGACY_IMPORT));
+check('imports every account', $store->importLegacyUsers($tier) === 3);
+check('marks the import done', $store->imported(Store::LEGACY_IMPORT));
+check('keeps the user id', (int) ($store->findUserByName('sam')['user_id'] ?? 0) === 3);
+check('keeps the password hash and counters', ($store->findUserByName('sam')['password_hash'] ?? '') === 'hash-sam'
+    && (int) $store->findUserByName('sam')['failed_logins'] === 2);
+check('lower-cases the email', $store->findUserByEmail('sam@example.com') !== null);
+$old = $store->findUserByName('oldtimer');
+check('keeps legacy username-only accounts (inert)', $old !== null && $old['password_hash'] === null && $old['email'] === null);
+check('imported emails are not marked verified', $store->findUserByName('kim')['email_verified_at'] === null);
+check('a second import does nothing', $store->importLegacyUsers($tier) === 0 && (int) $db->query('SELECT COUNT(*) FROM users')->fetchColumn() === 3);
+check('new accounts get ids past the imported ones', $store->createUser('newbie', 'new@example.com', 'h') === 13);
+$tier2 = memoryDb(...$tierlistMigrations);
+$tier2->exec("INSERT INTO users (user_id, username, home_directory) VALUES (20, 'ghost', '')");
+$store2 = new Store(accountDb());
+$store2->importLegacyUsers($tier2);
+check('a password-less account with the highest id still keeps its id and name taken', $store2->findUserByName('ghost') !== null
+    && $store2->createUser('fresh', 'fresh@example.com', 'h') === 21);
+check('an imported password-less account has no email or password to log in with', $store2->findUserByName('ghost')['password_hash'] === null);
+$empty = new Store(accountDb());
+check('no tier list database: nothing to copy, still marked done', $empty->importLegacyUsers(null) === 0 && $empty->imported(Store::LEGACY_IMPORT));
+
+echo "Store: users\n";
+check('name lookup is case-insensitive', (int) ($store->findUserByName('SAM')['user_id'] ?? 0) === 3);
+check('new accounts are verified', $store->findUserByName('newbie')['email_verified_at'] !== null);
+try {
+    $store->createUser('NewUser2', 'NEW@example.com', 'h');
+    check('duplicate email is refused', false);
+} catch (PDOException) {
+    check('duplicate email is refused', true);
+}
+check('there is no way to claim a legacy username-only account', !method_exists($store, 'claimUser'));
+for ($i = 0; $i < 4; $i++) {
+    $store->recordFailedLogin(12, 5, 900);
+}
+check('four failures do not lock', (int) $store->findUserByName('kim')['locked_until'] === 0);
+$store->recordFailedLogin(12, 5, 900);
+check('the fifth locks the account', (int) $store->findUserByName('kim')['locked_until'] > time());
+$store->createReset(12, str_repeat('a', 64), 3600);
+check('reset token resolves', $store->userIdForReset(str_repeat('a', 64)) === 12);
+$store->setPassword(12, 'new-hash');
+$kim = $store->findUserByName('kim');
+check('a reset clears the lockout and the token', (int) $kim['locked_until'] === 0 && $store->userIdForReset(str_repeat('a', 64)) === null);
+check('a reset marks the email verified', $kim['email_verified_at'] !== null);
+
+echo "Store: pending sign-ups\n";
+$a = $store->createSignup('alex', 'Alex@example.com', 'h1', SignupCode::hash('111111'), 900);
+check('lastCodeSentTo knows a pending address', ($store->lastCodeSentTo('alex@example.com') ?? 0) >= time() - 1);
+check('no code sent to an unknown address', $store->lastCodeSentTo('nobody@example.com') === null);
+$b = $store->createSignup('alex2', 'alex@example.com', 'h2', SignupCode::hash('222222'), 900);
+check('a newer sign-up for the same email replaces the older', $store->signup($a) === null && $store->signup($b) !== null);
+$store->recordWrongCode($b);
+check('wrong codes are counted', (int) $store->signup($b)['attempts'] === 1);
+$store->replaceCode($b, SignupCode::hash('333333'), 900);
+$row = $store->signup($b);
+check('a new code resets the count and counts the send', (int) $row['attempts'] === 0 && (int) $row['sends'] === 2
+    && SignupCode::matches('333333', (string) $row['code_hash']));
+$db->exec("UPDATE signups SET expires_at = 1 WHERE signup_id = $b");
+$store->deleteExpiredSignups();
+check('expired sign-ups are cleared', $store->signup($b) === null);
+
+echo "Sign-up code step (AuthController::verify / resendCode)\n";
+$_SERVER['REQUEST_METHOD'] = 'POST';
+$controller = new AuthController($store);
+$startSignup = static function (string $username, string $email, string $code = '424242') use ($store): int {
+    $id = $store->createSignup($username, $email, password_hash('password1', PASSWORD_DEFAULT), SignupCode::hash($code), 900);
+    $_SESSION = ['account_signup' => ['id' => $id, 'next' => '/quiz']];
+
+    return $id;
+};
+
+$id = $startSignup('casey', 'casey@example.com');
+$_POST = ['code' => '000000'];
+$response = $controller->verify();
+check('a wrong code is refused', $response->status === 422 && Auth::user($store) === null);
+check('it counts as an attempt', (int) $store->signup($id)['attempts'] === 1);
+$_POST = ['code' => '12'];
+check('a malformed code is refused without counting', $controller->verify()->status === 422 && (int) $store->signup($id)['attempts'] === 1);
+$_POST = ['code' => '424 242'];
+$response = $controller->verify();
+check('the right code redirects to next', $response->status === 302 && location($response) === '/quiz');
+$casey = $store->findUserByName('casey');
+check('the account is created, verified', $casey !== null && $casey['email_verified_at'] !== null && password_verify('password1', (string) $casey['password_hash']));
+check('and signed in', Auth::user($store) === ['id' => (int) $casey['user_id'], 'username' => 'casey']);
+check('the sign-up is gone', $store->signup($id) === null && !isset($_SESSION['account_signup']));
+$_POST = ['code' => '424242'];
+check('the code cannot be used again', $controller->verify()->status === 422 && $store->findUserByName('casey') !== null);
+
+$id = $startSignup('dana', 'dana@example.com');
+$_POST = ['code' => '999999'];
+for ($i = 0; $i < AuthController::CODE_ATTEMPTS; $i++) {
+    $controller->verify();
+}
+$_POST = ['code' => '424242'];
+check('after five wrong codes even the right one is refused', $controller->verify()->status === 422 && $store->findUserByName('dana') === null);
+
+$id = $startSignup('erin', 'erin@example.com');
+$db->exec("UPDATE signups SET expires_at = " . (time() - 1) . " WHERE signup_id = $id");
+check('an expired code is refused', $controller->verify()->status === 422 && $store->findUserByName('erin') === null);
+
+$id = $startSignup('dupe', 'kim@example.com');
+$response = $controller->verify();
+check('an email taken meanwhile sends them back to step 1', $response->status === 422 && $store->signup($id) === null
+    && $store->findUserByName('dupe') === null && Auth::user($store) === null);
+
+$_SESSION = [];
+check('no sign-up in this session: back to step 1', $controller->verify()->status === 422);
+
+$id = $startSignup('fran', 'fran@example.com');
+check('a resend within a minute is refused', $controller->resendCode()->status === 422 && (int) $store->signup($id)['sends'] === 1);
+$db->exec("UPDATE signups SET sends = " . AuthController::CODE_SENDS . ", sent_at = 1 WHERE signup_id = $id");
+check('no more resends after the limit', $controller->resendCode()->status === 422 && (int) $store->signup($id)['sends'] === AuthController::CODE_SENDS);
+
+echo "\n$passed passed, $failed failed\n";
+exit($failed === 0 ? 0 : 1);

@@ -39,7 +39,8 @@ final class Response
     /** Redirect to a site-relative path. External URLs are refused. */
     public static function redirect(string $path, int $status = 302): self
     {
-        if (!str_starts_with($path, '/') || str_starts_with($path, '//')) {
+        // Browsers read "//host" and "/\host" as another site.
+        if (!str_starts_with($path, '/') || str_starts_with($path, '//') || str_starts_with($path, '/\\')) {
             $path = '/';
         }
 

@@ -11,7 +11,6 @@ require dirname(__DIR__, 3) . '/src/bootstrap.php';
 
 use Core\ClientIp;
 use Modules\Tierlist\AuditLog;
-use Modules\Tierlist\Session;
 use Modules\Tierlist\Store;
 
 $passed = 0;
@@ -41,42 +40,24 @@ $reflection = new ReflectionClass(Store::class);
 $store = $reflection->newInstanceWithoutConstructor();
 $reflection->getProperty('db')->setValue($store, $pdo);
 
-echo "Session\n";
-$id = $store->createUser('sam', 'sam@example.com', 'hash');
-$account = $store->findUserById($id);
-$now = 1_000_000;
-$session = ['id' => $id, 'v' => (int) $account['session_version'], 'login_at' => $now, 'seen' => $now];
+echo "Legacy password-less rows\n";
+// Accounts live in account.sqlite now. This database's users table only holds a member row
+// per account for lists.user_id, plus old rows that bin/delete-legacy-users.php removes.
+$pdo->exec("INSERT INTO users (user_id, username, home_directory, email, password_hash) VALUES (1, 'sam', '', 'sam@example.com', 'hash')");
+$pdo->exec("INSERT INTO users (user_id, username, home_directory) VALUES (2, 'oldtimer', '')");
+$pdo->prepare('INSERT INTO lists (user_id, list_name) VALUES (?, ?)')->execute([2, 'old list']);
+check('passwordlessUsers lists only rows with no password', array_column($store->passwordlessUsers(), 'username') === ['oldtimer']);
+check('deletePasswordless refuses a row that has a password', !$store->deletePasswordless(1));
+check('that row is still there', (int) $pdo->query('SELECT COUNT(*) FROM users WHERE user_id = 1')->fetchColumn() === 1);
+check('deletePasswordless removes the legacy row', $store->deletePasswordless(2));
+check('the legacy row is gone', (int) $pdo->query('SELECT COUNT(*) FROM users WHERE user_id = 2')->fetchColumn() === 0);
+check('its lists were removed with it', (int) $pdo->query('SELECT COUNT(*) FROM lists WHERE user_id = 2')->fetchColumn() === 0);
 
-check('a fresh session is valid', Session::valid($session, $account, $now + 10));
-check('no session is invalid', !Session::valid(null, $account, $now));
-check('a deleted account is invalid', !Session::valid($session, null, $now));
-check('a session for another account is invalid', !Session::valid(['id' => $id + 1] + $session, $account, $now));
-check('an old-format session (no version) is invalid', !Session::valid(['id' => $id, 'username' => 'sam'], $account, $now));
-check('idle too long is invalid', !Session::valid($session, $account, $now + Session::IDLE_SECONDS + 1));
-check('just inside the idle limit is valid', Session::valid($session, $account, $now + Session::IDLE_SECONDS));
-$busy = ['seen' => $now + Session::MAX_SECONDS] + $session;
-check('past the absolute limit is invalid even if active', !Session::valid($busy, $account, $now + Session::MAX_SECONDS + 1));
-check('string ids are rejected', !Session::valid(['id' => (string) $id] + $session, $account, $now));
-
-$store->setPassword($id, 'newhash');
-$after = $store->findUserById($id);
-check('a password reset bumps session_version', (int) $after['session_version'] === (int) $account['session_version'] + 1);
-check('a session from before the reset is no longer valid', !Session::valid($session, $after, $now + 10));
-
-echo "Registration\n";
-$legacy = $pdo->prepare("INSERT INTO users (username, home_directory) VALUES ('oldtimer', '')");
-$legacy->execute();
-check('a password-less legacy username still exists as a taken name', $store->findUserByName('OldTimer') !== null);
-check('Store has no way to claim a legacy account', !method_exists($store, 'claimUser'));
-
-$legacyId = (int) $store->findUserByName('oldtimer')['user_id'];
-$pdo->prepare('INSERT INTO lists (user_id, list_name) VALUES (?, ?)')->execute([$legacyId, 'old list']);
-check('passwordlessUsers lists only accounts with no password', array_column($store->passwordlessUsers(), 'username') === ['oldtimer']);
-check('deletePasswordless refuses an account that has a password', !$store->deletePasswordless($id));
-check('the password account is still there', $store->findUserById($id) !== null);
-check('deletePasswordless removes the legacy account', $store->deletePasswordless($legacyId));
-check('the legacy account is gone', $store->findUserByName('oldtimer') === null);
-check('its lists were removed with it', (int) $pdo->query('SELECT COUNT(*) FROM lists WHERE user_id = ' . $legacyId)->fetchColumn() === 0);
+echo "Lists for an account that has no member row yet\n";
+$listId = $store->createList(77, 'newbie', 'first list');
+check('createList adds the member row and the list', $store->ownedList($listId, 77)['list_name'] === 'first list');
+$second = $store->createList(77, 'newbie', 'second list');
+check('a second list reuses the member row', $second !== $listId && count($store->listsForUser(77)) === 2);
 
 echo "Client IP\n";
 check('a spoofed CF header from a non-Cloudflare address is ignored',

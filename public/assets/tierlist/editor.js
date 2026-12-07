@@ -121,7 +121,7 @@
             if (!data.unchanged && !savesInFlight && !draggedUrl) applyServerState(data);
         } catch (error) {
             if (error.status === 404) window.location.href = '/tierlist';          // list deleted elsewhere
-            else if (error.status === 401) window.location.href = '/tierlist/login'; // signed out elsewhere
+            else if (error.status === 401) window.location.href = '/account/login?next=' + encodeURIComponent(location.pathname); // signed out elsewhere
             // Anything else (offline, server hiccup): just try again next tick
         } finally {
             polling = false;

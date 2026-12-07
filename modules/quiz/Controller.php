@@ -10,6 +10,7 @@ use Core\HttpException;
 use Core\Log;
 use Core\Response;
 use Core\View;
+use Modules\Account\Auth;
 use Modules\Analytics\Store as Analytics;
 use Modules\Analytics\UserAgent;
 use Modules\Quiz\Llm\Client;
@@ -27,10 +28,10 @@ final class Controller
         $this->analytics = $analytics;
     }
 
-    /** GET /quiz: the course list. */
+    /** GET /quiz: the course list. Signed-out visitors also see a note on signing in to make their own quizzes. */
     public function index(array $params = []): Response
     {
-        return View::page('quiz', 'index', ['courses' => $this->store()->listed()], [
+        return View::page('quiz', 'index', ['courses' => $this->store()->listed(), 'account' => Auth::user()], [
             'title' => 'Infini Quiz',
             'styles' => ['quiz/quiz.css'],
         ]);

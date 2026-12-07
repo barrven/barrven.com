@@ -29,7 +29,7 @@ for the spec, plan and decisions.
 - `Llm/`: provider layer. `Client.php` (abstract: HTTP + the `generateJson()`
   contract), `OpenAi.php`, `Anthropic.php`, `Factory.php` (picks one from
   `QUIZ_MODEL_PROVIDER`).
-- `views/index.php` (course list), `views/course.php` (this course's stats and review list,
+- `views/index.php` (course list, with the sign-in note), `views/course.php` (this course's stats and review list,
   then sections and lessons, server-rendered; the accordion is `<details>`, no JS),
   `views/lesson.php` (quiz).
 - `data/`: `seed/<slug>.json` built-in courses (format in `docs/decisions.md` D14),
@@ -61,6 +61,9 @@ for the spec, plan and decisions.
 
 ## Rules specific to this module
 
+- Who is signed in comes from `Modules\Account\Auth::user()` (the site accounts shared
+  with the tier list, `docs/decisions.md` D20). Never read the session key or
+  `account.sqlite` directly, and don't add quiz-only accounts.
 - Courses are read only through `CourseStore`, by slug. No request value goes near the
   filesystem. A draft or private course answers 404, the same as one that doesn't exist.
 - A slug never changes once published (D15): links and visitors' stats depend on it.

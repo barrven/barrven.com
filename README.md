@@ -9,13 +9,14 @@ security rules for contributors live in [`CLAUDE.md`](CLAUDE.md).
 | Module | URL | Description |
 | --- | --- | --- |
 | Home | `/`, `/projects` | Homepage and an auto-generated project list built from each module's `module.php`, plus links to older practice projects (`public/assets/older/`). |
-| Tier List Maker | `/tierlist` | Upload images or video and sort them into S/A/B/C/D tiers. Username + password accounts with email password reset and a Cloudflare Turnstile check. SQLite-backed; uploads are served only to their owner. |
+| Tier List Maker | `/tierlist` | Upload images or video and sort them into S/A/B/C/D tiers. Needs a site account. SQLite-backed; uploads are served only to their owner. |
 | Drone + Metronome | `/drone` | Drone for long tones, scales and arpeggios. Piano or circle-of-fifths note selection, metronome, keyboard shortcuts. Old `/drone-app` redirects here. |
 | Scale Randomizer | `/randomizer` | Shows four scales at a time to play from memory, with suggested articulations and a matching arpeggio. Renders notation with a vendored copy of [OpenSheetMusicDisplay](https://opensheetmusicdisplay.org/). Progress and "problem" scales are kept in `localStorage`. |
-| Infini Quiz | `/quiz` | Pick a course and lesson and get generated multiple-choice questions with explanations. Questions come from an LLM (OpenAI or Anthropic) using the lesson transcript; needs `QUIZ_API_KEY` (or `QUIZ_MODE=test` for a canned question). See `modules/quiz/README.md`. |
+| Infini Quiz | `/quiz` | Pick a course and lesson and get generated multiple-choice questions with explanations. Questions come from an LLM (OpenAI or Anthropic) using the lesson transcript; needs `QUIZ_API_KEY` (or `QUIZ_MODE=test` for a canned question). Signed-out visitors see a note that signing in will let them make their own quizzes (not built yet). See `modules/quiz/README.md`. |
+| Accounts | `/account/login`, `/account/register` | One account for the tier list and the quiz (`modules/account`, `storage/db/account.sqlite`). Username + password, an emailed 6-digit code to confirm the address at sign-up, email password reset, and a Cloudflare Turnstile check. Sign-up codes need SMTP (`SMTP_*`); without it production refuses sign-ups and dev writes the code to `storage/logs/account.log`. Tests: `php modules/account/tests/run.php`. |
 | Resume | `/resume` | Resume page driven by JSON in `modules/resume/data/` (`experience.json`, `skills.json`), with a skills UI linking skills to jobs and duties. |
 | Blog | `/blog`, `/blog/<slug>` | Markdown posts in `modules/blog/posts/<slug>.md` with front matter (`title`, `date`, `summary`, `tags`, `draft`, `updated`), rendered by a built-in safe Markdown parser, with fenced code highlighted on the server (`Core\Highlighter`; tests: `php tests/run.php`). Drafts are hidden. |
-| Admin | `/admin` | Private admin portal, not linked from the nav or `/projects`. Separate accounts from the tier list, password plus authenticator-app (TOTP) sign-in. The dashboard shows visitor stats and recent admin activity; log viewer, user management and CMS are planned. See [Admin portal](#admin-portal). |
+| Admin | `/admin` | Private admin portal, not linked from the nav or `/projects`. Separate from site accounts, password plus authenticator-app (TOTP) sign-in. The dashboard shows visitor stats and recent admin activity; log viewer, user management and CMS are planned. See [Admin portal](#admin-portal). |
 | Visitor stats | `POST /visit`, `POST /consent`, `/privacy` | First-party page-view counting (`modules/analytics`, beacon `public/assets/core/visit.js`) with a cookie banner and privacy policy, shown on the admin dashboard. See [Visitor stats](#visitor-stats). |
 
 ## Stack
@@ -105,7 +106,7 @@ php -S localhost:8000 -t public dev-server.php
 
 ## Admin portal
 
-Admins are separate from tier list accounts: they live in `storage/db/admin.sqlite`
+Admins are separate from site accounts: they live in `storage/db/admin.sqlite`
 and use their own session keys. There is no sign-up page; every admin is created
 from the command line, with two-factor authentication from the start.
 

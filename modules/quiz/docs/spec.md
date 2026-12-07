@@ -6,7 +6,7 @@ Behaviour of Infini Quiz as ported from `venabar.com-MVC`. Items marked
 ## Content model **(changed: courses moved from files to SQLite, D14)**
 
 - A **course** has a `slug`, `title`, `description`, `status`, `visibility` and an
-  optional `owner_id` (`NULL` for built-in courses; user-made courses need accounts and
+  optional `owner_id` (`NULL` for built-in courses; user-made courses need accounts, which exist (D20), and
   aren't built). Tables `courses`, `sections`, `lessons` in `storage/db/quiz.sqlite`.
 - A **section** has a `position` (1..n in the course), `title` and `description`.
 - A **lesson** has a `slug`, `title`, `position` (1..n across the whole course, so the
@@ -42,7 +42,11 @@ no redirects.
 ## Course list and course page
 
 - `/quiz`: a card per visible course (title, description, section and lesson counts),
-  "No courses yet" when there are none.
+  "No courses yet" when there are none. Under the intro, a sign-in note. Signed out:
+  "You can create your own quizzes when you're signed in with an account." with Log in
+  and create an account links (site accounts, `/account/login?next=/quiz`). Signed in:
+  "Signed in as <name>. Making your own quizzes is coming soon." and a Log out button.
+  Taking quizzes never needs an account (`decisions.md` D20).
 - `/quiz/{course}`: the course title and description, a link back to all courses, this
   course's stats panel and review list (below), and one collapsible row per section,
   titled `Section N: <title>`. Rendered by the server;
