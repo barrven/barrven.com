@@ -212,7 +212,7 @@ droplet  <--SSH, read-only key--  home machine  --S3 API, R2 token-->  R2 bucket
   `restrict`, an optional `from=` IP and a forced command,
   `deploy/backup-serve.sh`, which ignores whatever is asked and streams one tar
   of consistent database snapshots (`sqlite3 .backup`, never a raw copy of a live
-  file) plus `storage/uploads`. `--include-env` adds `.env` (API and SMTP
+  file) plus `storage/uploads` and `storage/logs`. `--include-env` adds `.env` (API and SMTP
   secrets); without it, keep `.env` in a password manager.
 - `deploy/backup-pull.sh` (home machine): pulls, checks that every database
   passes `PRAGMA integrity_check` and that nothing is a link or special file,

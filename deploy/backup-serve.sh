@@ -7,6 +7,8 @@
 # stream to stdout, made of
 #   db/<module>.sqlite   consistent snapshots (sqlite .backup, opened read-only)
 #   uploads/...          storage/uploads as it is
+#   logs/...             storage/logs (best effort: an unreadable log is skipped
+#                        instead of failing the backup)
 #   env                  a copy of .env, only when INCLUDE_ENV=1 in
 #                        /etc/barrven-backup.conf
 # It runs as an unprivileged user that can only read storage/ (through the
@@ -32,6 +34,9 @@ done
 if [[ $INCLUDE_ENV == 1 && -r "$PROJECT_DIR/.env" ]]; then
     cp "$PROJECT_DIR/.env" "$work/env"
 fi
+
+mkdir "$work/logs"
+cp -R --no-preserve=mode,ownership "$STORAGE"/logs/. "$work/logs/" 2>/dev/null || true
 
 ls "$work"/db/*.sqlite >/dev/null 2>&1 || { echo "no database snapshots made" >&2; exit 1; }
 

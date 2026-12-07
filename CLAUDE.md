@@ -152,10 +152,10 @@ with switchable colour themes and site accounts shared by the tier list and quiz
 - Backups are pulled, never pushed: the server must hold no credentials for the
   backup store. `deploy/backup-user.sh` (server) creates the read-only `bvbackup`
   user whose SSH key is forced to `deploy/backup-serve.sh` (a tar of `sqlite3
-  .backup` snapshots plus `storage/uploads`); `deploy/backup-pull.sh` runs on the
+  .backup` snapshots plus `storage/uploads` and `storage/logs`); `deploy/backup-pull.sh` runs on the
   owner's home machine and stores to restic (Cloudflare R2). Never raw-copy a live
   `.sqlite`. A new module that keeps data under `storage/` must be added to
-  `backup-serve.sh` if it isn't `db/*.sqlite` or `uploads/`. See README "Backups".
+  `backup-serve.sh` if it isn't `db/*.sqlite`, `uploads/` or `logs/`. See README "Backups".
 - `deploy/install.sh`: idempotent, cross-platform setup. Server mode (root on
   Debian/Ubuntu, RHEL family, or elevated Windows via Chocolatey): Apache, PHP, SQLite, vhost, PHP limits,
   permissions, `.env`; from a terminal it prompts for a Cloudflare origin
