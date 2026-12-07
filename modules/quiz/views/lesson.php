@@ -1,15 +1,18 @@
 <?php
 declare(strict_types=1);
 
-/** @var array{course:string,section:string,detail:string,file:string} $lesson */
+/** @var array{course:string,courseTitle:string,section:string,sectionPosition:int,lesson:string,title:string,position:int,content:string} $lesson */
 /** @var bool $testMode */
-$api = url('/quiz/api/question') . '?' . http_build_query(['course' => $lesson['course'], 'detail' => $lesson['detail']]);
+$courseUrl = url('/quiz/' . $lesson['course']);
+$section = 'Section ' . $lesson['sectionPosition'] . ': ' . $lesson['section'];
 ?>
-<div class="quiz quiz-lesson" id="quiz-lesson" data-api="<?= e($api) ?>"
-     data-course="<?= e($lesson['course']) ?>" data-detail="<?= e($lesson['detail']) ?>" data-section="<?= e($lesson['section']) ?>">
+<div class="quiz quiz-lesson" id="quiz-lesson" data-api="<?= e($courseUrl . '/' . $lesson['lesson'] . '/question') ?>"
+     data-rating="<?= e($courseUrl . '/' . $lesson['lesson'] . '/rating') ?>"
+     data-course="<?= e($lesson['course']) ?>" data-lesson="<?= e($lesson['lesson']) ?>"
+     data-title="<?= e($lesson['title']) ?>" data-section="<?= e($section) ?>">
     <p class="eyebrow">Infini Quiz</p>
-    <h1 class="page-title"><?= e($lesson['detail']) ?></h1>
-    <p class="muted"><?= e($lesson['section']) ?> &middot; <a href="<?= e(url('/quiz') . '?' . http_build_query(['course' => $lesson['course']])) ?>">All lessons</a></p>
+    <h1 class="page-title"><?= e($lesson['position']) ?>. <?= e($lesson['title']) ?></h1>
+    <p class="muted"><?= e($lesson['courseTitle']) ?> &middot; <?= e($section) ?> &middot; <a href="<?= e($courseUrl) ?>">All lessons</a></p>
 
     <?php if ($testMode): ?>
         <p class="alert">Test mode (<code>QUIZ_MODE=test</code>): every question is the same canned example. Remove it from <code>.env</code> for generated questions.</p>

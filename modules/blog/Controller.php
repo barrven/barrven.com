@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Blog;
 
 use Core\HttpException;
+use Core\Request;
 use Core\Response;
 use Core\View;
 
@@ -60,7 +61,7 @@ final class Controller
     /** RSS 2.0 feed of the latest posts. */
     public function feed(array $params = []): Response
     {
-        $base = APP_URL !== '' ? APP_URL : 'http://' . ($_SERVER['HTTP_HOST'] ?? 'localhost');
+        $base = Request::baseUrl();
         $esc = static fn (string $s): string => htmlspecialchars($s, ENT_XML1 | ENT_QUOTES, 'UTF-8');
 
         $items = '';

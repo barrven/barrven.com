@@ -119,6 +119,8 @@
         /** Render a widget into box once; later calls return the same promise of its widget id. */
         render: function (box, options) {
             if (box._turnstile) return box._turnstile;
+            // Match the site's colour theme unless the caller chose one.
+            options = Object.assign({ theme: document.documentElement.getAttribute('data-scheme') === 'light' ? 'light' : 'dark' }, options);
             var pending = loadTurnstile().then(function (ts) {
                 box._turnstileId = ts.render(box, options);
                 return box._turnstileId;

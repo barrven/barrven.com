@@ -13,12 +13,25 @@ declare(strict_types=1);
  * @var array       $navItems
  */
 $currentPath = Core\Request::path();
+$themes = Core\Theme::all();
+$themeChoice = Core\Theme::choice();
+$theme = Core\Theme::initial();
+$systemDark = $themes[Core\Theme::SYSTEM_DARK];
+$systemLight = $themes[Core\Theme::SYSTEM_LIGHT];
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="<?= e($theme) ?>" data-scheme="<?= e($themes[$theme]['scheme']) ?>" data-theme-choice="<?= e($themeChoice) ?>" data-theme-dark="<?= e($systemDark['id']) ?>" data-theme-light="<?= e($systemLight['id']) ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- Not deferred: picks the light or dark system theme before first paint. -->
+    <script src="<?= e(asset('core/theme.js')) ?>"></script>
+<?php if ($themeChoice === Core\Theme::SYSTEM): ?>
+    <meta name="theme-color" content="<?= e($systemDark['bg']) ?>" media="(prefers-color-scheme: dark)">
+    <meta name="theme-color" content="<?= e($systemLight['bg']) ?>" media="(prefers-color-scheme: light)">
+<?php else: ?>
+    <meta name="theme-color" content="<?= e($themes[$theme]['bg']) ?>">
+<?php endif; ?>
     <meta name="csrf-token" content="<?= e(csrf_token()) ?>">
     <title><?= $title ? e($title) . ' · ' : '' ?><?= e(APP_NAME) ?></title>
     <link rel="icon" href="/favicon.ico" sizes="any">
@@ -26,6 +39,9 @@ $currentPath = Core\Request::path();
     <link rel="icon" type="image/png" sizes="16x16" href="<?= e(asset('core/favicon/favicon-16x16.png')) ?>">
     <link rel="apple-touch-icon" href="<?= e(asset('core/favicon/apple-touch-icon.png')) ?>">
     <link rel="manifest" href="<?= e(asset('core/favicon/site.webmanifest')) ?>">
+<?php foreach (Core\Theme::stylesheets() as $sheet): ?>
+    <link rel="stylesheet" href="<?= e(asset($sheet)) ?>" data-theme-css="<?= e(basename($sheet, '.css')) ?>">
+<?php endforeach; ?>
     <link rel="stylesheet" href="<?= e(asset('core/site.css')) ?>">
 <?php foreach ($styles as $style): ?>
     <link rel="stylesheet" href="<?= e(asset($style)) ?>">
@@ -80,6 +96,7 @@ $currentPath = Core\Request::path();
 <?php endforeach; ?>
                 <li><button type="button" class="nav-contact" data-contact-open>Contact me</button></li>
             </ul>
+<?php require __DIR__ . '/theme-picker.php'; ?>
         </nav>
     </header>
 

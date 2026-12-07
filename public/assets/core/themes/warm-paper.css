@@ -1,0 +1,39 @@
+/* Theme: Warm paper
+   Scheme: light
+   Order: 40
+   Sepia paper and brown ink with a burnt orange to plum accent. Easy on the
+   eyes for long reads. */
+:root[data-theme="warm-paper"] {
+    color-scheme: light;
+
+    --bg: #f3ead7;
+    --surface: #fbf6ea;
+    --surface-2: #efe5cf;
+    --border: #d8c9ac;
+    --text: #33281c;
+    --text-dim: #6b5a45;
+    --accent: #a14a0f;
+    --accent-2: #8e1d4d;
+    --accent-3: #5b3fa0;
+    --on-accent: #ffffff;
+    --success: #3f6212;
+    --danger: #b42318;
+    --danger-strong: #912018;
+
+    --bg-glow-1: #f7e3c4;
+    --bg-glow-2: #f1dcdc;
+    --overlay: rgb(51 40 28 / 0.45);
+    --shadow-color: rgb(80 55 25 / 0.22);
+    --viz-1: #c2621b;
+    --viz-2: #8e1d4d;
+
+    --syn-string: #3f6212;
+    --syn-number: #a14a0f;
+    --syn-type: #855d0b;
+    --syn-variable: #9f1d2e;
+    --syn-property: #1e4f99;
+    --syn-regex: #8e1d4d;
+    --syn-meta: #5b3fa0;
+    --syn-operator: #0f6460;
+    --syn-comment: #77664f;
+}

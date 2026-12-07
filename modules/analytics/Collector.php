@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Modules\Analytics;
 
 use Core\ClientIp;
-use Core\Consent;
 use Core\Log;
 use Core\Request;
 use Core\Response;
@@ -65,10 +64,7 @@ final class Collector
 
         $day = date('Y-m-d', $now);
         $ip = ClientIp::resolve($_SERVER);
-        $visitorId = Consent::visitorId(true); // null without consent
-        if ($visitorId === null) {
-            Consent::forgetVisitor(); // a leftover id from before a "Reject"
-        }
+        $who = $store->visitorFor($ip, $userAgent, $now);
 
         $utm = [self::clean(Request::post('us'), 100), self::clean(Request::post('um'), 100), self::clean(Request::post('uc'), 100)];
         $source = Source::classify(Request::post('r'), (string) ($_SERVER['HTTP_HOST'] ?? ''), $utm !== ['', '', '']);
@@ -77,10 +73,10 @@ final class Collector
 
         $store->recordView([
             'key' => $key,
-            'visitor' => $visitorId !== null ? Store::consentedVisitor($visitorId) : $store->visitorHash($ip, $userAgent, $day, $now),
-            'consent' => $visitorId !== null,
-            'ip' => $visitorId !== null ? $ip : null,
-            'user_agent' => $visitorId !== null ? mb_substr($userAgent, 0, 500) : null,
+            'visitor' => $who['visitor'],
+            'consent' => $who['consent'],
+            'ip' => $who['consent'] ? $ip : null,
+            'user_agent' => $who['consent'] ? mb_substr($userAgent, 0, 500) : null,
             'day' => $day,
             'hour' => (int) date('G', $now),
             'ts' => $now,

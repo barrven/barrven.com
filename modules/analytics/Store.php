@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Analytics;
 
+use Core\Consent;
 use Core\Db;
 use PDO;
 
@@ -16,6 +17,8 @@ use PDO;
  *    with a random salt that exists for one day and is then deleted. Same
  *    person, same day = same hash, so they are still counted; different days
  *    can't be linked, and nothing personal is stored.
+ *
+ * Also keeps quiz question ratings (thumbs up/down), under the same visitor key.
  */
 final class Store
 {
@@ -24,6 +27,7 @@ final class Store
     public const VISIT_GAP = 1800;               // 30 minutes without a view starts a new visit
     public const MAX_VIEWS_PER_VISITOR = 1000;   // per 24 hours; anything beyond is noise or abuse
     public const MAX_ENGAGED_MS = 4 * 3600 * 1000;
+    public const RATINGS = ['up', 'down'];
 
     private PDO $db;
 
@@ -36,6 +40,26 @@ final class Store
     public static function consentedVisitor(string $visitorId): string
     {
         return substr(hash('sha256', 'vid:' . $visitorId), 0, 16);
+    }
+
+    /**
+     * Who is making this request, for stats. With consent (Core\Consent), the
+     * hash of their visitor cookie (created if missing); otherwise today's
+     * anonymous hash, and a leftover visitor cookie from before a "Reject" is
+     * deleted. Page views and quiz ratings both use this, so they agree.
+     *
+     * @return array{visitor: string, consent: bool}
+     */
+    public function visitorFor(string $ip, string $userAgent, int $now): array
+    {
+        $visitorId = Consent::visitorId(true); // null without consent
+        if ($visitorId === null) {
+            Consent::forgetVisitor();
+
+            return ['visitor' => $this->visitorHash($ip, $userAgent, date('Y-m-d', $now), $now), 'consent' => false];
+        }
+
+        return ['visitor' => self::consentedVisitor($visitorId), 'consent' => true];
     }
 
     /** Visitor key for someone without consent: changes every day. */
@@ -63,6 +87,9 @@ final class Store
         $prune = $this->db->prepare('DELETE FROM views WHERE ts < :before');
         $prune->bindValue(':before', $now - self::RETAIN_DAYS * 86400, PDO::PARAM_INT);
         $prune->execute();
+        $pruneRatings = $this->db->prepare('DELETE FROM quiz_ratings WHERE ts < :before');
+        $pruneRatings->bindValue(':before', $now - self::RETAIN_DAYS * 86400, PDO::PARAM_INT);
+        $pruneRatings->execute();
         $clear = $this->db->prepare('UPDATE views SET ip = NULL, user_agent = NULL WHERE ip IS NOT NULL AND ts < :before');
         $clear->bindValue(':before', $now - self::IP_RETAIN_DAYS * 86400, PDO::PARAM_INT);
         $clear->execute();
@@ -159,6 +186,62 @@ final class Store
              WHERE visitor = :anonymous AND day = :day AND consent = 0'
         );
         $update->execute([':visitor' => $visitor, ':ip' => $ip, ':ua' => $userAgent, ':anonymous' => $anonymousHash, ':day' => $day]);
+
+        // Today's quiz ratings too. Where both keys rated the same question, the
+        // rating already under the cookie stays and the anonymous one is dropped.
+        $ratings = [':visitor' => $visitor, ':anonymous' => $anonymousHash, ':day' => $day];
+        $this->db->prepare(
+            'UPDATE OR IGNORE quiz_ratings SET visitor = :visitor, consent = 1 WHERE visitor = :anonymous AND day = :day AND consent = 0'
+        )->execute($ratings);
+        unset($ratings[':visitor']);
+        $this->db->prepare('DELETE FROM quiz_ratings WHERE visitor = :anonymous AND day = :day AND consent = 0')->execute($ratings);
+    }
+
+    /** Key that identifies a quiz question across visitors: 16 hex of course, lesson and text. */
+    public static function questionKey(string $course, string $lesson, string $question): string
+    {
+        return substr(hash('sha256', $course . "\n" . $lesson . "\n" . $question), 0, 16);
+    }
+
+    /**
+     * A visitor's thumbs up or down on a quiz question, or its removal (null).
+     * Called by the quiz after it has checked the question was really served to
+     * this visitor (Modules\Quiz\Controller::rating). One row per visitor and
+     * question: a new rating replaces the old one.
+     *
+     * @param array{course: string, lesson: string, lesson_title: string, question: string} $q
+     * @param 'up'|'down'|null $rating
+     */
+    public function recordRating(string $visitor, bool $consent, array $q, ?string $rating, int $now): void
+    {
+        if ($rating !== null && !in_array($rating, self::RATINGS, true)) {
+            throw new \InvalidArgumentException('A rating is up, down or null.');
+        }
+        $key = self::questionKey($q['course'], $q['lesson'], $q['question']);
+
+        if ($rating === null) {
+            $this->db->prepare('DELETE FROM quiz_ratings WHERE visitor = ? AND question_key = ?')->execute([$visitor, $key]);
+            return;
+        }
+
+        $upsert = $this->db->prepare(
+            'INSERT INTO quiz_ratings (visitor, consent, day, ts, course, lesson, lesson_title, question_key, question, rating)
+             VALUES (:visitor, :consent, :day, :ts, :course, :lesson, :title, :key, :question, :rating)
+             ON CONFLICT (visitor, question_key) DO UPDATE SET
+                rating = excluded.rating, day = excluded.day, ts = excluded.ts,
+                consent = excluded.consent, lesson_title = excluded.lesson_title'
+        );
+        $upsert->bindValue(':visitor', $visitor);
+        $upsert->bindValue(':consent', $consent ? 1 : 0, PDO::PARAM_INT);
+        $upsert->bindValue(':day', date('Y-m-d', $now));
+        $upsert->bindValue(':ts', $now, PDO::PARAM_INT);
+        $upsert->bindValue(':course', mb_substr($q['course'], 0, 80));
+        $upsert->bindValue(':lesson', mb_substr($q['lesson'], 0, 80));
+        $upsert->bindValue(':title', mb_substr($q['lesson_title'], 0, 200));
+        $upsert->bindValue(':key', $key);
+        $upsert->bindValue(':question', mb_substr($q['question'], 0, 500));
+        $upsert->bindValue(':rating', $rating);
+        $upsert->execute();
     }
 
     /**

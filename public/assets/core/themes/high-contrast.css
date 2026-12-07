@@ -1,0 +1,52 @@
+/* Theme: High contrast
+   Scheme: dark
+   Order: 30
+   Pure black, white text, bright accents and strong borders, for low vision
+   or bright rooms. Links in the page are always underlined. */
+:root[data-theme="high-contrast"] {
+    color-scheme: dark;
+
+    --bg: #000000;
+    --surface: #000000;
+    --surface-2: #141414;
+    --border: #9a9a9a;
+    --text: #ffffff;
+    --text-dim: #d6d6d6;
+    --accent: #00e5ff;
+    --accent-2: #c9b0ff;
+    --accent-3: #ff8fd8;
+    --on-accent: #000000;
+    --success: #4ade80;
+    --danger: #ff7b7b;
+    --danger-strong: #ff4d4f;
+
+    --border-soft: #6b6b6b;
+    --hover: rgb(255 255 255 / 0.14);
+    --header-bg: #000000;
+    --menu-bg: #000000;
+    --bg-glow-1: #000000;
+    --bg-glow-2: #000000;
+    --overlay: rgb(0 0 0 / 0.85);
+    --shadow-color: rgb(0 0 0 / 0);
+    --viz-1: #00e5ff;
+    --viz-2: #c9b0ff;
+    --focus-width: 3px;
+
+    --syn-keyword: #d7c2ff;
+    --syn-function: #5ff0ff;
+    --syn-string: #8cf59a;
+    --syn-number: #ffc285;
+    --syn-type: #fff08a;
+    --syn-variable: #ffb3b3;
+    --syn-property: #b8d4ff;
+    --syn-regex: #ffb8e3;
+    --syn-meta: #e0d4ff;
+    --syn-operator: #c6f4ff;
+    --syn-punctuation: #e6e6e6;
+    --syn-comment: #bdbdbd;
+}
+
+:root[data-theme="high-contrast"] .site-main a:not(.btn) { text-decoration: underline; text-underline-offset: 3px; }
+:root[data-theme="high-contrast"] .card,
+:root[data-theme="high-contrast"] .input,
+:root[data-theme="high-contrast"] .btn-secondary { border-color: var(--border); }

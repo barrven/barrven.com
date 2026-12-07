@@ -257,9 +257,7 @@ final class Controller
     /** @return array{id: int, username: string}|null */
     private function currentUser(): ?array
     {
-        $user = $_SESSION['tierlist_user'] ?? null;
-
-        return is_array($user) && isset($user['id'], $user['username']) ? $user : null;
+        return Session::user();
     }
 
     /** @return array{id: int, username: string} */

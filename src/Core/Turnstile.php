@@ -41,7 +41,7 @@ final class Turnstile
         $post = http_build_query([
             'secret' => $secret,
             'response' => $token,
-            'remoteip' => $_SERVER['REMOTE_ADDR'] ?? '',
+            'remoteip' => ClientIp::resolve($_SERVER),
         ]);
         $url = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 

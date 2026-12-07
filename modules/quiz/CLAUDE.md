@@ -1,31 +1,43 @@
 # quiz module (Infini Quiz)
 
-Generates multiple-choice questions from course lesson transcripts using an
-LLM API (OpenAI or Anthropic). Ported from the quiz feature of
+Generates multiple-choice questions from course lessons using an
+LLM API (OpenAI or Anthropic). Courses live in SQLite, loaded from seed files. Ported from the quiz feature of
 `barrven/venabar.com-MVC`. Listed on `/projects`; not in the nav. The site-wide rules in the root `CLAUDE.md` apply
 (strict types, `e()`, CSP, CSRF, `HttpException`). See `README.md`, and `docs/`
 for the spec, plan and decisions.
 
 ## Layout
 
-- `module.php`: routes `GET /quiz`, `GET /quiz/lesson`, `POST /quiz/api/question`.
-- `Controller.php`: thin; renders views and returns the generator's JSON.
-- `Courses.php`: reads manifests and resolves a lesson. The only place that
-  turns user input into a file path.
+- `module.php`: routes `GET /quiz`, `GET /quiz/{course}`, `GET /quiz/{course}/{lesson}`,
+  `POST /quiz/{course}/{lesson}/question`, `POST /quiz/{course}/{lesson}/rating` (slugs,
+  `CourseStore::SLUG`).
+- `Controller.php`: thin; renders views, returns the generator's JSON, and passes checked
+  thumbs up/down to `Modules\Analytics\Store::recordRating()` (D19).
+- `CourseStore.php`: the only class that reads courses (`courses`, `sections`, `lessons`
+  tables, `migrations/002_courses.sql`). Looks lessons up by slug; draft and private
+  courses come back as null.
+- `CourseImport.php`: validates a seed file and upserts it by slug (sections and lessons
+  replaced in one transaction; an unchanged file writes nothing). `bin/import-course.php`
+  is its CLI.
 - `RateLimiter.php`: per-visitor hourly and global daily caps on live calls (SQLite,
   `migrations/001_rate_limit.sql`). `ClientIp.php`: the visitor's IP, Cloudflare-aware.
-- `QuizGenerator.php`: builds the prompt, calls the model (or the canned
-  response when `QUIZ_MODE=test`), validates the reply.
+- `QuizGenerator.php`: builds the prompt from a `CourseStore::lesson()` record, calls the
+  model (or the canned response when `QUIZ_MODE=test`), validates the reply.
+- `History.php`: the questions already asked, per lesson, in the session
+  (`$_SESSION['quiz_history']`, keyed `<course>/<lesson>`), capped. The controller reads
+  it before a call and adds the returned question after.
 - `Llm/`: provider layer. `Client.php` (abstract: HTTP + the `generateJson()`
   contract), `OpenAi.php`, `Anthropic.php`, `Factory.php` (picks one from
   `QUIZ_MODEL_PROVIDER`).
-- `views/index.php` (picker), `views/lesson.php` (quiz).
-- `data/`: `courses/<name>.json` manifests, `courses/<folder>/<n>.txt`
-  transcripts, `quizPrompt.txt`, `responseSchema.json`, `exampleRes.json`.
-- `tests/run.php`, `docs/`.
-- Assets: `public/assets/quiz/`: `quiz.css`, `picker.js` (course/lesson accordion), `quiz.js`
-  (lesson page), `stats.js` (localStorage stats, no DOM), `stats-panel.js` (picker page
-  stats and review list).
+- `views/index.php` (course list), `views/course.php` (this course's stats and review list,
+  then sections and lessons, server-rendered; the accordion is `<details>`, no JS),
+  `views/lesson.php` (quiz).
+- `data/`: `seed/<slug>.json` built-in courses (format in `docs/decisions.md` D14),
+  `quizPrompt.txt`, `responseSchema.json`, `exampleRes.json`.
+- `bin/import-course.php`, `tests/run.php`, `docs/`.
+- Assets: `public/assets/quiz/`: `quiz.css`, `quiz.js` (lesson page), `stats.js`
+  (localStorage stats, no DOM), `stats-panel.js` (course page stats and review list, for
+  that course only).
 
 ## Config (`.env`, git-ignored)
 
@@ -39,15 +51,20 @@ for the spec, plan and decisions.
 
 ## Commands
 
-- Tests: `php modules/quiz/tests/run.php` (never calls a provider; HTTP is faked) and
-  `node modules/quiz/tests/stats.test.js` (the stats storage logic).
+- Load courses: `php modules/quiz/bin/import-course.php modules/quiz/data/seed/*.json`.
+  Safe to re-run; run it after every deploy (on the server as `sudo -u www-data`, so a new
+  `quiz.sqlite` belongs to the web user). Until it runs, `/quiz` lists no courses.
+- Tests: `php modules/quiz/tests/run.php` (never calls a provider; HTTP is faked; courses
+  go into in-memory databases) and `node modules/quiz/tests/stats.test.js` (the stats
+  storage logic).
 - Run: `QUIZ_MODE=test ./serve.sh`, then open `/quiz`.
 
 ## Rules specific to this module
 
-- Never put a request value in a file path. Go through `Courses::lesson()`,
-  which only accepts a course folder and sub-section title that exist in a
-  manifest.
+- Courses are read only through `CourseStore`, by slug. No request value goes near the
+  filesystem. A draft or private course answers 404, the same as one that doesn't exist.
+- A slug never changes once published (D15): links and visitors' stats depend on it.
+  Edit titles freely; don't rename slugs in a seed file.
 - Visitors see provider errors only as `The <provider> API request failed with status N.`
   The provider's `error.message` (key redacted) goes to `storage/logs/quiz.log`, and
   into the response only under `APP_DEBUG`. Never show or log the key or the full
@@ -55,15 +72,21 @@ for the spec, plan and decisions.
 - Only live provider calls are rate limited, and the check happens in the controller
   before the call. Never read `HTTP_CF_CONNECTING_IP` directly; go through
   `ClientIp::resolve()`, which ignores it unless the connection is from Cloudflare.
-- Stats are browser-only (`localStorage` key `quiz.stats.v1`). Go through `window.quizStats`;
-  don't read or write the key from the pages. A change to the stored shape needs a new key
-  version and a migration in `stats.js`. Build review/stats DOM with `textContent`.
-- Model output is untrusted. It goes through `QuizGenerator::isValidQuestion()`
-  before reaching the client.
-- Build DOM in JS with `textContent`, never `innerHTML` with model or manifest text.
+- Stats are browser-only (`localStorage` key `quiz.stats.v2`, keyed by course and lesson
+  slugs), except thumbs up/down, which `quiz.js` also posts to `.../rating` for the visitor
+  stats. That endpoint records only questions found in the session's `History` for that
+  lesson, and always answers 204. Go through `window.quizStats`; don't read or write the key from the pages. A change
+  to the stored shape needs a new key version and a migration in `stats.js` (v1 to v2 was a
+  one-time exception with no migration, D16). Build review/stats DOM with `textContent`.
+- Model output is untrusted. It goes through `QuizGenerator::isValidQuestion()` (fields,
+  length caps, unique option ids) before reaching the client.
+- Lesson text and titles go in the user message inside a random `<lesson-xxxxxx>` boundary,
+  never in the system prompt (D18). The system prompt is only `quizPrompt.txt` plus the
+  boundary note.
+- Nothing from the request goes into the prompt; the route's slugs only select a lesson. The
+  do-not-repeat history comes from `History` (the session), never from the browser.
+- Build DOM in JS with `textContent`, never `innerHTML` with model or course text.
 - The API call goes through `site.postJson()` so it carries the CSRF token.
-- Manifest `subSections` titles must start with the lesson number
-  (`"12. What Is a CPU"`). That number is the transcript's file name.
 - New behaviour gets a check in `tests/run.php`.
 
 ## Adding a provider
@@ -76,9 +99,11 @@ for the spec, plan and decisions.
 
 ## Adding a course
 
-1. Add `data/courses/<folder>/<n>.txt` transcripts. UTF-8 is preferred, but
-   Windows-1252 files work: `QuizGenerator::utf8()` converts them on read (invalid
-   UTF-8 makes `json_encode` throw, which shows as "Something went wrong").
-2. Add `data/courses/<name>.json`: `name`, `folder`, `description`,
-   `sections[{title, description, subSections[]}]`.
-3. Run the tests, then check it in the picker.
+1. Write `data/seed/<slug>.json` (format 1, D14): `format`, `slug`, `title`,
+   `description`, `sections[{title, description, lessons[{slug, title, content}]}]`.
+   UTF-8 only; convert Windows-1252 text before it goes in. Titles without numbers
+   (positions number them); slugs `[a-z0-9]+(-[a-z0-9]+)*`, at most 80 characters, lesson
+   slugs unique within the course, course slug not in `CourseImport::RESERVED`.
+2. Run the import; it lists every problem in the file if it rejects it.
+3. Run the tests, then check the course at `/quiz/<slug>`. A course with no lessons is not
+   listed.

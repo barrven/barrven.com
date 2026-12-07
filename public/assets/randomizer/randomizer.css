@@ -222,7 +222,7 @@
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.55);
+  background: var(--overlay);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -285,6 +285,7 @@
   color: var(--muted);
 }
 
+/* Sheet music is drawn black on white paper in every theme. */
 .osmd-container {
   background: #fff;
   border-radius: var(--radius-sm);

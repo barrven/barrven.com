@@ -25,7 +25,7 @@ final class Store
 
     // ---- Users ----
 
-    private const USER_COLUMNS = 'user_id, username, email, password_hash, failed_logins, locked_until';
+    private const USER_COLUMNS = 'user_id, username, email, password_hash, failed_logins, locked_until, session_version';
 
     /** Case-insensitive, so "Sam" and "sam" are the same account. */
     public function findUserByName(string $username): ?array
@@ -53,16 +53,51 @@ final class Store
         return (int) $this->db->lastInsertId();
     }
 
-    /** Gives a legacy username-only account its email and password. */
-    public function claimUser(int $userId, string $email, string $passwordHash): void
+    public function findUserById(int $userId): ?array
     {
-        $stmt = $this->db->prepare('UPDATE users SET email = ?, password_hash = ? WHERE user_id = ? AND password_hash IS NULL');
-        $stmt->execute([strtolower($email), $passwordHash, $userId]);
+        $stmt = $this->db->prepare('SELECT ' . self::USER_COLUMNS . ' FROM users WHERE user_id = ?');
+        $stmt->execute([$userId]);
+
+        return $stmt->fetch() ?: null;
     }
 
+    /**
+     * Accounts that never received a password. Registration will not claim
+     * these; they are removed by bin/delete-legacy-users.php.
+     *
+     * @return list<array{user_id: int, username: string}>
+     */
+    public function passwordlessUsers(): array
+    {
+        $rows = $this->db->query(
+            'SELECT user_id, username FROM users WHERE password_hash IS NULL ORDER BY user_id'
+        )->fetchAll();
+
+        return array_map(static fn (array $row): array => [
+            'user_id' => (int) $row['user_id'],
+            'username' => (string) $row['username'],
+        ], $rows);
+    }
+
+    /**
+     * Deletes one password-less account. Lists, showdowns and reset tokens
+     * go with it (ON DELETE CASCADE). Returns false when the account is
+     * missing or already has a password, and does not touch that row.
+     */
+    public function deletePasswordless(int $userId): bool
+    {
+        $stmt = $this->db->prepare('DELETE FROM users WHERE user_id = ? AND password_hash IS NULL');
+        $stmt->execute([$userId]);
+
+        return $stmt->rowCount() === 1;
+    }
+
+    /** New password. Bumping session_version signs the account out of every browser. */
     public function setPassword(int $userId, string $passwordHash): void
     {
-        $stmt = $this->db->prepare('UPDATE users SET password_hash = ?, failed_logins = 0, locked_until = 0 WHERE user_id = ?');
+        $stmt = $this->db->prepare(
+            'UPDATE users SET password_hash = ?, failed_logins = 0, locked_until = 0, session_version = session_version + 1 WHERE user_id = ?'
+        );
         $stmt->execute([$passwordHash, $userId]);
         $this->db->prepare('DELETE FROM password_resets WHERE user_id = ?')->execute([$userId]);
     }

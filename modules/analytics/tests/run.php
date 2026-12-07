@@ -34,7 +34,11 @@ function check(string $name, bool $ok): void
 function memoryDb(): PDO
 {
     $pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
-    $pdo->exec((string) file_get_contents(dirname(__DIR__) . '/migrations/001_views.sql'));
+    $files = glob(dirname(__DIR__) . '/migrations/*.sql') ?: [];
+    sort($files, SORT_NATURAL);
+    foreach ($files as $file) {
+        $pdo->exec((string) file_get_contents($file));
+    }
 
     return $pdo;
 }
@@ -165,6 +169,87 @@ $old = $db->query("SELECT ip, user_agent, path FROM views WHERE view_key = '{$k(
 check('IP addresses and user agents are cleared after ' . Store::IP_RETAIN_DAYS . ' days; the view itself stays', $old['ip'] === null && $old['user_agent'] === null && $old['path'] === '/');
 check('recent IPs are kept', $db->query("SELECT ip FROM views WHERE view_key = '{$k(203)}'")->fetchColumn() === '198.51.100.8');
 
+echo "Store: visitor for a request\n";
+$_COOKIE = [];
+$who = $store->visitorFor('198.51.100.7', IPHONE, $t0);
+check('without consent the visitor is today\'s anonymous hash',
+    $who === ['visitor' => $store->visitorHash('198.51.100.7', IPHONE, date('Y-m-d', $t0), $t0), 'consent' => false]);
+$_COOKIE = [Core\Consent::COOKIE => 'granted', Core\Consent::VISITOR_COOKIE => str_repeat('c', 32)];
+$who = $store->visitorFor('198.51.100.7', IPHONE, $t0);
+check('with consent it is the visitor cookie\'s hash', $who === ['visitor' => Store::consentedVisitor(str_repeat('c', 32)), 'consent' => true]);
+$_COOKIE = [];
+
+echo "Store: quiz ratings\n";
+$db = memoryDb();
+$store = new Store($db);
+$q = ['course' => 'comptia-a-plus-core1', 'lesson' => 'what-is-a-cpu', 'lesson_title' => 'What Is a CPU', 'question' => 'What does a CPU do?'];
+$ratingRows = static fn (): array => $db->query('SELECT visitor, consent, day, rating, question, lesson_title FROM quiz_ratings ORDER BY id')->fetchAll();
+$store->recordRating('v1', false, $q, 'up', $t0);
+check('a rating is stored with the question, lesson and visitor', $ratingRows() === [[
+    'visitor' => 'v1', 'consent' => 0, 'day' => date('Y-m-d', $t0), 'rating' => 'up', 'question' => 'What does a CPU do?', 'lesson_title' => 'What Is a CPU',
+]]);
+$store->recordRating('v1', false, $q, 'down', $t0 + 60);
+check('changing a rating replaces it: one row per visitor and question',
+    count($ratingRows()) === 1 && $ratingRows()[0]['rating'] === 'down'
+    && (int) $db->query('SELECT ts FROM quiz_ratings')->fetchColumn() === $t0 + 60);
+$store->recordRating('v2', true, $q, 'up', $t0 + 120);
+check('another visitor rating the same question adds a row', count($ratingRows()) === 2);
+$store->recordRating('v1', false, $q, null, $t0 + 180);
+check('removing a rating deletes that visitor\'s row only', array_column($ratingRows(), 'visitor') === ['v2']);
+$store->recordRating('v1', false, $q, null, $t0 + 190);
+check('removing a rating that is not there is harmless', count($ratingRows()) === 1);
+$threw = false;
+try {
+    $store->recordRating('v1', false, $q, 'meh', $t0);
+} catch (InvalidArgumentException) {
+    $threw = true;
+}
+check('only up, down or null are accepted', $threw && count($ratingRows()) === 1);
+check('the question key ties course, lesson and text together',
+    Store::questionKey('a', 'b', 'q') !== Store::questionKey('a', 'c', 'q') && strlen(Store::questionKey('a', 'b', 'q')) === 16);
+check('no IP address or user agent column exists for ratings',
+    !array_intersect(['ip', 'user_agent'], array_column($db->query('PRAGMA table_info(quiz_ratings)')->fetchAll(), 'name')));
+
+$store->recordRating('anon3', false, $q, 'up', $t0 + 200);
+$store->recordRating('anon3', false, ['question' => 'Other?'] + $q, 'down', $t0 + 210);
+$store->recordRating('v2', true, ['question' => 'Other?'] + $q, 'up', $t0 + 220);
+$store->adopt('anon3', 'v2', date('Y-m-d', $t0), '192.0.2.10', MAC_SAFARI);
+$mine = $db->query("SELECT question, rating, consent FROM quiz_ratings WHERE visitor = 'v2' ORDER BY question")->fetchAll();
+check('accepting cookies adopts today\'s anonymous ratings',
+    (int) $db->query("SELECT COUNT(*) FROM quiz_ratings WHERE visitor = 'anon3'")->fetchColumn() === 0
+    && count($mine) === 2 && (int) $mine[1]['consent'] === 1);
+check('where both rated the same question, the rating under the cookie stays',
+    $mine[0]['question'] === 'Other?' && $mine[0]['rating'] === 'up');
+
+$store->recordRating('old', false, $q, 'down', strtotime('2020-01-01 12:00'));
+$store->salt('2026-12-03', strtotime('2026-12-03 00:01'));
+check('ratings older than the retention period are pruned on a new day',
+    (int) $db->query("SELECT COUNT(*) FROM quiz_ratings WHERE visitor = 'old'")->fetchColumn() === 0
+    && (int) $db->query('SELECT COUNT(*) FROM quiz_ratings')->fetchColumn() === 2);
+
+echo "Report: quiz ratings\n";
+$db = memoryDb();
+$store = new Store($db);
+$rNow = strtotime('2026-12-05 12:00:00');
+$qa = $q;
+$qb = ['question' => 'Which socket?', 'lesson' => 'modern-cpus', 'lesson_title' => 'Modern CPUs'] + $q;
+$qc = ['question' => 'What is RAM?', 'lesson' => 'ram-technology', 'lesson_title' => 'RAM Technology'] + $q;
+foreach (['a1' => 'up', 'a2' => 'up', 'a3' => 'down'] as $visitor => $rating) {
+    $store->recordRating($visitor, false, $qa, $rating, $rNow - 3600);
+}
+foreach (['a1' => 'down', 'a4' => 'down', 'a5' => 'up'] as $visitor => $rating) {
+    $store->recordRating($visitor, false, $qb, $rating, $rNow - 1800);
+}
+$store->recordRating('a1', false, $qc, 'up', $rNow - 60);
+$store->recordRating('a9', false, $qc, 'down', strtotime('2026-10-01 12:00'));
+$ratings = Report::forRange('7d', $rNow, $db)->ratings();
+check('rating totals count the range only', $ratings['up'] === 4 && $ratings['down'] === 3 && $ratings['raters'] === 5);
+check('questions are ordered by ratings, then thumbs down, then most recent',
+    array_column($ratings['questions'], 'question') === ['Which socket?', 'What does a CPU do?', 'What is RAM?']);
+check('each question carries its lesson and counts',
+    $ratings['questions'][0] === ['course' => 'comptia-a-plus-core1', 'lesson' => 'modern-cpus', 'lesson_title' => 'Modern CPUs', 'question' => 'Which socket?', 'up' => 1, 'down' => 2]);
+check('an empty range has zero ratings', Report::forRange('today', strtotime('2026-11-01 12:00'), $db)->ratings() === ['up' => 0, 'down' => 0, 'raters' => 0, 'questions' => []]);
+
 echo "Report\n";
 $db = memoryDb();
 $store = new Store($db);
@@ -244,7 +329,7 @@ $anonVisit = array_values(array_filter($recent, static fn (array $v): bool => !$
 check('anonymous visits show no IP and are never "returning"', $anonVisit['ip'] === null && $anonVisit['returning'] === false);
 
 $dash = $week->dashboard($now);
-check('dashboard bundles every section', array_diff(['totals', 'previous', 'returning', 'previous_returning', 'recent', 'series', 'pages', 'entries', 'channels', 'referrers', 'countries', 'devices', 'browsers', 'systems', 'languages', 'hours', 'campaigns'], array_keys($dash)) === []);
+check('dashboard bundles every section', array_diff(['totals', 'previous', 'returning', 'previous_returning', 'recent', 'series', 'pages', 'entries', 'channels', 'referrers', 'countries', 'devices', 'browsers', 'systems', 'languages', 'hours', 'campaigns', 'ratings'], array_keys($dash)) === []);
 check('previous period totals for comparison', $dash['previous']['views'] === 1);
 
 echo "\n$passed passed, $failed failed\n";

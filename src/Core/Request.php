@@ -16,6 +16,23 @@ final class Request
         return $path === '' ? '/' : $path;
     }
 
+    /**
+     * The site's own origin for links in emails and feeds. Production must have
+     * APP_URL set: building links from the Host header would let a forged Host
+     * put an attacker's domain in a password-reset email. Dev falls back to Host.
+     */
+    public static function baseUrl(): string
+    {
+        if (APP_URL !== '') {
+            return APP_URL;
+        }
+        if (APP_ENV === 'production') {
+            throw new \RuntimeException('APP_URL must be set in production.');
+        }
+
+        return (self::isHttps() ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost');
+    }
+
     public static function isHttps(): bool
     {
         return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')

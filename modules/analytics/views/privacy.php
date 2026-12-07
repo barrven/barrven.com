@@ -12,7 +12,7 @@ $retainYears = (int) round(Store::RETAIN_DAYS / 365);
 ?>
 <article class="privacy">
     <h1>Privacy policy</h1>
-    <p class="privacy-updated">Last updated December 5, 2026</p>
+    <p class="privacy-updated">Last updated December 6, 2026</p>
 
     <p>
         This is a personal website. This page explains what it collects about you, why, and what you can do about it.
@@ -56,7 +56,7 @@ $retainYears = (int) round(Store::RETAIN_DAYS / 365);
             <tbody>
                 <tr>
                     <td><code><?= e(Core\Security::SESSION_NAME) ?></code></td>
-                    <td>Your session: security tokens for forms, and staying signed in to the tier list maker. The site needs it to work.</td>
+                    <td>Your session: security tokens for forms, staying signed in to the tier list maker, and the quiz questions you've been asked. The site needs it to work.</td>
                     <td>Until you close your browser</td>
                 </tr>
                 <tr>
@@ -67,6 +67,11 @@ $retainYears = (int) round(Store::RETAIN_DAYS / 365);
                 <tr>
                     <td><code><?= e(Core\Consent::VISITOR_COOKIE) ?></code></td>
                     <td>Recognises you as a returning visitor. Only set if you accept.</td>
+                    <td><?= $retainMonths ?> months</td>
+                </tr>
+                <tr>
+                    <td><code><?= e(Core\Theme::COOKIE) ?></code></td>
+                    <td>Remembers the colour theme you picked in the menu. Only set if you pick one.</td>
                     <td><?= $retainMonths ?> months</td>
                 </tr>
             </tbody>
@@ -94,7 +99,15 @@ $retainYears = (int) round(Store::RETAIN_DAYS / 365);
     <p>
         To write questions, the quiz generator sends the course and topic you choose to an AI provider (Anthropic or
         OpenAI). Your IP address is not sent to them. To limit how many questions anyone can generate, a one-way hash of
-        your IP address is kept for 24 hours.
+        your IP address is kept for 24 hours. So that questions aren't repeated, the ones you've already been asked are
+        kept in your session on this server and sent along with the next request. They are deleted soon after your
+        session ends.
+    </p>
+    <p>
+        If you rate a question with a thumbs up or down, the rating, the question and its lesson are added to the
+        <a href="#stats">visitor stats</a>, under the same visitor ID or daily key as your page views, so your cookie
+        choice applies to them too. They are kept for the same time. Removing a rating removes it. Your other quiz
+        stats (answers, scores and flagged questions) stay in your browser and are never sent to this site.
     </p>
 
     <h2 id="cloudflare">Cloudflare and server logs</h2>

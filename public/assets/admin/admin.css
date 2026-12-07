@@ -46,13 +46,14 @@
 .admin-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* ---- Visitor stats ----
-   Series colours were run through the dataviz palette validator against
-   --surface (dark): OKLCH lightness band, chroma, colour-blind separation and
-   3:1 contrast all pass. Visitors = cyan, pageviews/visits = violet. */
+   Series colours come from the theme (--viz-1, --viz-2). The Dark theme's
+   pair was run through the dataviz palette validator (OKLCH lightness band,
+   chroma, colour-blind separation); tests/run.php checks 3:1 contrast on
+   --surface in every theme. Visitors = viz-1, pageviews/visits = viz-2. */
 .stats,
 .chart-tip {   /* the tooltip lives on <body>, outside .stats */
-    --viz-visitors: #16a9c9;
-    --viz-views: #8a6cf2;
+    --viz-visitors: var(--viz-1);
+    --viz-views: var(--viz-2);
 }
 .stats { margin-bottom: 32px; }
 .stats-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 24px; }
