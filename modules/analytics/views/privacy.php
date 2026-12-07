@@ -56,7 +56,7 @@ $retainYears = (int) round(Store::RETAIN_DAYS / 365);
             <tbody>
                 <tr>
                     <td><code><?= e(Core\Security::SESSION_NAME) ?></code></td>
-                    <td>Your session: security tokens for forms, staying signed in to the tier list maker, and the quiz questions you've been asked. The site needs it to work.</td>
+                    <td>Your session: security tokens for forms, staying signed in to your account, and the quiz questions you've been asked. The site needs it to work.</td>
                     <td>Until you close your browser</td>
                 </tr>
                 <tr>
@@ -82,11 +82,14 @@ $retainYears = (int) round(Store::RETAIN_DAYS / 365);
         press play. After that, YouTube's own <a href="https://policies.google.com/privacy" rel="noopener">privacy policy</a> applies.
     </p>
 
-    <h2 id="accounts">Tier list accounts</h2>
+    <h2 id="accounts">Accounts</h2>
     <p>
-        If you create an account, I store your username, your email address (to reset your password) and your password
-        as a one-way hash that can't be read back. Images you upload to your tier lists are stored on this server.
-        Showdown voting stores the name you enter. You can ask me to delete your account and everything in it.
+        One account works for the tier list maker and the quiz generator. If you create one, I store your username,
+        your email address (to confirm it's yours and to reset your password) and your password as a one-way hash that
+        can't be read back. To confirm your email, a code is sent to it; until you enter the code, your sign-up details
+        are kept, and they're deleted soon after the code expires if you don't. Images you upload to your tier lists
+        are stored on this server. Showdown voting stores the name you enter. You can ask me to delete your account and
+        everything in it.
     </p>
 
     <h2 id="contact">Contact form</h2>

@@ -58,7 +58,7 @@
             }
             lastRev = data.rev;   // first poll just records the starting point
         } catch (err) {
-            if (err.status === 401) window.location.href = '/tierlist/login';
+            if (err.status === 401) window.location.href = '/account/login?next=%2Ftierlist';
         } finally {
             busy = false;
         }

@@ -324,7 +324,7 @@ the "new key version needs a migration" rule in the module's `CLAUDE.md`.
 
 ## D17. Uploaded documents become courses, built so injected instructions can't do much
 
-**Status: decided, not built yet. Needs accounts first** (`plan.md`).
+**Status: decided, not built yet.** Accounts exist now (D20).
 
 A signed-in user uploads documents and gets a course with sections and lessons. A
 document can carry instructions aimed at the model, visible or hidden. Filtering can't
@@ -383,7 +383,7 @@ Pipeline (each step is a state of an `ingest_jobs` row):
 - **Tables** (a later migration): `sources` (course, owner, original name, type,
   bytes, sha256, extracted text, flags, created) and `ingest_jobs` (course, state,
   error, attempts, locked at, created, updated).
-- **Before it ships:** accounts, per-user quotas on uploads and structure calls, and a
+- **Before it ships:** per-user quotas on uploads and structure calls, and a
   privacy policy update, because documents are sent to the configured LLM provider
   (the root `CLAUDE.md` requires one for anything newly collected).
 
@@ -465,3 +465,33 @@ consent rules, visitor identity, retention and dashboard.
   the page.
 - **Privacy policy updated** (quiz section), per the root `CLAUDE.md`.
 
+## D20. Making quizzes needs a site account, the same one as the tier list
+
+**Status: sign-in built; nothing in the quiz uses it yet.**
+
+Creating a course (D17) has to belong to someone, for ownership, quotas and abuse
+handling. The tier list already had username + password accounts, so rather than a
+second set, those moved into a shared module, `modules/account` (root `CLAUDE.md`),
+and the quiz signs in with them.
+
+- **Taking quizzes stays open to everyone.** Only making them will need an account.
+- **The quiz only calls `Modules\Account\Auth`:** `Auth::user()` for who is signed
+  in, `Auth::loginUrl('/quiz')` / `registerUrl('/quiz')` for links, which come back to
+  the quiz afterwards. It never reads the session key or `account.sqlite` itself.
+- **The course list says so.** Signed out: a note that you can create your own quizzes
+  when signed in, with log-in and sign-up links. Signed in: your username, "coming
+  soon" and a log-out button, until D17 ships.
+- **Sign-up confirms the email** with a 6-digit code that has to be pasted into the
+  same browser, so an account always has a reachable address (needed for quotas and
+  for contacting an uploader). Accounts from before codes existed aren't confirmed
+  yet; a password reset confirms them.
+- **Old password-less tier list usernames are not claimable.** They are copied into
+  the account database inert (no email, no password): they can't log in, sign-up
+  can't take them over, and their names and ids stay used, so a new account can never
+  inherit an old one's lists or uploads. `modules/tierlist/bin/delete-legacy-users.php`
+  still removes them from the tier list's own database.
+- **Sessions expire** (7 days idle, 30 days absolute) and end everywhere when the
+  password is reset (`users.session_version`), as the tier list's sessions did before
+  the move.
+- **Course ownership will be `owner_id` = account `user_id`** in `courses` (D14). Ids
+  are stable: the move copied the tier list's accounts with the same ids.

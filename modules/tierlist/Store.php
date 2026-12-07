@@ -23,47 +23,12 @@ final class Store
         $this->db = Db::module('tierlist');
     }
 
-    // ---- Users ----
-
-    private const USER_COLUMNS = 'user_id, username, email, password_hash, failed_logins, locked_until, session_version';
-
-    /** Case-insensitive, so "Sam" and "sam" are the same account. */
-    public function findUserByName(string $username): ?array
-    {
-        $stmt = $this->db->prepare('SELECT ' . self::USER_COLUMNS . ' FROM users WHERE username = ? COLLATE NOCASE');
-        $stmt->execute([$username]);
-
-        return $stmt->fetch() ?: null;
-    }
-
-    public function findUserByEmail(string $email): ?array
-    {
-        $stmt = $this->db->prepare('SELECT ' . self::USER_COLUMNS . ' FROM users WHERE email = ?');
-        $stmt->execute([strtolower($email)]);
-
-        return $stmt->fetch() ?: null;
-    }
-
-    public function createUser(string $username, string $email, string $passwordHash): int
-    {
-        // home_directory is a legacy NOT NULL column; files are stored by user ID now
-        $stmt = $this->db->prepare("INSERT INTO users (username, home_directory, email, password_hash) VALUES (?, '', ?, ?)");
-        $stmt->execute([$username, strtolower($email), $passwordHash]);
-
-        return (int) $this->db->lastInsertId();
-    }
-
-    public function findUserById(int $userId): ?array
-    {
-        $stmt = $this->db->prepare('SELECT ' . self::USER_COLUMNS . ' FROM users WHERE user_id = ?');
-        $stmt->execute([$userId]);
-
-        return $stmt->fetch() ?: null;
-    }
+    // ---- Legacy password-less rows ----
 
     /**
-     * Accounts that never received a password. Registration will not claim
-     * these; they are removed by bin/delete-legacy-users.php.
+     * Rows in this database's own users table that never received a password.
+     * Accounts live in account.sqlite now and these were not copied there; they
+     * are removed by bin/delete-legacy-users.php.
      *
      * @return list<array{user_id: int, username: string}>
      */
@@ -80,74 +45,17 @@ final class Store
     }
 
     /**
-     * Deletes one password-less account. Lists, showdowns and reset tokens
-     * go with it (ON DELETE CASCADE). Returns false when the account is
-     * missing or already has a password, and does not touch that row.
+     * Deletes one password-less row. Lists, showdowns and reset tokens go with
+     * it (ON DELETE CASCADE). Returns false when the row is missing or has a
+     * password, and does not touch it.
      */
     public function deletePasswordless(int $userId): bool
     {
         $stmt = $this->db->prepare('DELETE FROM users WHERE user_id = ? AND password_hash IS NULL');
-        $stmt->execute([$userId]);
+        $stmt->bindValue(1, $userId, PDO::PARAM_INT);
+        $stmt->execute();
 
         return $stmt->rowCount() === 1;
-    }
-
-    /** New password. Bumping session_version signs the account out of every browser. */
-    public function setPassword(int $userId, string $passwordHash): void
-    {
-        $stmt = $this->db->prepare(
-            'UPDATE users SET password_hash = ?, failed_logins = 0, locked_until = 0, session_version = session_version + 1 WHERE user_id = ?'
-        );
-        $stmt->execute([$passwordHash, $userId]);
-        $this->db->prepare('DELETE FROM password_resets WHERE user_id = ?')->execute([$userId]);
-    }
-
-    public function updatePasswordHash(int $userId, string $passwordHash): void
-    {
-        $this->db->prepare('UPDATE users SET password_hash = ? WHERE user_id = ?')->execute([$passwordHash, $userId]);
-    }
-
-    /** Counts a failed sign-in; locks the account for $lockSeconds after $maxFailures in a row. */
-    public function recordFailedLogin(int $userId, int $maxFailures, int $lockSeconds): void
-    {
-        $this->db->prepare(
-            'UPDATE users SET failed_logins = failed_logins + 1,
-                 locked_until = CASE WHEN failed_logins + 1 >= CAST(? AS INTEGER) THEN CAST(? AS INTEGER) ELSE locked_until END
-             WHERE user_id = ?'
-        )->execute([$maxFailures, time() + $lockSeconds, $userId]);
-    }
-
-    public function clearFailedLogins(int $userId): void
-    {
-        $this->db->prepare('UPDATE users SET failed_logins = 0, locked_until = 0 WHERE user_id = ?')->execute([$userId]);
-    }
-
-    // ---- Password resets ----
-
-    /** Stores a new reset token (hashed), replacing any older ones for the user. */
-    public function createReset(int $userId, string $tokenHash, int $ttlSeconds): void
-    {
-        $this->db->prepare('DELETE FROM password_resets WHERE user_id = ? OR expires_at < ?')->execute([$userId, time()]);
-        $this->db->prepare('INSERT INTO password_resets (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)')
-            ->execute([$tokenHash, $userId, time() + $ttlSeconds, time()]);
-    }
-
-    public function recentResetExists(int $userId, int $withinSeconds): bool
-    {
-        $stmt = $this->db->prepare('SELECT 1 FROM password_resets WHERE user_id = ? AND created_at > ?');
-        $stmt->execute([$userId, time() - $withinSeconds]);
-
-        return (bool) $stmt->fetchColumn();
-    }
-
-    /** The user id a valid, unexpired token belongs to. */
-    public function userIdForReset(string $tokenHash): ?int
-    {
-        $stmt = $this->db->prepare('SELECT user_id FROM password_resets WHERE token_hash = ? AND expires_at > ?');
-        $stmt->execute([$tokenHash, time()]);
-        $id = $stmt->fetchColumn();
-
-        return $id === false ? null : (int) $id;
     }
 
     public static function uploadDir(int $userId): string
@@ -179,8 +87,19 @@ final class Store
         return $list;
     }
 
-    public function createList(int $userId, string $name): int
+    /**
+     * Accounts live in account.sqlite (modules/account). This database keeps a
+     * row per account in its own users table only because lists.user_id has a
+     * foreign key to it; the row is added the first time an account makes a list.
+     * Accounts from before the move already have theirs, with the same id.
+     */
+    public function createList(int $userId, string $username, string $name): int
     {
+        $member = $this->db->prepare("INSERT OR IGNORE INTO users (user_id, username, home_directory) VALUES (?, ?, '')");
+        $member->bindValue(1, $userId, PDO::PARAM_INT);
+        $member->bindValue(2, $username);
+        $member->execute();
+
         $stmt = $this->db->prepare('INSERT INTO lists (user_id, list_name) VALUES (?, ?)');
         $stmt->execute([$userId, $name]);
 

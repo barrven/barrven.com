@@ -12,8 +12,9 @@ declare(strict_types=1);
             <p class="eyebrow">Tier List Maker</p>
             <h1 class="page-title">Your lists</h1>
         </div>
-        <form method="post" action="<?= e(url('/tierlist/logout')) ?>">
+        <form method="post" action="<?= e(url('/account/logout')) ?>">
             <?= csrf_field() ?>
+            <input type="hidden" name="next" value="/tierlist">
             <button type="submit" class="btn btn-secondary btn-sm">Log out <?= e($user['username']) ?></button>
         </form>
     </div>

@@ -3,7 +3,7 @@
 Personal PHP website hosting small apps ("modules"): a homepage, a scale
 randomizer, a drone/metronome, a tier list maker, a quiz generator, a
 data-driven resume page, a Markdown-backed blog, and a private admin portal,
-with switchable colour themes. See `README.md` for setup and deployment.
+with switchable colour themes and site accounts shared by the tier list and quiz. See `README.md` for setup and deployment.
 
 ## Stack
 
@@ -47,17 +47,42 @@ with switchable colour themes. See `README.md` for setup and deployment.
     `templates/error.php`.
   - `helpers.php`: `e()`, `url()`, `asset()`, `csrf_token()`, `csrf_field()`.
 - `modules/<name>/`: one folder per module (`home`, `projects`, `tierlist`, `drone`,
-  `randomizer`, `quiz`, `resume`, `blog`, `admin`, `analytics`, `theme`). `modules/quiz` has its own
+  `randomizer`, `quiz`, `resume`, `blog`, `account`, `admin`, `analytics`, `theme`). `modules/quiz` has its own
   `CLAUDE.md`, `docs/`, `tests/run.php` and `bin/import-course.php` (loads courses from
   `data/seed/`; run after every deploy); `modules/admin` has `tests/run.php`
-  and `bin/create-admin.php`.
+  and `bin/create-admin.php`; `modules/account` has `tests/run.php`.
   - `module.php` returns its definition: title, description, nav, url,
     project flag, order, routes, redirects (format documented in
     `src/Core/Modules.php`).
   - `data/` holds module data (e.g. randomizer's 426 MusicXML files).
   - Controller classes (namespace `Modules\<Name>\`, autoloaded from this
     folder), `views/`, `migrations/NNN_*.sql`, `data/`, `docs/`.
-- Admin (`modules/admin`, `/admin`): separate from tier list accounts (own
+- Site accounts (`modules/account`, `/account/login`, `/register`, `/verify`,
+  `/forgot`, `/reset`, `POST /logout`): one account for the tier list and the
+  quiz, in `account.sqlite`. Other modules only call `Modules\Account\Auth`:
+  `Auth::user()` (`{id, username}` or null) and `Auth::loginUrl($next)` /
+  `registerUrl($next)`; every account page goes back to `?next=` afterwards,
+  checked by `Auth::safeNext()` so it can't point off-site. A session is honoured
+  only while the account exists, its password hasn't been reset since sign-in
+  (`users.session_version`), and it is inside the idle (7 days) and absolute
+  (30 days) limits (`Auth::valid()`). Sign-up is two steps:
+  the details are kept in `signups` and a 6-digit code is emailed (only its
+  SHA-256 is stored); the account is created only when the code is entered in
+  the same browser. A code lasts 15 minutes and allows 5 wrong tries; a sign-up
+  gets 3 codes, at most one a minute (`AuthController::CODE_*`). Without SMTP,
+  production refuses sign-ups and other environments write the code to
+  `storage/logs/account.log`. Every existing username is taken, including old
+  password-less ones: they are never claimable. Accounts used to live in
+  `tierlist.sqlite`: the first time `account.sqlite` is opened,
+  `Store::importLegacyUsers()` copies them (password-less ones inert) with the
+  same `user_id` (the tier list's lists and uploads are keyed by it), so a new
+  account can never get an old id. The tier list keeps a row per account in its own
+  `users` table only for the `lists.user_id` foreign key
+  (`Tierlist\Store::createList`); its old `email`, `password_hash`, `session_version`
+  and `password_resets` are no longer read, and a later tier list migration should
+  clear them once the import has run on the server. Reset-link URLs come from
+  `Request::baseUrl()`, never the Host header. Tests: `php modules/account/tests/run.php`.
+- Admin (`modules/admin`, `/admin`): separate from site accounts (own
   `admin.sqlite`, own session keys). No public registration: create or reset an
   admin with `php modules/admin/bin/create-admin.php <username> <email>` (or
   `<username> --reset`), which prints a random password and TOTP key once. Sign-in
@@ -180,8 +205,8 @@ with switchable colour themes. See `README.md` for setup and deployment.
   Anything else is logged and shown as a generic error, with details only when
   `APP_DEBUG` is on.
 - Scope data access to the current user (see `Modules\Tierlist\Store::ownedList`).
-- Tier list accounts are username + password (bcrypt via `password_hash`) with email reset links (`ModulesTierlistAuthController`); register, login and forgot-password are gated by Cloudflare Turnstile (`CoreTurnstile`). Reset tokens are stored only as SHA-256 hashes.
-- Admin portal rules: admins never share tier list accounts or sessions. Every
+- Site accounts are username + password (bcrypt via `password_hash`) with an emailed code to confirm the address at sign-up and email reset links (`Modules\Account\AuthController`); sign-up, login and forgot-password are gated by Cloudflare Turnstile (`Core\Turnstile`). Codes and reset tokens are stored only as SHA-256 hashes. A module that needs a sign-in uses `Modules\Account\Auth`, never its own accounts or session keys.
+- Admin portal rules: admins never share site accounts or sessions. Every
   admin controller action calls `Guard::require('owner'|'editor')` first (it
   redirects and exits when not signed in) and state changes call
   `Audit::record()`. Render admin pages through `AuthController::page()` so they

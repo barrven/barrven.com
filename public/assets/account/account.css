@@ -1,0 +1,31 @@
+/* Account pages (log in, sign up, code, password reset). Built on core/site.css. */
+
+.account-form {
+    max-width: 440px;
+    margin: 0 auto;
+    padding: 32px;
+}
+
+.account-form > .muted { margin: 0 0 24px; }
+.account-form .alert { margin-bottom: 16px; }
+.account-form .field.turnstile { align-items: center; }
+
+.account-form .account-links { margin: 20px 0 0; text-align: center; line-height: 1.8; }
+.account-links form, .account-links p { margin: 0; }
+
+.account-code {
+    font-size: 1.4rem;
+    letter-spacing: 0.3em;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+.account-link-button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+}

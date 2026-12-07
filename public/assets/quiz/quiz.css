@@ -5,6 +5,20 @@
 
 /* ---------- course list and course page ---------- */
 
+/* Sign-in note (accounts are the shared site accounts, modules/account) */
+.quiz-account-note {
+    margin: 0 0 24px;
+    padding: 12px 16px;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text-dim);
+}
+
+.quiz-account-note a, .quiz-account-note strong { color: var(--text); }
+.quiz-account-note a { text-decoration: underline; }
+
 .card p.quiz-course-count { margin-top: 10px; font-size: .85rem; }
 
 .quiz-sections-title { margin-top: 28px; }
