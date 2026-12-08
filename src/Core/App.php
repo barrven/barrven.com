@@ -18,7 +18,7 @@ final class App
         $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
         $path = Request::path();
 
-        if (Security::isUnsafeMethod($method)) {
+        if (Security::isUnsafeMethod($method) && !in_array($path, Security::CSRF_EXEMPT, true)) {
             Security::verifyCsrf();
         }
 

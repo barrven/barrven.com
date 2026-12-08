@@ -116,6 +116,18 @@ with switchable colour themes and site accounts shared by the tier list and quiz
   `Store::visitorFor()`), posted by the quiz's `.../rating` endpoint after it checks
   the question was served, and shown on the dashboard as "Quiz ratings".
   Tests: `php modules/analytics/tests/run.php`.
+- Feedback API (`modules/feedback`): `POST /api/feedback` collects feedback from other
+  software, native or web (product, version, message plus optional platform, open modules,
+  `custom`, screenshots and logs); `GET /api/feedback/schema` describes it. Each app has its own key
+  (`X-Feedback-Key`, `Feedback\Keys`: created and revoked at `/admin/feedback/keys`, shown once,
+  only the SHA-256 stored, bound to one product). The path is in `Core\Security::CSRF_EXEMPT` (the
+  only CSRF exemption) and also relies on size caps, content-sniffed attachments
+  (`storage/uploads/feedback`) and `Feedback\RateLimiter` (per IP, global and per key:
+  `FEEDBACK_LIMIT_PER_HOUR` / `_PER_DAY` / `_PER_KEY_HOUR`). `Feedback\Retention` deletes
+  attachments after 90 days, at most once a day, from the next submission. `Submission` validates, `Store` keeps `feedback.sqlite`.
+  Reviewed at `/admin/feedback` (owner only, `Admin\FeedbackController`); opening one marks it read.
+  When 5 are unread one reminder email goes to `MAIL_TO` (`Store::reminderDue()`, re-armed when the
+  count drops below 5). Details in `modules/feedback/docs/api.md`. Tests: `php modules/feedback/tests/run.php`.
 - Resume: content lives in `modules/resume/data/*.json`, read by
   `Modules\Resume\Content` (skills link to jobs/duties by id).
 - Older practice projects are static pages in `public/assets/older/`, linked

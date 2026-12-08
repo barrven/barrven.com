@@ -12,7 +12,7 @@ $retainYears = (int) round(Store::RETAIN_DAYS / 365);
 ?>
 <article class="privacy">
     <h1>Privacy policy</h1>
-    <p class="privacy-updated">Last updated December 7, 2026</p>
+    <p class="privacy-updated">Last updated December 8, 2026</p>
 
     <p>
         This is a personal website. This page explains what it collects about you, why, and what you can do about it.
@@ -117,6 +117,17 @@ $retainYears = (int) round(Store::RETAIN_DAYS / 365);
         text) is stored on this server under your account until you delete it. A private course can only be opened by
         you. A public course can be opened by anyone who has its link; it isn't listed on the site. When someone takes
         a quiz on a course, that course's text is sent to the AI provider to write the questions, as above.
+    </p>
+
+    <h2 id="feedback">Feedback from my other software</h2>
+    <p>
+        Some of my apps have a "Send feedback" form that sends to this site. What you choose to send is stored on this
+        server: your message, the product and version, details about your device and the app (such as
+        the operating system and which parts of the app were open), any email address you give, and any screenshots or
+        log files you attach. Each app shows you what will be sent first. Please don't include passwords or other
+        sensitive information in a screenshot or log. Only I can read it. Screenshots and log files are deleted after 90
+        days; the written feedback is kept until I delete it. To limit abuse, a one-way hash of your IP
+        address is kept for 24 hours. To have your feedback deleted, <a href="#contact">contact me</a>.
     </p>
 
     <h2 id="cloudflare">Cloudflare and server logs</h2>

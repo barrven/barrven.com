@@ -85,6 +85,12 @@ final class Security
         return $_SESSION['_csrf'];
     }
 
+    /**
+     * Paths called by other software (no session, no same-site Origin), so the
+     * CSRF check can't apply. Each must protect itself: size caps, rate limits.
+     */
+    public const CSRF_EXEMPT = ['/api/feedback'];
+
     public static function isUnsafeMethod(string $method): bool
     {
         return !in_array($method, ['GET', 'HEAD', 'OPTIONS'], true);

@@ -130,6 +130,7 @@ Then sign in at `/admin`.
 - Sign-ins and admin actions are recorded in the `admin_audit` table and in
   `storage/logs/admin.log`.
 - Tests: `php modules/admin/tests/run.php`.
+- Feedback sent by other software arrives at `/admin/feedback` (see "Feedback API" below).
 
 ### Visitor stats
 
@@ -268,3 +269,13 @@ before relying on the backups. Restoring replaces whatever databases exist.
   served by `/randomizer/mxml/<file>` (name restricted by the route and
   checked with `realpath`).
 - Remote: `git@github.com:barrven/barrven.com.git` (`master`).
+
+### Feedback API
+
+`POST /api/feedback` takes feedback from other software (native or web): product, version and message are
+required; screenshots, logs, open modules and device details are optional. Each app needs its own key
+(create one at `/admin/feedback/keys`; it is shown once). Rate limited per IP, per key and overall
+(`FEEDBACK_LIMIT_PER_HOUR`, `FEEDBACK_LIMIT_PER_DAY`, `FEEDBACK_LIMIT_PER_KEY_HOUR`); screenshots and logs
+are deleted after 90 days. Owner reviews it at `/admin/feedback`, and gets one
+email (to `MAIL_TO`) when 5 are unread. Fields, limits and a curl example: `modules/feedback/docs/api.md`.
+Tests: `php modules/feedback/tests/run.php`.
