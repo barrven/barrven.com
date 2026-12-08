@@ -10,7 +10,7 @@ use PDO;
  * The endpoint has no API key, so it is protected by size caps and by this:
  * at most `perClient` submissions per IP in any rolling hour, and `global`
  * across everyone in any rolling 24 hours. A limit of 0 turns it off.
- * Checking and recording happen in one write transaction. Only a SHA-256 of
+ * A second instance with scope 'key' limits each API key separately. Checking and recording happen in one write transaction. Only a SHA-256 of
  * the IP is stored, and rows older than 24 hours are deleted.
  */
 final class RateLimiter
@@ -26,6 +26,7 @@ final class RateLimiter
         private readonly int $perClient,
         private readonly int $global,
         ?\Closure $clock = null,
+        private readonly string $scope = 'ip',
     ) {
         $this->clock = $clock ?? static fn (): int => time();
     }
@@ -38,15 +39,15 @@ final class RateLimiter
 
         $this->db->exec('BEGIN IMMEDIATE');
         try {
-            $this->db->prepare('DELETE FROM feedback_requests WHERE created_at <= ?')
-                ->execute([$now - self::GLOBAL_WINDOW]);
+            $this->db->prepare('DELETE FROM feedback_requests WHERE scope = ? AND created_at <= ?')
+                ->execute([$this->scope, $now - self::GLOBAL_WINDOW]);
 
             $blocked = $this->blocked('client', $this->perClient, self::CLIENT_WINDOW, $now, $id)
                 ?? $this->blocked('global', $this->global, self::GLOBAL_WINDOW, $now, null);
 
             if ($blocked === null) {
-                $this->db->prepare('INSERT INTO feedback_requests (client, created_at) VALUES (?, ?)')
-                    ->execute([$id, $now]);
+                $this->db->prepare('INSERT INTO feedback_requests (client, created_at, scope) VALUES (?, ?, ?)')
+                    ->execute([$id, $now, $this->scope]);
             }
             $this->db->exec('COMMIT');
 
@@ -64,8 +65,8 @@ final class RateLimiter
             return null;
         }
 
-        $where = 'created_at > ?' . ($client !== null ? ' AND client = ?' : '');
-        $args = $client !== null ? [$now - $window, $client] : [$now - $window];
+        $where = 'scope = ? AND created_at > ?' . ($client !== null ? ' AND client = ?' : '');
+        $args = $client !== null ? [$this->scope, $now - $window, $client] : [$this->scope, $now - $window];
 
         $count = $this->db->prepare("SELECT COUNT(*) FROM feedback_requests WHERE $where");
         $count->execute($args);

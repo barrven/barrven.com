@@ -28,15 +28,15 @@ final class Store
     }
 
     /** @param array<string, mixed> $s output of Submission::validate() */
-    public function add(array $s, string $ipHash, ?int $now = null): int
+    public function add(array $s, string $ipHash, ?int $now = null, ?int $keyId = null): int
     {
         $this->db->prepare(
             'INSERT INTO feedback (product, version, client, type, summary, message, steps, expected, actual,
                 contact_email, app_build, platform, os, locale, active_screen, open_modules, custom,
-                schema_version, ip_hash, created_at)
+                schema_version, ip_hash, created_at, key_id)
              VALUES (:product, :version, :client, :type, :summary, :message, :steps, :expected, :actual,
                 :contact_email, :app_build, :platform, :os, :locale, :active_screen, :open_modules, :custom,
-                :schema_version, :ip_hash, :created_at)'
+                :schema_version, :ip_hash, :created_at, :key_id)'
         )->execute([
             'product' => $s['product'], 'version' => $s['version'], 'client' => $s['client'], 'type' => $s['type'],
             'summary' => $s['summary'], 'message' => $s['message'], 'steps' => $s['steps'],
@@ -45,7 +45,7 @@ final class Store
             'locale' => $s['locale'], 'active_screen' => $s['active_screen'],
             'open_modules' => json_encode($s['open_modules'], JSON_THROW_ON_ERROR),
             'custom' => json_encode((object) $s['custom'], JSON_THROW_ON_ERROR),
-            'schema_version' => $s['schema_version'], 'ip_hash' => $ipHash, 'created_at' => $now ?? time(),
+            'schema_version' => $s['schema_version'], 'ip_hash' => $ipHash, 'created_at' => $now ?? time(), 'key_id' => $keyId,
         ]);
 
         return (int) $this->db->lastInsertId();
@@ -193,6 +193,40 @@ final class Store
             $this->db->exec('ROLLBACK');
             throw $e;
         }
+    }
+
+    /**
+     * Deletes the attachments of feedback received before $cutoff.
+     *
+     * @return list<string> stored file names, for the caller to unlink
+     */
+    public function purgeAttachments(int $cutoff): array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT a.id, a.stored_name FROM feedback_attachments a JOIN feedback f ON f.id = a.feedback_id WHERE f.created_at < ?'
+        );
+        $stmt->execute([$cutoff]);
+        $rows = $stmt->fetchAll();
+        $delete = $this->db->prepare('DELETE FROM feedback_attachments WHERE id = ?');
+        foreach ($rows as $row) {
+            $delete->execute([$row['id']]);
+        }
+
+        return array_column($rows, 'stored_name');
+    }
+
+    public function meta(string $key): string
+    {
+        $stmt = $this->db->prepare('SELECT value FROM feedback_meta WHERE key = ?');
+        $stmt->execute([$key]);
+
+        return (string) ($stmt->fetchColumn() ?: '');
+    }
+
+    public function setMeta(string $key, string $value): void
+    {
+        $this->db->prepare('INSERT INTO feedback_meta (key, value) VALUES (?, ?)
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value')->execute([$key, $value]);
     }
 
     /** Un-flag after a failed send so the next submission tries again. */

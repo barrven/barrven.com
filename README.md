@@ -273,7 +273,9 @@ before relying on the backups. Restoring replaces whatever databases exist.
 ### Feedback API
 
 `POST /api/feedback` takes feedback from other software (native or web): product, version and message are
-required; screenshots, logs, open modules and device details are optional. No API key; it is rate limited per
-IP (`FEEDBACK_LIMIT_PER_HOUR`, `FEEDBACK_LIMIT_PER_DAY`). Owner reviews it at `/admin/feedback`, and gets one
+required; screenshots, logs, open modules and device details are optional. Each app needs its own key
+(create one at `/admin/feedback/keys`; it is shown once). Rate limited per IP, per key and overall
+(`FEEDBACK_LIMIT_PER_HOUR`, `FEEDBACK_LIMIT_PER_DAY`, `FEEDBACK_LIMIT_PER_KEY_HOUR`); screenshots and logs
+are deleted after 90 days. Owner reviews it at `/admin/feedback`, and gets one
 email (to `MAIL_TO`) when 5 are unread. Fields, limits and a curl example: `modules/feedback/docs/api.md`.
 Tests: `php modules/feedback/tests/run.php`.

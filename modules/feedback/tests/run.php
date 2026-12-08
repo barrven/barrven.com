@@ -10,7 +10,9 @@ declare(strict_types=1);
 require dirname(__DIR__, 3) . '/src/bootstrap.php';
 
 use Core\HttpException;
+use Modules\Feedback\Keys;
 use Modules\Feedback\RateLimiter;
+use Modules\Feedback\Retention;
 use Modules\Feedback\Store;
 use Modules\Feedback\Submission;
 
@@ -144,6 +146,55 @@ $perClient->attempt('1.1.1.1');
 $t += 3601;
 check('client limit frees after an hour', $perClient->attempt('1.1.1.1') === null);
 check('a limit of 0 disables it', (function () use ($db): bool { $l = new RateLimiter($db, 0, 0); for ($i = 0; $i < 50; $i++) { if ($l->attempt('x') !== null) { return false; } } return true; })());
+
+echo "Keys\n";
+$db = memoryDb();
+$keys = new Keys($db);
+$made = $keys->create('Basic PDF release', 'Basic PDF', 100);
+check('a key has the prefix and 64 hex characters', (bool) preg_match('/^bvfk_[a-f0-9]{64}$/', $made['key']));
+check('only the hash is stored', (int) $db->query("SELECT COUNT(*) FROM feedback_keys WHERE key_hash = '" . $made['key'] . "'")->fetchColumn() === 0
+    && $db->query('SELECT key_hash FROM feedback_keys')->fetchColumn() === hash('sha256', $made['key']));
+$row = $keys->authenticate($made['key'], 200);
+check('a valid key authenticates and names its product', $row !== null && $row['product'] === 'Basic PDF');
+check('last used is recorded', $keys->find($made['id'])['last_used_at'] === 200);
+check('wrong, empty and oversized keys are refused', $keys->authenticate('bvfk_' . str_repeat('0', 64)) === null && $keys->authenticate('') === null && $keys->authenticate(str_repeat('a', 500)) === null);
+check('two keys differ', $keys->create('b', 'Basic PDF')['key'] !== $made['key']);
+$keys->revoke($made['id'], 300);
+check('a revoked key is refused', $keys->authenticate($made['key']) === null && $keys->find($made['id'])['revoked_at'] === 300);
+
+echo "Per-key limits are separate from per-IP limits\n";
+$db = memoryDb();
+$t = 5000;
+$clock = static function () use (&$t): int { return $t; };
+$ip = new RateLimiter($db, 0, 2, $clock);
+$perKey = new RateLimiter($db, 1, 0, $clock, 'key');
+$perKey->attempt('7');
+$perKey->attempt('8');
+check('key rows do not count toward the global IP cap', $ip->attempt('1.1.1.1') === null && $ip->attempt('2.2.2.2') === null && $ip->attempt('3.3.3.3') !== null);
+check('a key is limited on its own', $perKey->attempt('7') !== null && $perKey->attempt('9') === null);
+
+echo "Retention (" . Retention::RETAIN_DAYS . " days)\n";
+$db = memoryDb();
+$store = new Store($db);
+$dir = sys_get_temp_dir() . '/feedback-test-' . bin2hex(random_bytes(4));
+mkdir($dir);
+$day = 86400;
+$now = 1_000 * $day;
+$oldName = str_repeat('a', 32) . '.png';
+$newName = str_repeat('b', 32) . '.png';
+touch("$dir/$oldName");
+touch("$dir/$newName");
+$old = $store->add(Submission::validate($base), 'h', $now - 91 * $day);
+$new = $store->add(Submission::validate($base), 'h', $now - 89 * $day);
+$store->addAttachment($old, 'screenshot', 'o.png', $oldName, 'image/png', 1);
+$store->addAttachment($new, 'screenshot', 'n.png', $newName, 'image/png', 1);
+check('removes attachments older than 90 days', Retention::run($store, $dir, $now) === 1);
+check('deletes the old file and keeps the recent one', !is_file("$dir/$oldName") && is_file("$dir/$newName"));
+check('keeps the written feedback itself', $store->find($old) !== null && $store->attachments($old) === [] && count($store->attachments($new)) === 1);
+check('runs at most once a day', Retention::run($store, $dir, $now + 3600) === 0);
+check('runs again the next day, by which time the other attachment is 90 days old', Retention::run($store, $dir, $now + $day + 1) === 1 && $store->meta('last_purge') === (string) ($now + $day + 1));
+array_map('unlink', glob("$dir/*") ?: []);
+rmdir($dir);
 
 echo "\n$passed passed, $failed failed\n";
 exit($failed === 0 ? 0 : 1);

@@ -42,15 +42,22 @@ final class ApiController
     private function accept(): Response
     {
         $store = new Store();
+        $key = (new Keys($store->db()))->authenticate((string) ($_SERVER['HTTP_X_FEEDBACK_KEY'] ?? ''))
+            ?? throw new HttpException(401, 'A valid X-Feedback-Key header is required.');
+
         $payload = $this->payload();
         $submission = Submission::validate($payload);
+        if (strcasecmp($submission['product'], (string) $key['product']) !== 0) {
+            throw new HttpException(403, 'This key is not for that product.');
+        }
+        $submission['product'] = (string) $key['product'];
         $screenshots = $this->files('screenshot', self::MAX_SCREENSHOTS, self::MAX_SCREENSHOT_BYTES);
         $logs = $this->files('logs', self::MAX_LOGS, self::MAX_LOG_BYTES);
 
         $limiter = new RateLimiter(
             $store->db(),
-            (int) (getenv('FEEDBACK_LIMIT_PER_HOUR') !== false && getenv('FEEDBACK_LIMIT_PER_HOUR') !== '' ? getenv('FEEDBACK_LIMIT_PER_HOUR') : 10),
-            (int) (getenv('FEEDBACK_LIMIT_PER_DAY') !== false && getenv('FEEDBACK_LIMIT_PER_DAY') !== '' ? getenv('FEEDBACK_LIMIT_PER_DAY') : 300),
+            self::envInt('FEEDBACK_LIMIT_PER_HOUR', 10),
+            self::envInt('FEEDBACK_LIMIT_PER_DAY', 300),
         );
         $ip = ClientIp::resolve($_SERVER);
         $blocked = $limiter->attempt($ip);
@@ -59,7 +66,13 @@ final class ApiController
                 ->withHeader('Retry-After', (string) $blocked['retry_after']));
         }
 
-        $id = $store->add($submission, hash('sha256', $ip));
+        $keyBlocked = (new RateLimiter($store->db(), self::envInt('FEEDBACK_LIMIT_PER_KEY_HOUR', 60), 0, null, 'key'))->attempt((string) $key['id']);
+        if ($keyBlocked !== null) {
+            return $this->cors(Response::json(['error' => 'Too many submissions for this key. Try again later.', 'retry_after' => $keyBlocked['retry_after']], 429)
+                ->withHeader('Retry-After', (string) $keyBlocked['retry_after']));
+        }
+
+        $id = $store->add($submission, hash('sha256', $ip), null, (int) $key['id']);
 
         $dir = STORAGE_ROOT . '/uploads/feedback';
         $rejected = [];
@@ -75,6 +88,7 @@ final class ApiController
         }
 
         $this->remind($store);
+        $this->tidy($store, $dir);
 
         $reply = ['ok' => true, 'id' => $id];
         if ($rejected !== []) {
@@ -89,7 +103,7 @@ final class ApiController
     {
         return $this->cors(new Response('', 204, [
             'Access-Control-Allow-Methods' => 'POST, OPTIONS',
-            'Access-Control-Allow-Headers' => 'Content-Type',
+            'Access-Control-Allow-Headers' => 'Content-Type, X-Feedback-Key',
             'Access-Control-Max-Age' => '86400',
         ]));
     }
@@ -100,6 +114,7 @@ final class ApiController
         return $this->cors(Response::json([
             'schema_version' => Submission::SCHEMA_VERSION,
             'endpoint' => 'POST /api/feedback',
+            'auth' => 'X-Feedback-Key header (one key per app; the key fixes the product)',
             'content_types' => ['application/json', 'multipart/form-data (JSON in a "payload" field, files in "screenshot[]" and "logs[]")'],
             'required' => ['product', 'version', 'message'],
             'optional' => ['client', 'type', 'summary', 'steps', 'expected', 'actual', 'contact_email', 'app_build',
@@ -155,6 +170,23 @@ final class ApiController
         }
 
         return $files;
+    }
+
+    private static function envInt(string $name, int $default): int
+    {
+        $value = getenv($name);
+
+        return $value === false || $value === '' ? $default : (int) $value;
+    }
+
+    /** Deletes attachments older than 90 days (at most once a day). Never fails the submission. */
+    private function tidy(Store $store, string $dir): void
+    {
+        try {
+            Retention::run($store, $dir);
+        } catch (\Throwable $e) {
+            Log::error('Feedback cleanup failed: ' . $e->getMessage(), 'feedback');
+        }
     }
 
     /** Emails the owner once when the unread count reaches the threshold. Never fails the submission. */

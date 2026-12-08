@@ -27,7 +27,7 @@ $messages = ['deleted' => 'Feedback deleted.', 'allread' => 'Everything marked a
 
     <div class="card">
         <form method="get" action="<?= e(url('/admin/feedback')) ?>" class="admin-search">
-            <label for="q" class="muted"><?= (int) $total ?> total, <?= (int) $unread ?> unread.</label>
+            <label for="q" class="muted"><?= (int) $total ?> total, <?= (int) $unread ?> unread. <a href="<?= e(url('/admin/feedback/keys')) ?>">App keys</a></label>
             <input class="input" type="search" id="q" name="q" value="<?= e($filter['q']) ?>" maxlength="100" placeholder="Search message or product">
             <select class="input" name="product" aria-label="Product">
                 <option value="">All products</option>
