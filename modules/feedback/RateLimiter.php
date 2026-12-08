@@ -7,7 +7,7 @@ namespace Modules\Feedback;
 use PDO;
 
 /**
- * The endpoint has no API key, so it is protected by size caps and by this:
+ * Keeps the feedback endpoint from being flooded, along with the size caps:
  * at most `perClient` submissions per IP in any rolling hour, and `global`
  * across everyone in any rolling 24 hours. A limit of 0 turns it off.
  * A second instance with scope 'key' limits each API key separately. Checking and recording happen in one write transaction. Only a SHA-256 of

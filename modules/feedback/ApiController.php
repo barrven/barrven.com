@@ -14,9 +14,9 @@ use Core\Upload;
 
 /**
  * POST /api/feedback: accepts feedback from other software, native or web.
- * See docs/api.md. There is no API key: this route is exempt from the CSRF
- * check (Core\Security::CSRF_EXEMPT) and instead relies on strict size caps,
- * content-sniffed attachments and Modules\Feedback\RateLimiter.
+ * See docs/api.md. Callers send their app's key in X-Feedback-Key (Keys). The
+ * route is exempt from the CSRF check (Core\Security::CSRF_EXEMPT), so it also
+ * relies on strict size caps, content-sniffed attachments and RateLimiter.
  */
 final class ApiController
 {
