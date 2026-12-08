@@ -43,6 +43,9 @@ with switchable colour themes and site accounts shared by the tier list and quiz
     `barrven_theme` cookie).
   - `templates/layout.php` (the one page shell, with the footer),
     `templates/theme-picker.php` (the header's theme menu),
+    `templates/account-badge.php` (header badge for any signed-in account;
+    accent-filled with an "Admin" tag for an admin, neutral for a site account;
+    an admin who is also signed in to a site account shows as the admin),
     `templates/consent-banner.php` (cookie banner, every page except /admin),
     `templates/error.php`.
   - `helpers.php`: `e()`, `url()`, `asset()`, `csrf_token()`, `csrf_field()`.

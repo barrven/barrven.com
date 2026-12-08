@@ -270,6 +270,96 @@ img, video { max-width: 100%; }
     white-space: nowrap;
 }
 
+/* ---- Account badge (templates/account-badge.php) ----
+   Shown for any signed-in account. A site account is neutral; an admin is
+   accent-filled with an "Admin" tag, so the two read differently at a glance. */
+.account-badge { position: relative; }
+
+.account-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 38px;
+    padding: 0 4px;
+    border-radius: 19px;
+    cursor: pointer;
+    list-style: none;
+    color: var(--text-dim);
+    transition: color 0.2s ease, background 0.2s ease;
+}
+
+.account-toggle::-webkit-details-marker { display: none; }
+.account-toggle:hover,
+.account-badge[open] .account-toggle { color: var(--text); background: var(--hover); }
+
+.account-avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+}
+
+.account-badge--admin .account-avatar {
+    color: var(--on-accent);
+    background: var(--accent);
+    border-color: var(--accent);
+}
+
+.account-tag {
+    padding: 2px 8px 2px 0;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent);
+}
+
+.account-menu {
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+    z-index: 60;
+    width: 210px;
+    padding: 6px;
+    background: var(--menu-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    box-shadow: 0 12px 32px color-mix(in srgb, var(--shadow-color) 60%, transparent);
+    backdrop-filter: blur(10px);
+}
+
+.account-menu form { margin: 0; }
+.account-name { margin: 4px 10px 0; font-weight: 600; overflow-wrap: anywhere; }
+.account-role { margin: 0 10px 6px; font-size: 0.8rem; color: var(--text-dim); }
+.account-badge--admin .account-role { color: var(--accent); }
+
+.account-link {
+    display: block;
+    width: 100%;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--text-dim);
+    font: inherit;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.account-link:hover { color: var(--text); background: var(--hover); }
+
+@media (max-width: 520px) {
+    .account-tag { display: none; }   /* the filled avatar still marks an admin */
+}
+
 /* ---- Theme picker (templates/theme-picker.php, core/theme.js) ----
    A <details> so it opens without JavaScript. */
 .theme-picker { position: relative; }

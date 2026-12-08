@@ -96,6 +96,7 @@ $systemLight = $themes[Core\Theme::SYSTEM_LIGHT];
 <?php endforeach; ?>
                 <li><button type="button" class="nav-contact" data-contact-open>Contact me</button></li>
             </ul>
+<?php require __DIR__ . '/account-badge.php'; ?>
 <?php require __DIR__ . '/theme-picker.php'; ?>
         </nav>
     </header>
