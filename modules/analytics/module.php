@@ -15,6 +15,7 @@ return [
     'nav' => null,
     'project' => false,
     'order' => 950,
+    'sitemap' => static fn (): array => [['loc' => '/privacy']],
     'routes' => [
         ['POST', '/visit', [Collector::class, 'collect']],
         ['POST', '/consent', [ConsentController::class, 'save']],

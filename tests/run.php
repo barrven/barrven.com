@@ -297,5 +297,40 @@ foreach ($themes as $id => $theme) {
     check("$id: text passes WCAG AA" . ($low ? ' (' . implode('; ', $low) . ')' : ''), $low === []);
 }
 
+echo "Seo: head tags\n";
+$_SERVER['HTTP_HOST'] = 'example.test';
+$_SERVER['REQUEST_URI'] = '/x?utm_source=a';
+$seoTags = Core\Seo::tags(['description' => 'A "quoted" <page>'], 'Title · barrven', '/x');
+check('description is escaped', str_contains($seoTags, 'content="A &quot;quoted&quot; &lt;page&gt;"'));
+check('canonical is the path without a query string', str_contains($seoTags, '<link rel="canonical" href="' . Core\Request::baseUrl() . '/x">'));
+check('open graph and twitter tags are present', str_contains($seoTags, 'og:title') && str_contains($seoTags, 'og:image') && str_contains($seoTags, 'twitter:card'));
+check('canonical option overrides the path', str_contains(Core\Seo::tags(['canonical' => '/resume'], 'T', '/resume/it-support'), '/resume">'));
+check('a canonical can never leave the site', str_contains(Core\Seo::tags(['canonical' => '//evil.test/x'], 'T', '/'), Core\Request::baseUrl() . '/evil.test/x'));
+$noindex = Core\Seo::tags(['robots' => 'noindex, follow', 'description' => 'd'], 'T', '/x');
+check('a noindex page has the robots tag and nothing else', str_contains($noindex, 'content="noindex, follow"') && !str_contains($noindex, 'canonical') && !str_contains($noindex, 'og:'));
+$ld = Core\Seo::tags(['jsonld' => [['@type' => 'Thing', 'name' => '</script><b>&']]], 'T', '/');
+check('JSON-LD cannot close its script element', substr_count($ld, '</script>') === 1 && str_contains($ld, 'application/ld+json') && str_contains($ld, '"@context":"https://schema.org"'));
+$article = Core\Seo::tags(['type' => 'article', 'article' => ['published' => new DateTimeImmutable('2026-01-02'), 'tags' => ['a']]], 'T', '/p');
+check('article pages carry published time and tags', str_contains($article, 'article:published_time') && str_contains($article, 'article:tag'));
+check('private modules default to noindex', Core\Seo::options('account', [])['robots'] === 'noindex, nofollow'
+    && Core\Seo::options('tierlist', [])['robots'] === 'noindex, nofollow'
+    && Core\Seo::options('core', [])['robots'] === 'noindex, nofollow');
+check('public modules are indexable by default and may override', !isset(Core\Seo::options('blog', [])['robots'])
+    && Core\Seo::options('account', ['robots' => 'noindex, follow'])['robots'] === 'noindex, follow');
+
+echo "Seo: sitemap and robots.txt\n";
+$sitemap = (new Modules\Seo\Controller())->sitemap()->body;
+$locs = [];
+if (preg_match_all('#<loc>([^<]+)</loc>#', $sitemap, $m)) {
+    $locs = array_map(static fn (string $u): string => (string) parse_url($u, PHP_URL_PATH), $m[1]);
+}
+check('sitemap is well-formed XML', @simplexml_load_string($sitemap) !== false);
+check('sitemap lists the public pages', array_diff(['/', '/projects', '/resume', '/blog', '/quiz', '/drone', '/randomizer', '/privacy'], $locs) === []);
+check('sitemap leaves out private pages', array_filter($locs, static fn (string $p): bool => preg_match('#^/(admin|account|tierlist|quiz/new)#', $p) === 1) === []);
+check('sitemap has no duplicates', count($locs) === count(array_unique($locs)));
+$robots = (new Modules\Seo\Controller())->robots()->body;
+check('robots.txt blocks the admin and points to the sitemap', str_contains($robots, "Disallow: /admin\n") && str_contains($robots, '/sitemap.xml'));
+check('robots.txt does not block pages that carry noindex', !str_contains($robots, 'Disallow: /account') && !str_contains($robots, 'Disallow: /tierlist'));
+
 echo "\n$passed passed, $failed failed\n";
 exit($failed === 0 ? 0 : 1);

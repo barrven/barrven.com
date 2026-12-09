@@ -12,6 +12,6 @@ final class PrivacyController
 {
     public function show(): Response
     {
-        return View::page('analytics', 'privacy', [], ['title' => 'Privacy policy', 'styles' => ['analytics/privacy.css']]);
+        return View::page('analytics', 'privacy', [], ['title' => 'Privacy policy', 'description' => 'What barrven.com stores about visitors and account holders: visitor stats, cookies, accounts, the contact form and the quiz generator.', 'styles' => ['analytics/privacy.css']]);
     }
 }

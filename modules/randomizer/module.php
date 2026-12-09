@@ -11,6 +11,7 @@ return [
     'url' => '/randomizer',
     'project' => true,
     'order' => 30,
+    'sitemap' => static fn (): array => [['loc' => '/randomizer']],
     'routes' => [
         ['GET', '/randomizer', [Controller::class, 'index']],
         ['GET', '/randomizer/mxml/{file:[A-Za-z0-9.-]+\.musicxml}', [Controller::class, 'sheet']],

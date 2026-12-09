@@ -52,7 +52,8 @@ final class Controller
             'owned' => $account === null ? [] : $this->store()->ownedBy($account['id']),
             'maxOwned' => CourseStore::MAX_OWNED,
         ], [
-            'title' => 'Infini Quiz',
+            'title' => 'Infini Quiz: practice questions for any lesson',
+            'description' => 'Pick a course and lesson and get an endless stream of multiple-choice practice questions, each with an explanation. Includes CompTIA A+ Core 1.',
             'styles' => ['quiz/quiz.css'],
         ]);
     }
@@ -67,6 +68,9 @@ final class Controller
 
         return View::page('quiz', 'course', ['course' => $course, 'shareUrl' => Request::baseUrl() . '/quiz/' . $course['slug']], [
             'title' => $course['title'] . ' · Infini Quiz',
+            'description' => $course['description'] !== '' ? $course['description'] : 'Practice questions for ' . $course['title'] . ', on Infini Quiz.',
+            // Only the built-in courses are worth a search result; a visitor's own course is theirs (or shared by link).
+            'robots' => $course['builtin'] ? null : 'noindex, nofollow',
             'styles' => ['quiz/quiz.css'],
             'scripts' => ['quiz/stats.js', 'quiz/stats-panel.js'],
         ]);
@@ -85,6 +89,8 @@ final class Controller
             'testMode' => getenv('QUIZ_MODE') === 'test',
         ], [
             'title' => $lesson['title'] . ' · Infini Quiz',
+            // A generated-question page with little text of its own; the course page is the one to find.
+            'robots' => 'noindex, follow',
             'styles' => ['quiz/quiz.css'],
             'scripts' => ['quiz/stats.js', 'quiz/quiz.js'],
         ]);
@@ -253,6 +259,7 @@ final class Controller
             'lessons' => CourseBuilder::MAX_LESSONS,
         ]], [
             'title' => 'New course · Infini Quiz',
+            'robots' => 'noindex, nofollow',
             'styles' => ['quiz/quiz.css'],
         ]);
         $response->status = $status;

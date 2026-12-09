@@ -20,6 +20,12 @@ namespace Core;
  *           ['GET', '/randomizer', [Controller::class, 'index']],
  *       ],
  *       'redirects'   => ['/randomizer.php' => '/randomizer'],  // old URL => new URL
+ *       'sitemap'     => static fn (): array => [['loc' => '/randomizer']],
+ *                                              // pages for /sitemap.xml: a callable returning
+ *                                              // list<array{loc: string, lastmod?: string}>
+ *                                              // (loc is a site path). Omit it and the module
+ *                                              // stays out of the sitemap: list only public,
+ *                                              // indexable pages, never private or utility ones.
  *   ];
  */
 final class Modules
@@ -57,6 +63,7 @@ final class Modules
                 'order' => 100,
                 'routes' => [],
                 'redirects' => [],
+                'sitemap' => null,
             ];
         }
 
@@ -82,6 +89,31 @@ final class Modules
         }
 
         return $items;
+    }
+
+    /**
+     * Every module's sitemap entries, de-duplicated by path. A module whose list
+     * fails (a missing database, say) is skipped and logged, never a broken sitemap.
+     *
+     * @return list<array{loc: string, lastmod?: string}>
+     */
+    public static function sitemapEntries(): array
+    {
+        $entries = [];
+        foreach (self::all() as $module) {
+            if (!is_callable($module['sitemap'])) {
+                continue;
+            }
+            try {
+                foreach (($module['sitemap'])() as $entry) {
+                    $entries[$entry['loc']] ??= $entry;
+                }
+            } catch (\Throwable $e) {
+                Log::error("Sitemap: {$module['name']} skipped: " . $e->getMessage());
+            }
+        }
+
+        return array_values($entries);
     }
 
     /** Modules flagged 'project' => true, for the projects page. */

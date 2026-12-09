@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Modules\Quiz\Controller;
+use Core\Db;
 use Modules\Quiz\CourseStore;
 
 return [
@@ -12,6 +13,15 @@ return [
     'url' => '/quiz',
     'project' => true,
     'order' => 40,
+    // The index and the built-in courses; user-made courses and lessons are noindex.
+    'sitemap' => static function (): array {
+        $entries = [['loc' => '/quiz']];
+        foreach ((new CourseStore(Db::module('quiz')))->listed() as $course) {
+            $entries[] = ['loc' => '/quiz/' . $course['slug']];
+        }
+
+        return $entries;
+    },
     // Slug routes (decisions.md D15). A fixed route under /quiz (like /quiz/new)
     // must be listed before them, and its word added to
     // CourseImport::RESERVED, because the router takes the first match.

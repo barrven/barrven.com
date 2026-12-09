@@ -7,6 +7,7 @@ namespace Modules\Blog;
 use Core\HttpException;
 use Core\Request;
 use Core\Response;
+use Core\Seo;
 use Core\View;
 
 final class Controller
@@ -21,7 +22,11 @@ final class Controller
             'posts' => $store->all(),
             'tags' => $store->tags(),
             'activeTag' => null,
-        ], ['title' => 'Blog', 'styles' => self::STYLES]);
+        ], [
+            'title' => 'Blog: notes and write-ups',
+            'description' => 'Notes and write-ups on building small web apps, PHP, and practising music, from barrven.',
+            'styles' => self::STYLES,
+        ]);
     }
 
     public function tag(array $params): Response
@@ -37,7 +42,12 @@ final class Controller
             'posts' => $posts,
             'tags' => $store->tags(),
             'activeTag' => $tag,
-        ], ['title' => "Posts tagged $tag", 'styles' => self::STYLES]);
+        ], [
+            'title' => "Posts tagged $tag",
+            // Thin, near-duplicate lists: let the posts themselves rank.
+            'robots' => 'noindex, follow',
+            'styles' => self::STYLES,
+        ]);
     }
 
     public function show(array $params): Response
@@ -53,6 +63,20 @@ final class Controller
             'adjacent' => $store->adjacent($post),
         ], [
             'title' => $post->title,
+            'description' => $post->summary,
+            'type' => 'article',
+            'article' => ['published' => $post->date, 'modified' => $post->updated, 'tags' => $post->tags],
+            'jsonld' => [[
+                '@type' => 'BlogPosting',
+                'headline' => $post->title,
+                'description' => $post->summary,
+                'datePublished' => $post->date->format(DATE_ATOM),
+                'dateModified' => ($post->updated ?? $post->date)->format(DATE_ATOM),
+                'keywords' => $post->tags,
+                'url' => Seo::origin() . $post->url(),
+                'mainEntityOfPage' => Seo::origin() . $post->url(),
+                'author' => Seo::person(),
+            ]],
             'styles' => self::STYLES,
             'scripts' => ['blog/blog.js'],
         ]);

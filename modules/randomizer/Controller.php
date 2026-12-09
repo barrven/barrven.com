@@ -15,7 +15,8 @@ final class Controller
     public function index(): Response
     {
         return View::page('randomizer', 'index', [], [
-            'title' => 'Scale Randomizer',
+            'title' => 'Scale Randomizer: random scales with sheet music',
+            'description' => 'Four scales at a time to play from memory, with suggested articulations, an arpeggio to play with each scale, sheet music, and a progress bar for working through them all.',
             'styles' => ['randomizer/randomizer.css'],
             'scripts' => [
                 'randomizer/vendor/opensheetmusicdisplay-1.9.0.min.js',

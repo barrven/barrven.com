@@ -40,7 +40,7 @@ with switchable colour themes and site accounts shared by the tier list and quiz
     `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `MAIL_FROM`; the contact
     form also reads `MAIL_TO`), `ErrorHandler.php`, `Log.php`,
     `HttpException.php`, `Theme.php` (discovers themes, reads the
-    `barrven_theme` cookie).
+    `barrven_theme` cookie), `Seo.php` (search and link-preview tags, below).
   - `templates/layout.php` (the one page shell, with the footer),
     `templates/theme-picker.php` (the header's theme menu),
     `templates/account-badge.php` (header badge for any signed-in account;
@@ -131,6 +131,20 @@ with switchable colour themes and site accounts shared by the tier list and quiz
   Reviewed at `/admin/feedback` (owner only, `Admin\FeedbackController`); opening one marks it read.
   When 5 are unread one reminder email goes to `MAIL_TO` (`Store::reminderDue()`, re-armed when the
   count drops below 5). Details in `modules/feedback/docs/api.md`. Tests: `php modules/feedback/tests/run.php`.
+- SEO (`Core\Seo`, `modules/seo`): `View::page()` options `description`, `titleFull`,
+  `canonical`, `robots`, `image`, `type`/`article` and `jsonld` become the page's meta
+  description, canonical link, Open Graph/Twitter tags and JSON-LD (the one allowed inline
+  `<script>`: a `type="application/ld+json"` data block is not executed, so the CSP
+  doesn't apply; `Seo` escapes `<` and `&` in it). Every indexable page needs a unique
+  `title` and `description`. Private or utility pages are `noindex` and get no other tags:
+  modules in `Seo::NOINDEX_MODULES` (account, admin, tierlist, core's error page) by
+  default, others with `'robots' => 'noindex, follow'` (blog tags, quiz lessons, a visitor's
+  own quiz course, `/quiz/new`). Don't disallow those in robots.txt: a crawler that can't
+  fetch a page never sees its `noindex`. `/robots.txt` and `/sitemap.xml` are served by
+  `modules/seo`; the sitemap is the sum of each module's `'sitemap'` callable (format in
+  `src/Core/Modules.php`), so a new public module adds its pages there and a module with no
+  entry stays out. The default link-preview image is the 512px site icon; a 1200x630 image
+  at `Seo::DEFAULT_IMAGE` would be better. Tests: `php tests/run.php`.
 - Resume: content lives in `modules/resume/data/*.json`, read by
   `Modules\Resume\Content` (skills link to jobs/duties by id).
 - Older practice projects are static pages in `public/assets/older/`, linked
@@ -197,14 +211,16 @@ with switchable colour themes and site accounts shared by the tier list and quiz
 2. Render pages with `View::page('<name>', '<view>', $vars, ['title' => ...,
    'styles' => ['<name>/x.css'], 'scripts' => ['<name>/x.js'], 'layout' =>
    'default'|'wide'|'app'])` so they get the shared header and styles.
-3. Put CSS/JS in `public/assets/<name>/`. Build on the tokens (`var(--surface)`,
+3. Give every public page a `description` (and a unique `title`) in the `View::page()` options,
+   add its URLs to the module's `'sitemap'`, and mark private pages `'robots' => 'noindex, nofollow'`.
+4. Put CSS/JS in `public/assets/<name>/`. Build on the tokens (`var(--surface)`,
    `var(--accent)`, ...) and components (`.btn`, `.card`, `.dialog`, `.field`,
    `.alert`) in `core/site.css`. Never hard-code a colour: every page must work
    in light and dark themes. Derive module colours from tokens (e.g.
    `color-mix(in srgb, var(--accent) 20%, transparent)`, `var(--hover)`,
    `var(--overlay)`), use `var(--on-accent)` for text on accent fills, and check
    the page in at least Dark and Light from the header's theme menu.
-4. Data: `Db::module('<name>')` plus `migrations/001_*.sql`. Uploads:
+5. Data: `Db::module('<name>')` plus `migrations/001_*.sql`. Uploads:
    `Upload::store()` into `STORAGE_ROOT . '/uploads/<name>/...'`, served
    through a route that checks ownership via `Response::file()`.
 

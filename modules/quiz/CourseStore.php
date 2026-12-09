@@ -73,7 +73,7 @@ final class CourseStore
      * One course the viewer may open, with its sections and lesson titles (no
      * lesson text). `owned` is true when the viewer made it.
      *
-     * @return array{slug:string,title:string,description:string,visibility:string,owned:bool,sections:list<array{position:int,title:string,description:string,lessons:list<array{position:int,slug:string,title:string}>}>}|null
+     * @return array{slug:string,title:string,description:string,visibility:string,owned:bool,builtin:bool,sections:list<array{position:int,title:string,description:string,lessons:list<array{position:int,slug:string,title:string}>}>}|null
      */
     public function course(string $slug, ?int $viewer = null): ?array
     {
@@ -88,6 +88,7 @@ final class CourseStore
             'description' => $course['description'],
             'visibility' => $course['visibility'],
             'owned' => $viewer !== null && $course['owner_id'] === $viewer,
+            'builtin' => $course['owner_id'] === null,
             'sections' => $this->sections((int) $course['course_id'], false),
         ];
     }

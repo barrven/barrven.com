@@ -11,6 +11,7 @@ declare(strict_types=1);
  * @var string      $layout        'default' | 'wide'
  * @var string      $activeModule
  * @var array       $navItems
+ * @var array       $seo           search/sharing options, see Core\Seo
  */
 $currentPath = Core\Request::path();
 $themes = Core\Theme::all();
@@ -33,7 +34,13 @@ $systemLight = $themes[Core\Theme::SYSTEM_LIGHT];
     <meta name="theme-color" content="<?= e($themes[$theme]['bg']) ?>">
 <?php endif; ?>
     <meta name="csrf-token" content="<?= e(csrf_token()) ?>">
-    <title><?= $title ? e($title) . ' · ' : '' ?><?= e(APP_NAME) ?></title>
+<?php
+$pageTitle = !empty($seo['titleFull'])
+    ? (string) $seo['titleFull']
+    : ($title ? $title . ' · ' : '') . APP_NAME;
+?>
+    <title><?= e($pageTitle) ?></title>
+<?= Core\Seo::tags($seo, $pageTitle, $currentPath) ?>
     <link rel="icon" href="/favicon.ico" sizes="any">
     <link rel="icon" type="image/png" sizes="32x32" href="<?= e(asset('core/favicon/favicon-32x32.png')) ?>">
     <link rel="icon" type="image/png" sizes="16x16" href="<?= e(asset('core/favicon/favicon-16x16.png')) ?>">

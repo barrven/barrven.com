@@ -37,6 +37,8 @@ final class View
      *   styles   extra stylesheets under public/assets, e.g. ['tierlist/tierlist.css']
      *   scripts  extra scripts under public/assets (loaded deferred, after site.js)
      *   layout   'default' (centered reading width) or 'wide' (full-width app area)
+     *   description, titleFull, canonical, robots, image, type, article, jsonld:
+     *            search and sharing tags, see Core\Seo
      */
     public static function page(string $module, string $view, array $vars = [], array $options = []): Response
     {
@@ -48,6 +50,7 @@ final class View
             'styles' => $options['styles'] ?? [],
             'scripts' => $options['scripts'] ?? [],
             'layout' => $options['layout'] ?? 'default',
+            'seo' => Seo::options($module, $options),
             'activeModule' => $module,
             'navItems' => Modules::navItems(),
         ]);

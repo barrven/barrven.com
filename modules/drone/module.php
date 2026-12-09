@@ -11,9 +11,11 @@ return [
     'url' => '/drone',
     'project' => true,
     'order' => 20,
+    'sitemap' => static fn (): array => [['loc' => '/drone']],
     'routes' => [
         ['GET', '/drone', static fn (): Core\Response => View::page('drone', 'index', [], [
-            'title' => 'Drone + Metronome',
+            'title' => 'Drone + Metronome for brass practice',
+            'description' => 'A free online drone and metronome for practicing long tones, scales and arpeggios on trombone and other brass instruments, with piano and circle-of-fifths note layouts.',
             'styles' => ['drone/drone.css'],
             'scripts' => ['drone/drone.js'],
             'layout' => 'app',

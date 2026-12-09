@@ -358,8 +358,21 @@ vhost_body() {
 		Require all granted
 	</Directory>
 	RewriteEngine On
+	# One host: www.${DOMAIN} is a permanent redirect to ${DOMAIN} (the query string is kept).
+	# http to https is Cloudflare's job ("Always Use HTTPS"); redirecting here too
+	# would loop if its SSL mode were ever set to Flexible.
+	RewriteCond %{HTTP_HOST} =www.${DOMAIN} [NC]
+	RewriteRule ^ https://${DOMAIN}%{REQUEST_URI} [R=301,L]
 	RewriteCond %{DOCUMENT_ROOT}%{REQUEST_URI} !-f
 	RewriteRule ^ /index.php [END]
+
+	# asset() in src/helpers.php links files as ?v=<mtime>, so a changed file gets a
+	# new URL and a versioned one can be cached for a year. Unversioned URLs are left alone.
+	<IfModule mod_headers.c>
+		<LocationMatch "^/assets/">
+			Header set Cache-Control "public, max-age=31536000, immutable" "expr=%{QUERY_STRING} =~ /^v=[0-9]+$/"
+		</LocationMatch>
+	</IfModule>
 
 	ErrorLog ${LOG_PREFIX}/${SITE_NAME}-error.log
 	CustomLog ${LOG_PREFIX}/${SITE_NAME}-access.log combined
