@@ -48,7 +48,7 @@ declare(strict_types=1);
             <h2 id="newListTitle">Create new tier list</h2>
             <button type="button" class="dialog-close" data-close-dialog aria-label="Close">&times;</button>
         </div>
-        <form id="createListForm" enctype="multipart/form-data">
+        <form id="createListForm" enctype="multipart/form-data" data-max-files="<?= e(\Modules\Tierlist\Store::MAX_FILES_PER_LIST) ?>">
             <div class="field">
                 <label for="listName">List name</label>
                 <input class="input" type="text" id="listName" name="listName" maxlength="100" required>
@@ -56,7 +56,7 @@ declare(strict_types=1);
             <div class="field">
                 <label for="filesInput">Images or videos (optional)</label>
                 <input class="input" type="file" id="filesInput" name="filesInput[]" accept="image/*,video/*" multiple>
-                <span class="hint">JPEG, PNG, GIF, WebP, AVIF, BMP, MP4, WebM, MOV or Ogg.</span>
+                <span class="hint">JPEG, PNG, GIF, WebP, AVIF, BMP, MP4, WebM, MOV or Ogg. Up to <?= e(\Modules\Tierlist\Store::MAX_FILES_PER_LIST) ?> files in a list.</span>
             </div>
             <p class="alert alert-error" data-form-error hidden></p>
             <button type="submit" class="btn btn-block">Save</button>

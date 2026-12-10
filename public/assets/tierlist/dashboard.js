@@ -5,6 +5,7 @@
     var dialogEl = document.getElementById('newListDialog');
     var form = document.getElementById('createListForm');
     var formError = form.querySelector('[data-form-error]');
+    var MAX_FILES = parseInt(form.dataset.maxFiles, 10) || 500;
 
     function showError(message) {
         formError.textContent = message;
@@ -22,20 +23,44 @@
         submit.disabled = true;
         formError.hidden = true;
 
+        var label = submit.textContent;
+        var listName = new FormData(form).get('listName');
+        var created = false;
         try {
-            var formData = new FormData(form);
-            var response = await site.fetch('/tierlist/api/lists', { method: 'POST', body: formData });
-            var result = await response.json();
+            var picked = form.querySelector('input[type="file"]').files.length;
+            if (picked > MAX_FILES) {
+                throw new Error('A list can hold ' + MAX_FILES + ' files, and ' + picked + ' are selected.');
+            }
+            var result = await tierUpload.run(form.querySelector('input[type="file"]').files, {
+                first: async function (batch) {
+                    var response = await site.fetch('/tierlist/api/lists', { method: 'POST', body: tierUpload.formData(batch, { listName: listName }) });
+                    created = true;
+                    return response.json();
+                },
+                next: async function (batch, first) {
+                    var response = await site.fetch('/tierlist/api/lists/' + first.list_id + '/files', { method: 'POST', body: tierUpload.formData(batch) });
+                    return response.json();
+                },
+                progress: function (sent, total) { submit.textContent = 'Uploaded ' + sent + ' of ' + total + '...'; }
+            });
 
             if (result.skipped.length > 0) {
-                alert('Created "' + formData.get('listName') + '".\n' +
+                alert('Created "' + listName + '".\n' +
                     'Uploaded ' + result.uploaded.length + ' file(s); skipped ' + result.skipped.length +
-                    ' that were not a supported image or video type:\n' + result.skipped.join('\n'));
+                    (result.limit_reached ? ' over the ' + MAX_FILES + '-file limit or not a supported type:\n' : ' that were not a supported image or video type:\n') + result.skipped.join('\n'));
             }
             window.location.reload();
         } catch (err) {
+            if (created) {
+                // The list exists, with the files that got through: show it rather than make a second one
+                alert('Created "' + listName + '" but the upload stopped after ' + (err.uploaded ? err.uploaded.length : 0) +
+                    ' file(s): ' + err.message + '\nOpen the list and add the rest.');
+                window.location.reload();
+                return;
+            }
             showError(err.message);
             submit.disabled = false;
+            submit.textContent = label;
         }
     });
 

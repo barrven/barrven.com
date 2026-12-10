@@ -20,6 +20,8 @@ use Modules\Account\Auth;
  */
 final class Controller
 {
+    private const THUMBNAIL_BUDGET_SECONDS = 15;
+
     private const STYLES = ['tierlist/tierlist.css'];
 
     private Store $store;
@@ -46,7 +48,7 @@ final class Controller
         ], [
             'title' => 'Tier List Maker',
             'styles' => self::STYLES,
-            'scripts' => ['tierlist/dashboard.js'],
+            'scripts' => ['tierlist/upload.js', 'tierlist/dashboard.js'],
             'layout' => 'wide',
         ]);
     }
@@ -72,7 +74,7 @@ final class Controller
         ], [
             'title' => $list['list_name'],
             'styles' => self::STYLES,
-            'scripts' => ['tierlist/editor.js', 'tierlist/lightbox.js'],
+            'scripts' => ['tierlist/upload.js', 'tierlist/editor.js', 'tierlist/lightbox.js'],
             'layout' => 'wide',
         ]);
     }
@@ -233,6 +235,30 @@ final class Controller
         return self::mediaResponse($user['id'], $name);
     }
 
+    /**
+     * Streams the thumbnail of one of the signed-in user's own uploads, making it first if it has none
+     * (older uploads). 404 when none can be made; the page then shows the original.
+     */
+    public function thumb(array $params): Response
+    {
+        $user = $this->currentUser();
+        $name = basename($params['name']);
+
+        if ($user === null || !$this->store->userOwnsFile($user['id'], $name)) {
+            throw new HttpException(404, 'File not found');
+        }
+        $path = Thumbnail::make($user['id'], $name);
+        if ($path === null) {
+            throw new HttpException(404, 'No thumbnail');
+        }
+
+        return Response::file($path, Thumbnail::mime($path), [
+            'Cache-Control' => 'private, max-age=604800',
+            'Content-Disposition' => 'inline',
+            'Content-Security-Policy' => "default-src 'none'; sandbox",
+        ]);
+    }
+
     /** Streams an upload from a user's folder (already authorised by the caller). */
     public static function mediaResponse(int $ownerId, string $name): Response
     {
@@ -297,13 +323,18 @@ final class Controller
         }
     }
 
-    /** @return array{uploaded: list<string>, skipped: list<string>} */
+    /** @return array{uploaded: list<string>, skipped: list<string>, limit_reached: bool} */
     private function storeUploads(int $listId, int $userId): array
     {
         $uploaded = [];
         $skipped = [];
         $dir = Store::uploadDir($userId);
         $received = 0;
+        $count = $this->store->fileCount($listId);
+        $limitReached = false;
+        // Thumbnails are made as files arrive, but only for a while: past the budget they are made when first asked for
+        $thumbsUntil = microtime(true) + self::THUMBNAIL_BUDGET_SECONDS;
+        @set_time_limit(120);
 
         foreach (Upload::normalize($_FILES['filesInput'] ?? null) as $file) {
             if ($file['error'] === UPLOAD_ERR_NO_FILE) {
@@ -311,6 +342,11 @@ final class Controller
             }
 
             $received++;
+            if ($count >= Store::MAX_FILES_PER_LIST) {
+                $limitReached = true;
+                $skipped[] = $file['name'];
+                continue;
+            }
             $stored = Upload::store($file, $dir);
             if ($stored === null) {
                 $skipped[] = $file['name'];
@@ -319,7 +355,11 @@ final class Controller
             }
 
             $this->store->addFile($listId, $stored, Store::cleanOriginalName((string) $file['name']));
+            if (microtime(true) < $thumbsUntil) {
+                Thumbnail::make($userId, $stored);
+            }
             $uploaded[] = $stored;
+            $count++;
             $this->log("Upload stored: '{$this->clean((string) $file['name'])}' as $stored ({$file['size']} bytes) in list $listId, " . $this->who());
         }
 
@@ -327,6 +367,10 @@ final class Controller
             $this->log(sprintf('Upload batch for list %d: %d stored, %d rejected, %s', $listId, count($uploaded), count($skipped), $this->who()));
         }
 
-        return ['uploaded' => $uploaded, 'skipped' => $skipped];
+        if ($limitReached) {
+            $this->log("List $listId is full (" . Store::MAX_FILES_PER_LIST . ' files); extra uploads skipped, ' . $this->who());
+        }
+
+        return ['uploaded' => $uploaded, 'skipped' => $skipped, 'limit_reached' => $limitReached];
     }
 }

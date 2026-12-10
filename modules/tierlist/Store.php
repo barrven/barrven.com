@@ -14,6 +14,9 @@ use PDO;
  */
 final class Store
 {
+    /** The most files one list can hold. Nothing else limits it, so this is only here to stop the absurd. */
+    public const MAX_FILES_PER_LIST = 500;
+
     public const TIERS = ['S', 'A', 'B', 'C', 'D'];   // 'L' (unranked) is stored as NULL
 
     private PDO $db;
@@ -153,6 +156,14 @@ final class Store
         $stmt->execute([$listId]);
 
         return $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
+    }
+
+    public function fileCount(int $listId): int
+    {
+        $stmt = $this->db->prepare('SELECT COUNT(*) FROM list_files WHERE list_id = ?');
+        $stmt->execute([$listId]);
+
+        return (int) $stmt->fetchColumn();
     }
 
     /** @return list<string> */
@@ -297,6 +308,7 @@ final class Store
             if (is_file($path)) {
                 @unlink($path);
             }
+            Thumbnail::delete($userId, $fileName);
         }
     }
 }

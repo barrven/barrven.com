@@ -10,7 +10,9 @@ $listId = (int) $list['list_id'];
 ?>
 <div class="tierlist-editor" id="tierlistEditor"
      data-api-base="<?= e(url('/tierlist/api/lists/' . $listId)) ?>"
-     data-file-base="<?= e(url('/tierlist/files')) ?>">
+     data-file-base="<?= e(url('/tierlist/files')) ?>"
+     data-thumb-base="<?= e(url('/tierlist/thumbs')) ?>"
+     data-max-files="<?= e(\Modules\Tierlist\Store::MAX_FILES_PER_LIST) ?>">
 
     <p class="eyebrow">Tier List Maker</p>
 
@@ -40,6 +42,7 @@ $listId = (int) $list['list_id'];
     </div>
 
     <h2>Content</h2>
+    <p class="file-counter" id="fileCounter" aria-live="polite"></p>
     <div class="btn-row file-controls">
         <button type="button" id="addFilesBtn" class="btn">Add files</button>
         <button type="button" id="deleteModeBtn" class="btn btn-secondary">Delete files</button>
@@ -114,7 +117,7 @@ $listId = (int) $list['list_id'];
             <div class="field">
                 <label for="filesInput">Images or videos</label>
                 <input class="input" type="file" id="filesInput" name="filesInput[]" accept="image/*,video/*" multiple required>
-                <span class="hint">JPEG, PNG, GIF, WebP, AVIF, BMP, MP4, WebM, MOV or Ogg.</span>
+                <span class="hint">JPEG, PNG, GIF, WebP, AVIF, BMP, MP4, WebM, MOV or Ogg. Up to <?= e(\Modules\Tierlist\Store::MAX_FILES_PER_LIST) ?> files in a list.</span>
             </div>
             <p class="alert alert-error" data-form-error hidden></p>
             <button type="submit" class="btn btn-block">Save</button>

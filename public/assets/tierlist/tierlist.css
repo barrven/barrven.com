@@ -446,3 +446,6 @@ body.lightbox-open { overflow: hidden; }
     text-align: center;
     overflow-wrap: anywhere;
 }
+
+/* How many are left to rate, above the unranked grid */
+.file-counter { margin: 0 0 12px; color: var(--text-dim); font-size: .95rem; }

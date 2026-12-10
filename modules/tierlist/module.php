@@ -45,6 +45,7 @@ return [
 
         // Uploaded media, served only to its owner
         ['GET', '/tierlist/files/{name:[a-f0-9]{32}\.[a-z0-9]{2,5}}', [Controller::class, 'file']],
+        ['GET', '/tierlist/thumbs/{name:[a-f0-9]{32}\.[a-z0-9]{2,5}}', [Controller::class, 'thumb']],
     ],
     'redirects' => [
         '/tierlist.php' => '/tierlist',

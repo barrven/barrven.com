@@ -6,6 +6,8 @@
     var root = document.getElementById('tierlistEditor');
     var API = root.dataset.apiBase;        // e.g. /tierlist/api/lists/3
     var FILE_BASE = root.dataset.fileBase; // e.g. /tierlist/files
+    var MAX_FILES = parseInt(root.dataset.maxFiles, 10) || 500;
+    var THUMB_BASE = root.dataset.thumbBase; // e.g. /tierlist/thumbs: small previews for the grids
 
     var VIDEO_EXTS = ['mp4', 'webm', 'ogv', 'ogg', 'mov'];
 
@@ -186,8 +188,13 @@
     // Rendering
     // ---------------------------------------------------------------------
 
-    function createMediaElement(url, isThumbnail) {
+    // preview: load the small preview, as the grids and tiers do (the full file is loaded when the media is opened in the viewer).
+    // isThumbnail only picks the CSS class (tier rows vs the unranked grid).
+    // The server answers 404 for a file it can't make a preview of (no ffmpeg for a video, an unreadable image):
+    // an image then falls back to the full file, a video to loading its first frame itself.
+    function createMediaElement(url, isThumbnail, preview) {
         var ext = url.split('.').pop().toLowerCase();
+        var thumbUrl = THUMB_BASE + '/' + fileName(url);
         var el;
 
         if (VIDEO_EXTS.indexOf(ext) !== -1) {
@@ -196,12 +203,28 @@
             el.muted = true;
             el.loop = true;
             el.playsInline = true;
-            el.preload = 'metadata';
+            if (preview) {
+                el.preload = 'none';
+                el._whenNear = function () {
+                    el.poster = thumbUrl;
+                    var probe = new Image();
+                    probe.onerror = function () { el.preload = 'metadata'; el.load(); };
+                    probe.src = thumbUrl;
+                };
+                if (nearScreen) nearScreen.observe(el); else el._whenNear();
+            } else {
+                el.preload = 'metadata';
+            }
         } else {
             el = document.createElement('img');
-            el.src = url;
             el.alt = '';
             el.loading = 'lazy';
+            if (preview) {
+                el.addEventListener('error', function () { el.src = url; }, { once: true });
+                el.src = thumbUrl;
+            } else {
+                el.src = url;
+            }
         }
 
         el.classList.add(isThumbnail ? 'thumbnail' : 'grid-image');
@@ -251,13 +274,46 @@
         });
     }
 
+    // "How many are left to rate": the unranked ones (tier L), out of the whole list.
+    var counterEl = document.getElementById('fileCounter');
+
+    function updateCounter() {
+        var unranked = tierArrays.L.length;
+        var total = Object.keys(tierArrays).reduce(function (sum, k) { return sum + tierArrays[k].length; }, 0);
+        var text;
+        if (total === 0) {
+            text = 'No files yet. Use "Add files" to upload some.';
+        } else if (unranked === 0) {
+            text = 'All ' + total + ' ranked.';
+        } else {
+            text = unranked + ' left to rate \u00b7 ' + (total - unranked) + ' of ' + total + ' ranked';
+        }
+        if (total >= MAX_FILES * 0.9) text += ' \u00b7 limit ' + MAX_FILES + ' files';
+        counterEl.textContent = text;
+    }
+
+    // Long lists: images use the browser's own lazy loading (the grid cells have a fixed size, so nothing jumps).
+    // A video's preview is only asked for once it is near the screen.
+    var nearScreen = 'IntersectionObserver' in window ? new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+            if (!entry.isIntersecting) return;
+            nearScreen.unobserve(entry.target);
+            if (entry.target._whenNear) entry.target._whenNear();
+        });
+    }, { rootMargin: '400px' }) : null;
+
+    function clearMedia(container) {
+        if (nearScreen) container.querySelectorAll('video').forEach(function (v) { nearScreen.unobserve(v); });
+        container.innerHTML = '';
+    }
+
     function populateTierRows() {
         ['S', 'A', 'B', 'C', 'D'].forEach(function (letter) {
             var container = tierContents[letter];
-            container.innerHTML = '';
+            clearMedia(container);
 
             tierArrays[letter].forEach(function (url, index) {
-                var media = createMediaElement(url, true);
+                var media = createMediaElement(url, true, true);
                 if (deleteMode) {
                     if (selectedFiles.indexOf(url) !== -1) media.classList.add('gi-delete-selected');
                     media.addEventListener('click', function () { toggleDeleteSelection(url, media); });
@@ -275,10 +331,10 @@
     }
 
     function populateImageGrid() {
-        grid.innerHTML = '';
+        clearMedia(grid);
 
         tierArrays.L.forEach(function (url, index) {
-            var media = createMediaElement(url, false);
+            var media = createMediaElement(url, false, true);
 
             if (deleteMode) {
                 if (selectedFiles.indexOf(url) !== -1) media.classList.add('gi-delete-selected');
@@ -294,6 +350,8 @@
 
             grid.appendChild(media);
         });
+
+        updateCounter();
     }
 
     // ---------------------------------------------------------------------
@@ -304,7 +362,7 @@
         var container = document.getElementById('modalMediaContainer');
         container.innerHTML = '';
 
-        var media = createMediaElement(url, false);
+        var media = createMediaElement(url, false, false);
         if (media.tagName === 'VIDEO') {
             media.controls = true;
             media.autoplay = true;
@@ -359,20 +417,38 @@
         submit.disabled = true;
         addError.hidden = true;
 
+        var label = submit.textContent;
         try {
-            var response = await site.fetch(API + '/files', { method: 'POST', body: new FormData(addForm) });
-            var result = await response.json();
+            var files = addForm.querySelector('input[type="file"]').files;
+            var have = Object.keys(tierArrays).reduce(function (sum, k) { return sum + tierArrays[k].length; }, 0);
+            if (have + files.length > MAX_FILES) {
+                throw new Error('A list can hold ' + MAX_FILES + ' files. This one has ' + have + ', so you can add ' + Math.max(0, MAX_FILES - have) + ' more.');
+            }
+            var result = await tierUpload.run(files, {
+                first: sendBatch,
+                next: sendBatch,
+                progress: function (sent, total) { submit.textContent = 'Uploaded ' + sent + ' of ' + total + '...'; }
+            });
             if (result.skipped.length > 0) {
                 alert('Added ' + result.uploaded.length + ' file(s). Skipped ' + result.skipped.length +
-                    ' that were not a supported image or video type:\n' + result.skipped.join('\n'));
+                    (result.limit_reached ? ' because the list is full (' + MAX_FILES + ' files) or were not a supported type:\n' : ' that were not a supported image or video type:\n') + result.skipped.join('\n'));
             }
             window.location.reload();
         } catch (err) {
-            addError.textContent = err.message;
+            var done = err.uploaded ? err.uploaded.length : 0;
+            addError.textContent = done > 0
+                ? err.message + ' (' + done + ' file(s) were added before this; the page will show them when you close this.)'
+                : err.message;
             addError.hidden = false;
             submit.disabled = false;
+            submit.textContent = label;
         }
     });
+
+    async function sendBatch(batch) {
+        var response = await site.fetch(API + '/files', { method: 'POST', body: tierUpload.formData(batch) });
+        return response.json();
+    }
 
     function updateDeleteButtonLabel() {
         deleteSelectedBtn.textContent = selectedFiles.length ? 'Delete (' + selectedFiles.length + ')' : 'Delete';

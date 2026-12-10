@@ -12,6 +12,7 @@ require dirname(__DIR__, 3) . '/src/bootstrap.php';
 use Core\ClientIp;
 use Modules\Tierlist\AuditLog;
 use Modules\Tierlist\Store;
+use Modules\Tierlist\Thumbnail;
 
 $passed = 0;
 $failed = 0;
@@ -74,6 +75,68 @@ check('a name is shown as text only: no path, no control characters, at most 255
     && mb_strlen(Store::cleanOriginalName(str_repeat('é', 400) . '.jpg')) === 255);
 check('tier data and deleting files still work with names', array_sum(array_map('count', $store->tierData($listId))) === 2
     && $store->deleteFiles($listId, 77, ['abc123.jpg']) === 1 && $store->originalNames($listId) === []);
+
+echo "Files per list\n";
+$fullList = $store->createList(77, 'newbie', 'big list');
+check('a new list has no files and the limit is 500', $store->fileCount($fullList) === 0 && Store::MAX_FILES_PER_LIST === 500);
+for ($n = 1; $n <= 3; $n++) {
+    $store->addFile($fullList, str_pad((string) $n, 32, '0', STR_PAD_LEFT) . '.jpg');
+}
+check('fileCount counts that list\'s files only', $store->fileCount($fullList) === 3 && $store->fileCount($second) === 1);
+
+echo "Thumbnails\n";
+$thumbUser = 999991;   // a made-up account: its files live in a folder of their own, removed at the end
+$thumbDir = Store::uploadDir($thumbUser);
+@mkdir($thumbDir, 0777, true);
+if (!Thumbnail::canMakeImages()) {
+    echo "  skip (no GD in this PHP: enable the gd extension to run the image thumbnail checks)\n";
+} else {
+    $big = imagecreatetruecolor(1000, 500);
+    imagealphablending($big, false);
+    imagesavealpha($big, true);
+    imagefill($big, 0, 0, (int) imagecolorallocatealpha($big, 200, 30, 30, 64));
+    imagepng($big, "$thumbDir/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png");
+    imagejpeg($big, "$thumbDir/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.jpg");
+    $small = imagecreatetruecolor(100, 50);
+    imagegif($small, "$thumbDir/cccccccccccccccccccccccccccccccc.gif");
+    file_put_contents("$thumbDir/dddddddddddddddddddddddddddddddd.jpg", 'this is not an image');
+    file_put_contents("$thumbDir/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.png", "\x89PNG\r\n\x1a\n" . str_repeat('x', 40));
+
+    check('no thumbnail exists until one is made', Thumbnail::find($thumbUser, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png') === null);
+    $path = Thumbnail::make($thumbUser, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png');
+    $size = $path === null ? false : getimagesize($path);
+    check('a PNG gets a thumbnail inside the user\'s thumbs folder, longest side 360, same shape',
+        $path !== null && str_starts_with($path, "$thumbDir/thumbs/") && $size !== false && $size[0] === 360 && $size[1] === 180);
+    check('the thumbnail is found afterwards, and is served as an image type it really is',
+        Thumbnail::find($thumbUser, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png') === $path
+        && in_array(Thumbnail::mime((string) $path), ['image/webp', 'image/jpeg'], true)
+        && (new finfo(FILEINFO_MIME_TYPE))->file((string) $path) === Thumbnail::mime((string) $path));
+    check('making it again reuses it', Thumbnail::make($thumbUser, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png') === $path);
+    $jpg = Thumbnail::make($thumbUser, 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.jpg');
+    check('a JPEG gets one too', $jpg !== null && (getimagesize($jpg)[0] ?? 0) === 360);
+    $tiny = Thumbnail::make($thumbUser, 'cccccccccccccccccccccccccccccccc.gif');
+    check('a small image is not enlarged', $tiny !== null && (getimagesize($tiny)[0] ?? 0) === 100);
+    check('a file that is not really an image, or is a broken one, gets none and nothing throws',
+        Thumbnail::make($thumbUser, 'dddddddddddddddddddddddddddddddd.jpg') === null
+        && Thumbnail::make($thumbUser, 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.png') === null);
+    check('a missing file or a path trick gets none', Thumbnail::make($thumbUser, 'ffffffffffffffffffffffffffffffff.png') === null
+        && Thumbnail::make($thumbUser, '../../../etc/passwd') === null);
+    Thumbnail::delete($thumbUser, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png');
+    check('delete removes the thumbnail', Thumbnail::find($thumbUser, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png') === null);
+
+    // Deleting a file through the store takes its thumbnail with it
+    $list = $store->createList($thumbUser, 'thumbuser', 'thumb list');
+    $store->addFile($list, 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.jpg');
+    $store->deleteFiles($list, $thumbUser, ['bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.jpg']);
+    check('deleting a file through the store takes its file and its thumbnail',
+        Thumbnail::find($thumbUser, 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.jpg') === null && !is_file("$thumbDir/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.jpg"));
+}
+check('a video gets a thumbnail only when ffmpeg is installed', Thumbnail::ffmpeg() !== null || Thumbnail::make($thumbUser, 'ffffffffffffffffffffffffffffffff.mp4') === null);
+foreach (glob("$thumbDir/{,thumbs/}*", GLOB_BRACE) ?: [] as $leftover) {
+    is_file($leftover) && unlink($leftover);
+}
+@rmdir("$thumbDir/thumbs");
+@rmdir($thumbDir);
 
 echo "Client IP\n";
 check('a spoofed CF header from a non-Cloudflare address is ignored',

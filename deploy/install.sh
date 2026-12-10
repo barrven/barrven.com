@@ -261,8 +261,8 @@ elif [[ $FAMILY == debian ]]; then
     # php-common ships fileinfo; php-sqlite3 provides pdo_sqlite; mbstring for safety.
     apt-get install -y \
         apache2 \
-        php libapache2-mod-php php-cli php-sqlite3 php-mbstring php-xml php-curl \
-        sqlite3 \
+        php libapache2-mod-php php-cli php-sqlite3 php-mbstring php-xml php-curl php-gd \
+        sqlite3 ffmpeg \
         ca-certificates openssl curl
 
     log "Enabling Apache modules"
@@ -275,8 +275,8 @@ elif [[ $FAMILY == debian ]]; then
     a2enmod "php$(php -r 'echo PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION;')" >/dev/null 2>&1 || true
 else
     # mod_ssl, mod_rewrite and mod_headers come with httpd/mod_ssl; PHP runs via php-fpm.
-    "$PKG" install -y httpd mod_ssl php php-cli php-fpm php-pdo php-mbstring php-xml php-json sqlite ca-certificates openssl curl policycoreutils-python-utils \
-        || "$PKG" install -y httpd mod_ssl php php-cli php-fpm php-pdo php-mbstring php-xml sqlite ca-certificates openssl curl
+    "$PKG" install -y httpd mod_ssl php php-cli php-fpm php-pdo php-mbstring php-xml php-gd php-json sqlite ca-certificates openssl curl policycoreutils-python-utils \
+        || "$PKG" install -y httpd mod_ssl php php-cli php-fpm php-pdo php-mbstring php-xml php-gd sqlite ca-certificates openssl curl
 fi
 php_ok || die "PHP 8.2+ is required but $(php -r 'echo PHP_VERSION;' 2>/dev/null || echo 'none') was installed. Use a newer distro release or add a PHP repository (e.g. Remi / Ondrej PPA)."
 
@@ -447,8 +447,14 @@ cat >> "$PHP_INI" <<'EOF'
 expose_php = Off
 display_errors = Off
 log_errors = On
-upload_max_filesize = 32M
-post_max_size = 40M
+; Tier list bulk uploads: the browser sends a few hundred files in requests of at most 40 files / 60 MB
+; (tierlist/upload.js), under Cloudflare's 100 MB request limit. Thumbnails of big photos need the memory.
+upload_max_filesize = 64M
+post_max_size = 96M
+max_file_uploads = 50
+memory_limit = 512M
+max_execution_time = 120
+max_input_time = 300
 session.cookie_httponly = 1
 session.use_strict_mode = 1
 EOF
@@ -537,6 +543,10 @@ log "Smoke test"
 CODE="$(curl -s -o /dev/null -w '%{http_code}' -H "Host: ${DOMAIN}" http://127.0.0.1/ || true)"
 echo "GET / -> HTTP ${CODE}"
 php -m | grep -Ei '^(pdo_sqlite|sqlite3|fileinfo)$' | sed 's/^/PHP module: /'
+# Tier list thumbnails: GD for images, ffmpeg for a video frame. Optional: without them the pages use the full files.
+php -m | grep -Eix 'gd' | sed 's/^/PHP module: /' || true
+if command -v ffmpeg >/dev/null 2>&1; then echo "ffmpeg: $(command -v ffmpeg)"; else echo "NOTE: ffmpeg not installed: no video thumbnails"; fi
+php -m | grep -qix gd || echo "NOTE: PHP gd not installed: no image thumbnails"
 
 cat <<EOF
 

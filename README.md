@@ -262,8 +262,12 @@ before relying on the backups. Restoring replaces whatever databases exist.
 - Timezone is `America/New_York` (`APP_TIMEZONE` in `src/config.php`).
 - Tier list uploads: images and video are accepted, type-sniffed by content,
   stored under `storage/uploads/tierlist/<user_id>/` with random names. Upload
-  size limits come from PHP (`upload_max_filesize` / `post_max_size`; 32M/40M
-  as set by `install.sh`).
+  size limits come from PHP (`install.sh` sets 64M a file, 96M a request, 50 files a
+  request). The browser sends a big pick in several requests (`tierlist/upload.js`, at
+  most 40 files / 60 MB each), so 200+ files at once is fine and Cloudflare's 100 MB
+  request limit is never hit. Thumbnails (`Modules\Tierlist\Thumbnail`, in
+  `uploads/tierlist/<user_id>/thumbs/`) need `php-gd` for images and `ffmpeg` for
+  videos; without them the page falls back to the full files.
 - The randomizer's 426 MusicXML files are in `modules/randomizer/data/mxml/`,
   named like `B-flat-minor-harmonic-2-slurred-2-tongued.musicxml`, and are
   served by `/randomizer/mxml/<file>` (name restricted by the route and
