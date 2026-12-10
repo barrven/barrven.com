@@ -841,6 +841,118 @@ check('routes: /quiz/new and the owner actions',
     && $hit('POST', "/quiz/$C/visibility")['h'] === 'visibility' && $hit('POST', "/quiz/$C/delete")['h'] === 'delete'
     && $hit('GET', "/quiz/$C/delete")['h'] === 'lesson');  // a lesson may be named "delete": the owner actions are POST only
 
+echo "Editing a course (D22)\n";
+foreach (['headings' => $built, 'no headings' => $plain, 'code fences' => $fenced, 'repeated titles' => $dupes] as $what => $course) {
+    check("toText then build gives the same course ($what)",
+        CourseBuilder::build($course['title'], $course['description'], CourseBuilder::toText($course)) === $course);
+}
+check('a course with no headings comes back as just its text', CourseBuilder::toText($plain) === "Some notes\nwith no headings.");
+
+$editor = 55;
+$import->create($editor, 'public', CourseBuilder::build('Study Guide', 'v1', "# Part one\n## Alpha\nfirst\n## Beta\nsecond\n# Part two\n## Gamma\nthird"));
+$slugsOf = static fn (?array $c): array => $c === null ? [] : array_merge(...array_map(static fn (array $s): array => array_column($s['lessons'], 'slug'), $c['sections']));
+$guide = static fn (string $text, string $title = 'Study Guide', string $description = 'v1'): array => CourseBuilder::build($title, $description, $text);
+check('the new course starts with lessons alpha, beta, gamma', $slugsOf($store->export('study-guide')) === ['alpha', 'beta', 'gamma']);
+
+$result = $import->update($editor, 'study-guide', $guide("# Part one\n## Beta\nsecond, rewritten\n## Alpha\nfirst\n## Delta\nnew\n# Part two\n## Gamma\nthird", 'Study Guide, second edition', 'v2'));
+$after = $store->export('study-guide');
+check('an edit changes the title, description and text and keeps the course slug',
+    $result === ['result' => 'updated', 'slug' => 'study-guide', 'sections' => 2, 'lessons' => 4]
+    && $after['slug'] === 'study-guide' && $after['title'] === 'Study Guide, second edition' && $after['description'] === 'v2'
+    && $after['sections'][0]['lessons'][0]['content'] === 'second, rewritten');
+check('lessons whose titles are kept keep their slugs, even when moved; a new one gets its own',
+    $slugsOf($after) === ['beta', 'alpha', 'delta', 'gamma']);
+check('the owner, visibility and status are untouched',
+    $courseDb->query("SELECT owner_id || visibility || status FROM courses WHERE slug = 'study-guide'")->fetchColumn() === '55publicpublished');
+check('lesson positions are renumbered across the course',
+    $courseDb->query("SELECT l.position FROM lessons l JOIN courses c ON c.course_id = l.course_id WHERE c.slug = 'study-guide' ORDER BY l.position")->fetchAll(PDO::FETCH_COLUMN) === [1, 2, 3, 4]);
+
+$import->update($editor, 'study-guide', $guide("# Part one\n## Beta\nx\n## Alpha\ny\n## Delta\nz\n# Part two\n## Omega\nthird", 'Study Guide', 'v2'));
+check('a renamed lesson gets a new slug and the old link stops working',
+    $slugsOf($store->export('study-guide')) === ['beta', 'alpha', 'delta', 'omega']
+    && $store->lesson('study-guide', 'gamma') === null && $store->lesson('study-guide', 'omega') !== null);
+$import->update($editor, 'study-guide', $guide("## Alpha\na\n## Alpha\nb\n## Beta\nc", 'Study Guide', 'v2'));
+check('repeated titles keep their order, and a free slug is made for an extra one',
+    $slugsOf($store->export('study-guide')) === ['alpha', 'alpha-2', 'beta']);
+$import->update($editor, 'study-guide', $guide("## Beta\nc\n## Alpha\nb\n## Alpha\na", 'Study Guide', 'v2'));
+check('a slug taken by a kept lesson is never given to a new one',
+    $slugsOf($store->export('study-guide')) === ['beta', 'alpha', 'alpha-2']);
+
+$snapshot = $store->export('study-guide');
+$updatedAt = $courseDb->query("SELECT updated_at FROM courses WHERE slug = 'study-guide'")->fetchColumn();
+$same = $import->update($editor, 'study-guide', $guide(CourseBuilder::toText($snapshot), $snapshot['title'], $snapshot['description']));
+check('saving the text unchanged writes nothing',
+    $same['result'] === 'unchanged' && $store->export('study-guide') === $snapshot
+    && $courseDb->query("SELECT updated_at FROM courses WHERE slug = 'study-guide'")->fetchColumn() === $updatedAt);
+
+$other = 8;
+check('only the owner can update a course; a built-in or missing course answers null',
+    $import->update($other, 'study-guide', $guide('## X' . "\n" . 'y')) === null
+    && $import->update($editor, $C, $guide("## X\ny")) === null && $store->export($C) === $seed
+    && $import->update($editor, 'no-such-course', $guide("## X\ny")) === null
+    && $store->export('study-guide') === $snapshot);
+$threw = static function (callable $f): bool {
+    try {
+        $f();
+    } catch (InvalidArgumentException) {
+        return true;
+    }
+    return false;
+};
+check('an invalid course is refused and the stored one is left alone',
+    $threw(static fn () => $import->update($editor, 'study-guide', ['format' => 1])) && $store->export('study-guide') === $snapshot);
+check('ownedExport answers only for the owner',
+    $store->ownedExport($editor, 'study-guide') === $snapshot && $store->ownedExport($other, 'study-guide') === null
+    && $store->ownedExport($editor, $C) === null && $store->ownedExport($editor, '../x') === null);
+
+$_POST = [];
+check('the edit page needs sign-in and the owner; a built-in or missing course is a 404',
+    $as(null)->edit(['course' => 'study-guide'])->status === 302
+    && str_starts_with($as(null)->edit(['course' => 'study-guide'])->headers['Location'] ?? '', '/account/login')
+    && httpStatus(static fn () => $as($other)->edit(['course' => 'study-guide'])) === 404
+    && httpStatus(static fn () => $as($editor)->edit(['course' => $C])) === 404
+    && httpStatus(static fn () => $as($editor)->edit(['course' => 'no-such-course'])) === 404);
+$page = $as($editor)->edit(['course' => 'study-guide']);
+check('the edit page shows the text, posts to the edit URL and has no visibility choice',
+    $page->status === 200 && str_contains($page->body, '/quiz/edit/study-guide"') && str_contains($page->body, '## Beta')
+    && str_contains($page->body, 'Save changes') && !str_contains($page->body, 'name="visibility"')
+    && str_contains($page->body, 'noindex'));
+$import->update($editor, 'study-guide', $guide("## Esc\n</textarea><script>alert(1)</script>", 'Study Guide', 'v2'));
+$page = $as($editor)->edit(['course' => 'study-guide']);
+check('the text is escaped in the edit form', !str_contains($page->body, '</textarea><script>') && str_contains($page->body, '&lt;/textarea&gt;'));
+
+$_POST = ['title' => 'Study Guide 3', 'description' => 'v3', 'visibility' => 'private', 'text' => "## Only\nbody"];
+$response = $as($editor)->update(['course' => 'study-guide']);
+check('POST /quiz/edit/{course} saves, redirects to the course and ignores any visibility sent',
+    $response->status === 302 && ($response->headers['Location'] ?? '') === '/quiz/study-guide'
+    && $store->course('study-guide')['title'] === 'Study Guide 3' && $store->course('study-guide')['visibility'] === 'public'
+    && $slugsOf($store->export('study-guide')) === ['only']);
+$saved = $store->export('study-guide');
+$_POST = ['title' => 'Bad', 'description' => '', 'text' => "intro\n## One\nbody"];
+$response = $as($editor)->update(['course' => 'study-guide']);
+check('a problem shows the form again with 422, what was typed, and saves nothing',
+    $response->status === 422 && str_contains($response->body, 'before the first heading') && str_contains($response->body, 'value="Bad"')
+    && str_contains($response->body, '/quiz/edit/study-guide"') && $store->export('study-guide') === $saved);
+$_POST = ['title' => 'Hijack', 'description' => '', 'text' => "## One\nbody"];
+check('someone else, or a built-in course, can not save, and a bad text does not reveal the course either',
+    httpStatus(static fn () => $as($other)->update(['course' => 'study-guide'])) === 404
+    && httpStatus(static fn () => $as($editor)->update(['course' => $C])) === 404
+    && ($_POST['text'] = "intro\n## One\nbody") !== '' && httpStatus(static fn () => $as($other)->update(['course' => 'study-guide'])) === 404
+    && $store->export('study-guide') === $saved && $store->export($C) === $seed);
+check('signed out, a POST saves nothing and goes to the log-in page',
+    $as(null)->update(['course' => 'study-guide'])->status === 302 && $store->export('study-guide') === $saved);
+$_POST = [];
+
+check('"edit" is a reserved word, so a course called Edit gets another slug',
+    in_array('edit', CourseImport::RESERVED, true)
+    && $import->create($editor, 'private', CourseBuilder::build('Edit', '', "## A\nb"))['slug'] === 'edit-2');
+check('a title that is a reserved word (New, API) can still be made into a course, under a suffixed slug',
+    preg_match('/^new-\d+$/', $import->create($editor, 'private', CourseBuilder::build('New', '', "## A\nb"))['slug']) === 1
+    && preg_match('/^api-\d+$/', $import->create($editor, 'private', CourseBuilder::build('API', '', "## A\nb"))['slug']) === 1);
+check('routes: the edit URLs come before the slug routes, and a lesson may still be called "edit"',
+    $hit('GET', '/quiz/edit/study-guide')['h'] === 'edit' && $hit('POST', '/quiz/edit/study-guide')['h'] === 'update'
+    && $hit('GET', '/quiz/study-guide/edit')['h'] === 'lesson');
+
 echo "Module definition\n";
 check('is listed on the projects page', $def['project'] === true && $def['url'] === '/quiz');
 check('every route handler exists',

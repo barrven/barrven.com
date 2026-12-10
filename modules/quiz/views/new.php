@@ -4,14 +4,21 @@ declare(strict_types=1);
 /**
  * @var array{title:string,description:string,visibility:string,text:string} $values
  * @var list<string> $errors
+ * @var string|null $editing the slug of the course being edited, or null for a new one
  * @var array{lesson:int,total:int,lessons:int} $limits
  */
 ?>
 <div class="quiz" id="quiz-new">
     <p class="eyebrow">Infini Quiz</p>
+<?php if ($editing === null): ?>
     <h1 class="page-title">New course</h1>
     <p class="lede">Paste your notes or study material. Each lesson becomes something you can be quizzed on.</p>
     <p class="muted"><a href="<?= e(url('/quiz')) ?>">All courses</a></p>
+<?php else: ?>
+    <h1 class="page-title">Edit course</h1>
+    <p class="lede">Change the title, description or text. The course keeps its link, and who can open it stays as it is.</p>
+    <p class="muted"><a href="<?= e(url('/quiz/' . $editing)) ?>">Back to the course</a></p>
+<?php endif; ?>
 
     <?php if ($errors !== []): ?>
         <div class="alert alert-error" role="alert">
@@ -23,7 +30,7 @@ declare(strict_types=1);
         </div>
     <?php endif; ?>
 
-    <form method="post" action="<?= e(url('/quiz/new')) ?>" class="quiz-new-form">
+    <form method="post" action="<?= e(url($editing === null ? '/quiz/new' : '/quiz/edit/' . $editing)) ?>" class="quiz-new-form">
         <?= csrf_field() ?>
         <div class="field">
             <label for="title">Title</label>
@@ -43,7 +50,14 @@ declare(strict_types=1);
                 <?= e(number_format($limits['total'])) ?>, and at most <?= e($limits['lessons']) ?> lessons.
                 Questions are written by an AI model from your text, so keep it to what you want quizzed on.
             </p>
+<?php if ($editing !== null): ?>
+            <p class="hint">
+                A lesson whose title you keep keeps its link. Renaming a lesson gives it a new link, and
+                the stats saved in browsers for the old one no longer apply.
+            </p>
+<?php endif; ?>
         </div>
+<?php if ($editing === null): ?>
         <fieldset class="field quiz-visibility">
             <legend>Who can open it</legend>
             <label>
@@ -55,6 +69,10 @@ declare(strict_types=1);
                 <strong>Public</strong>: anyone with the link. It isn't listed on the course list. You can change this later.
             </label>
         </fieldset>
-        <button type="submit" class="btn">Create course</button>
+<?php endif; ?>
+        <button type="submit" class="btn"><?= $editing === null ? 'Create course' : 'Save changes' ?></button>
+<?php if ($editing !== null): ?>
+        <a class="btn btn-secondary" href="<?= e(url('/quiz/' . $editing)) ?>">Cancel</a>
+<?php endif; ?>
     </form>
 </div>

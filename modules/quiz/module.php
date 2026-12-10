@@ -29,6 +29,8 @@ return [
         ['GET', '/quiz', [Controller::class, 'index']],
         ['GET', '/quiz/new', [Controller::class, 'newCourse']],
         ['POST', '/quiz/new', [Controller::class, 'create']],
+        ['GET', '/quiz/edit/{course:' . CourseStore::SLUG . '}', [Controller::class, 'edit']],
+        ['POST', '/quiz/edit/{course:' . CourseStore::SLUG . '}', [Controller::class, 'update']],
         ['GET', '/quiz/{course:' . CourseStore::SLUG . '}', [Controller::class, 'course']],
         ['GET', '/quiz/{course:' . CourseStore::SLUG . '}/{lesson:' . CourseStore::SLUG . '}', [Controller::class, 'lesson']],
         ['POST', '/quiz/{course:' . CourseStore::SLUG . '}/visibility', [Controller::class, 'visibility']],

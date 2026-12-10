@@ -225,6 +225,19 @@ final class CourseStore
         ], $stmt->fetchAll(PDO::FETCH_ASSOC));
     }
 
+    /**
+     * The owner's course in the seed file format, for editing; null when the account
+     * has no such course (a built-in course, or someone else's, answers null too).
+     *
+     * @return array{format:int,slug:string,title:string,description:string,sections:list<array{title:string,description:string,lessons:list<array{slug:string,title:string,content:string}>}>}|null
+     */
+    public function ownedExport(int $userId, string $slug): ?array
+    {
+        $course = $this->findCourse($slug, false);
+
+        return $course !== null && $course['owner_id'] === $userId ? $this->export($slug) : null;
+    }
+
     /** Make the owner's course private or public. False when the owner has no such course. */
     public function setVisibility(int $userId, string $slug, string $visibility): bool
     {

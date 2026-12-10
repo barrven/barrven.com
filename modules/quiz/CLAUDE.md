@@ -8,7 +8,8 @@ for the spec, plan and decisions.
 
 ## Layout
 
-- `module.php`: routes `GET /quiz`, `GET`/`POST /quiz/new` (make a course), `GET /quiz/{course}`,
+- `module.php`: routes `GET /quiz`, `GET`/`POST /quiz/new` (make a course), `GET`/`POST /quiz/edit/{course}` (edit
+  your own course, D22), `GET /quiz/{course}`,
   `POST /quiz/{course}/visibility` and `.../delete` (owner only), `GET /quiz/{course}/{lesson}`,
   `POST /quiz/{course}/{lesson}/question`, `POST /quiz/{course}/{lesson}/rating` (slugs,
   `CourseStore::SLUG`). Fixed routes come before the slug routes.
@@ -21,8 +22,11 @@ for the spec, plan and decisions.
 - `CourseImport.php`: validates a seed file and upserts it by slug (sections and lessons
   replaced in one transaction; an unchanged file writes nothing). `bin/import-course.php`
   is its CLI. `create()` stores a signed-in user's course (private or public), picks the
-  first free slug and enforces `CourseStore::MAX_OWNED` in one transaction.
+  first free slug and enforces `CourseStore::MAX_OWNED` in one transaction. `update()` replaces an
+  owned course's title, description and lessons (D22): the slug, owner, visibility and status stay, and a
+  lesson with an unchanged title keeps its slug.
 - `CourseBuilder.php`: pasted text to a seed-format course, by `#` / `##` headings (D21). No model.
+  `toText()` is its inverse, used to fill the edit form.
 - `RateLimiter.php`: per-visitor hourly and global daily caps on live calls (SQLite,
   `migrations/001_rate_limit.sql`). `ClientIp.php`: the visitor's IP, Cloudflare-aware.
 - `QuizGenerator.php`: builds the prompt from a `CourseStore::lesson()` record, calls the
@@ -114,6 +118,13 @@ A signed-in user pastes text at `/quiz/new`; `CourseBuilder` splits it by headin
 `CourseImport::create()` stores it as theirs. Limits: `CourseBuilder::MAX_*` (lesson, total,
 lessons) and `CourseStore::MAX_OWNED` courses per account. Public means anyone with the link
 (D21). PDF/DOCX upload and model-proposed structure (D17) are not built.
+
+## Editing a course (as a user)
+
+The owner of a user-made course opens `/quiz/edit/{course}` (linked from the course page and "Your courses"),
+changes the title, description or text, and saves. Built-in courses are edited in their seed file, not here
+(an import would overwrite a database edit). Lessons are matched by title, so renaming a lesson changes its
+link (D22); the course's own slug never changes. `edit` is a reserved course slug.
 
 ## Adding a course (built-in)
 

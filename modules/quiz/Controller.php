@@ -134,6 +134,66 @@ final class Controller
         return Response::redirect('/quiz/' . $made['slug']);
     }
 
+    /** GET /quiz/edit/{course}: the owner's course as editable text. Anyone else gets the same 404 as for a missing course. */
+    public function edit(array $params): Response
+    {
+        $account = $this->account();
+        $slug = (string) ($params['course'] ?? '');
+        if ($account === null) {
+            return Response::redirect(Auth::loginUrl('/quiz/edit/' . $slug));
+        }
+        $course = $this->store()->ownedExport($account['id'], $slug);
+        if ($course === null) {
+            throw new HttpException(404, 'That course does not exist.');
+        }
+
+        return $this->form([
+            'title' => $course['title'],
+            'description' => $course['description'],
+            'visibility' => 'private',
+            'text' => CourseBuilder::toText($course),
+        ], [], 200, $slug);
+    }
+
+    /**
+     * POST /quiz/edit/{course}: rebuild the owner's course from the edited text (D22).
+     * The slug, visibility and owner stay; a problem with the text shows the form
+     * again with what was typed.
+     */
+    public function update(array $params): Response
+    {
+        $account = $this->account();
+        $slug = (string) ($params['course'] ?? '');
+        if ($account === null) {
+            return Response::redirect(Auth::loginUrl('/quiz/edit/' . $slug));
+        }
+
+        $values = [
+            'title' => Request::post('title'),
+            'description' => Request::post('description'),
+            'visibility' => 'private',
+            // Not trimmed: the author's text is kept as typed.
+            'text' => is_string($_POST['text'] ?? null) ? $_POST['text'] : '',
+        ];
+
+        try {
+            $course = CourseBuilder::build($values['title'], $values['description'], $values['text']);
+            $result = (new CourseImport($this->db()))->update($account['id'], $slug, $course);
+        } catch (\InvalidArgumentException $e) {
+            // Checked here too, so a course that isn't theirs never shows a form.
+            if ($this->store()->ownedExport($account['id'], $slug) === null) {
+                throw new HttpException(404, 'That course does not exist.');
+            }
+
+            return $this->form($values, explode("\n", $e->getMessage()), 422, $slug);
+        }
+        if ($result === null) {
+            throw new HttpException(404, 'That course does not exist.');
+        }
+
+        return Response::redirect('/quiz/' . $slug);
+    }
+
     /** POST /quiz/{course}/visibility: the owner makes the course private or public. */
     public function visibility(array $params): Response
     {
@@ -250,15 +310,16 @@ final class Controller
     /**
      * @param array{title:string,description:string,visibility:string,text:string} $values
      * @param list<string> $errors
+     * @param string|null $editing the slug of the course being edited, or null for a new one
      */
-    private function form(array $values, array $errors, int $status = 200): Response
+    private function form(array $values, array $errors, int $status = 200, ?string $editing = null): Response
     {
-        $response = View::page('quiz', 'new', ['values' => $values, 'errors' => $errors, 'limits' => [
+        $response = View::page('quiz', 'new', ['values' => $values, 'errors' => $errors, 'editing' => $editing, 'limits' => [
             'lesson' => CourseBuilder::MAX_LESSON_CHARS,
             'total' => CourseBuilder::MAX_TOTAL_CHARS,
             'lessons' => CourseBuilder::MAX_LESSONS,
         ]], [
-            'title' => 'New course · Infini Quiz',
+            'title' => ($editing === null ? 'New course' : 'Edit course') . ' · Infini Quiz',
             'robots' => 'noindex, nofollow',
             'styles' => ['quiz/quiz.css'],
         ]);

@@ -26,7 +26,7 @@ final class CourseImport
      * Course slugs kept for fixed routes under /quiz, now or planned (D15:
      * fixed routes are registered before the slug routes and win).
      */
-    public const RESERVED = ['api', 'new'];
+    public const RESERVED = ['api', 'new', 'edit'];
 
     /** @var \Closure(): int */
     private \Closure $clock;
@@ -243,6 +243,123 @@ final class CourseImport
             'sections' => count($course['sections']),
             'lessons' => array_sum(array_map(static fn (array $s): int => count($s['lessons']), $course['sections'])),
         ];
+    }
+
+    /**
+     * Replace the title, description, sections and lessons of a course the account
+     * owns (D22). The course's slug, owner, visibility and status stay as they are
+     * (D15: a slug never changes). A lesson whose title is unchanged keeps its slug,
+     * so its link and the visitors' saved stats still work; a renamed or new lesson
+     * gets a fresh one. Returns null when the account has no such course (a built-in
+     * course has no owner, so it never matches).
+     *
+     * @return array{result:'updated'|'unchanged',slug:string,sections:int,lessons:int}|null
+     * @throws \InvalidArgumentException when the data is invalid
+     */
+    public function update(int $ownerId, string $slug, mixed $data): ?array
+    {
+        $problems = self::validate($data, true);
+        if ($problems !== []) {
+            throw new \InvalidArgumentException(implode("\n", $problems));
+        }
+        $course = self::normalize($data);
+
+        $this->db->exec('BEGIN IMMEDIATE');
+        try {
+            $find = $this->db->prepare('SELECT course_id FROM courses WHERE slug = :slug AND owner_id = :owner');
+            $find->bindValue('slug', $slug);
+            $find->bindValue('owner', $ownerId, PDO::PARAM_INT);
+            $find->execute();
+            $courseId = $find->fetchColumn();
+            if ($courseId === false) {
+                $this->db->exec('ROLLBACK');
+                return null;
+            }
+
+            $current = (new CourseStore($this->db))->export($slug);
+            $old = [];
+            foreach ($current['sections'] ?? [] as $section) {
+                foreach ($section['lessons'] as $lesson) {
+                    $old[] = ['slug' => $lesson['slug'], 'title' => $lesson['title']];
+                }
+            }
+
+            $course['slug'] = $slug;
+            $course['sections'] = self::keepLessonSlugs($old, $course['sections']);
+            $problems = self::validate($course, true);
+            if ($problems !== []) {
+                throw new \InvalidArgumentException(implode("\n", $problems));
+            }
+
+            $summary = [
+                'slug' => $slug,
+                'sections' => count($course['sections']),
+                'lessons' => array_sum(array_map(static fn (array $s): int => count($s['lessons']), $course['sections'])),
+            ];
+            if ($current === $course) {
+                $this->db->exec('COMMIT');
+                return ['result' => 'unchanged'] + $summary;
+            }
+
+            $update = $this->db->prepare('UPDATE courses SET title = :title, description = :description, updated_at = :now WHERE course_id = :id');
+            $update->bindValue('title', $course['title']);
+            $update->bindValue('description', $course['description']);
+            $update->bindValue('now', ($this->clock)(), PDO::PARAM_INT);
+            $update->bindValue('id', (int) $courseId, PDO::PARAM_INT);
+            $update->execute();
+
+            $this->replaceContent((int) $courseId, $course['sections']);
+            $this->db->exec('COMMIT');
+        } catch (\Throwable $e) {
+            $this->db->exec('ROLLBACK');
+            throw $e;
+        }
+
+        return ['result' => 'updated'] + $summary;
+    }
+
+    /**
+     * Give each lesson the slug of the old lesson with the same title (the first
+     * unclaimed one, so repeated titles keep their order); every other lesson gets
+     * the first free slug from its title (`title`, `title-2`, ...).
+     *
+     * @param list<array{slug:string,title:string}> $old the course's lessons before the edit, in order
+     * @param list<array{title:string,description:string,lessons:list<array{slug:string,title:string,content:string}>}> $sections
+     * @return list<array{title:string,description:string,lessons:list<array{slug:string,title:string,content:string}>}>
+     */
+    private static function keepLessonSlugs(array $old, array $sections): array
+    {
+        $taken = [];
+        $matched = [];
+        foreach ($sections as $i => $section) {
+            foreach ($section['lessons'] as $j => $lesson) {
+                foreach ($old as $k => $was) {
+                    if ($was['title'] === $lesson['title']) {
+                        $matched[$i][$j] = $was['slug'];
+                        $taken[$was['slug']] = true;
+                        unset($old[$k]);
+                        break;
+                    }
+                }
+            }
+        }
+
+        foreach ($sections as $i => $section) {
+            foreach ($section['lessons'] as $j => $lesson) {
+                if (!isset($matched[$i][$j])) {
+                    $base = CourseBuilder::slugify($lesson['title']);
+                    $slug = $base;
+                    for ($n = 2; isset($taken[$slug]); $n++) {
+                        $slug = rtrim(substr($base, 0, CourseStore::SLUG_MAX - strlen("-$n")), '-') . "-$n";
+                    }
+                    $taken[$slug] = true;
+                    $matched[$i][$j] = $slug;
+                }
+                $sections[$i]['lessons'][$j]['slug'] = $matched[$i][$j];
+            }
+        }
+
+        return $sections;
     }
 
     private static function exists(\PDOStatement $stmt, string $slug): bool

@@ -45,6 +45,7 @@ use Modules\Account\Auth;
                             <?= e($course['sections']) ?> sections &middot; <?= e($course['lessons']) ?> lessons
                         </p>
                         <a href="<?= e(url('/quiz/' . $course['slug'])) ?>" class="card-link">Open course &rarr;</a>
+                        <a href="<?= e(url('/quiz/edit/' . $course['slug'])) ?>" class="card-link">Edit</a>
                     </div>
                 <?php endforeach; ?>
             </div>

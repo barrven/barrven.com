@@ -61,12 +61,42 @@ final class CourseBuilder
             'description' => trim($description),
             'sections' => $sections,
         ];
-        $problems = CourseImport::validate($course);
+        // The slug is only a starting point: create() takes the first free one and update() keeps the
+        // course's own, so a title like "New" or "Edit" is fine.
+        $problems = CourseImport::validate($course, true);
         if ($problems !== []) {
             throw new \InvalidArgumentException(implode("\n", $problems));
         }
 
         return $course;
+    }
+
+    /**
+     * A stored course as the text it came from, so it can be edited and built
+     * again (the inverse of build(): the same sections, lessons and text). A course
+     * made from text with no headings (one section and one lesson, both named
+     * after the course) comes back as just that text.
+     *
+     * @param array{title:string,sections:list<array{title:string,lessons:list<array{title:string,content:string}>}>} $course
+     */
+    public static function toText(array $course): string
+    {
+        $sections = $course['sections'];
+        if (count($sections) === 1 && count($sections[0]['lessons']) === 1
+            && $sections[0]['title'] === $course['title'] && $sections[0]['lessons'][0]['title'] === $course['title']) {
+            return $sections[0]['lessons'][0]['content'];
+        }
+
+        $parts = [];
+        foreach ($sections as $section) {
+            $parts[] = '# ' . $section['title'];
+            foreach ($section['lessons'] as $lesson) {
+                $parts[] = '## ' . $lesson['title'];
+                $parts[] = $lesson['content'];
+            }
+        }
+
+        return implode("\n\n", $parts) . "\n";
     }
 
     /** Lowercase a-z0-9 words joined by hyphens, at most SLUG_MAX characters; "course" when nothing is left. */

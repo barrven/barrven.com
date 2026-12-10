@@ -46,6 +46,7 @@
 .quiz-delete summary { cursor: pointer; color: var(--text-dim); }
 
 .card p.quiz-course-count { margin-top: 10px; font-size: .85rem; }
+.quiz-courses .card-link + .card-link { margin-left: 16px; }
 
 .quiz-sections-title { margin-top: 28px; }
 

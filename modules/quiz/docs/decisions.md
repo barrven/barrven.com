@@ -278,7 +278,7 @@ Built-in courses import as `status = 'published'`, `visibility = 'public'`.
 (D18a, decided after this table was first written). The slug regex is in the routes, so a
 malformed slug is a 404 at the router. "Draft and private courses answer 404 to everyone
 but their owner": for now to everyone, since there are no owners until accounts exist.
-`CourseImport::RESERVED` (`api`, `new`) is the "refuses those words" list; it applies to
+`CourseImport::RESERVED` (`api`, `new`, and `edit` from D22) is the "refuses those words" list; it applies to
 seed files today and to the slug generator when uploads come. The course page's accordion
 is `<details>` rather than JS, so `picker.js` was deleted outright.
 
@@ -523,3 +523,31 @@ and the quiz signs in with them.
   the move.
 - **Course ownership will be `owner_id` = account `user_id`** in `courses` (D14). Ids
   are stable: the move copied the tier list's accounts with the same ids.
+
+## D22. Editing a course: the owner's own text, with lesson links kept
+
+**Status: built.** Follows D21.
+
+- **Who and what:** the owner of a user-made course edits its title, description and text at
+  `/quiz/edit/{course}` (a link in the owner panel and on "Your courses"). **Built-in courses are not
+  editable here**: they belong to their seed file, and the next `bin/import-course.php` would overwrite
+  an edit. Someone else's course, a built-in one and a missing one all answer the same 404.
+  Visibility stays on its own control, and the course's slug, owner and status never change (D15).
+- **The text is rebuilt from the stored lessons** (`CourseBuilder::toText()`, the inverse of `build()`):
+  `# Section`, `## Lesson`, the lesson text. A course made from text with no headings comes back as just
+  that text; a `#` section with one unnamed lesson comes back with an explicit `## Lesson` of the same
+  name, which builds to the same structure. A test checks that `build(toText(course)) == course`.
+- **Saving** runs the same `CourseBuilder` checks as creating and then `CourseImport::update()`, which
+  replaces the sections and lessons in one `BEGIN IMMEDIATE` transaction, with ownership checked in the SQL.
+  A save that changes nothing writes nothing. A problem shows the form again (422) with what was typed.
+- **Links survive edits where they can.** Lessons are matched by **title**: a lesson whose title is unchanged
+  keeps its slug, even when it moves or its text changes (the first unclaimed lesson with that title, so
+  repeated titles keep their order). A renamed or new lesson gets the first free slug from its title, so the
+  old link stops working and stats saved in browsers for it no longer apply. The form says so. Matching by
+  position was rejected: inserting a lesson would silently hand the next lesson's link and stats to a
+  different lesson.
+- **`edit` is a reserved course slug** (`CourseImport::RESERVED`), and the URL is `/quiz/edit/{course}`, not
+  `/quiz/{course}/edit`: the latter would shadow a lesson called "Edit" (D15: fixed routes win). A user can
+  still title a course "Edit" or "New": `CourseBuilder::build()` no longer refuses reserved words, since
+  `create()` picks a free slug anyway (it used to fail with a confusing "slug is reserved" message).
+- No migration and no privacy policy change: it stores the same data as creating a course.
