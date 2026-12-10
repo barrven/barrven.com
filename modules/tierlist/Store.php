@@ -130,10 +130,29 @@ final class Store
 
     // ---- Files ----
 
-    public function addFile(int $listId, string $fileName): void
+    /** @param string $originalName the name the file had when it was uploaded (cleaned by cleanOriginalName()) */
+    public function addFile(int $listId, string $fileName, string $originalName = ''): void
     {
-        $stmt = $this->db->prepare('INSERT INTO list_files (list_id, file_name) VALUES (?, ?)');
-        $stmt->execute([$listId, $fileName]);
+        $stmt = $this->db->prepare('INSERT INTO list_files (list_id, file_name, original_name) VALUES (?, ?, ?)');
+        $stmt->execute([$listId, $fileName, $originalName === '' ? null : $originalName]);
+    }
+
+    /** A client-supplied file name made safe to store and show: no path, no control characters, at most 255 characters. */
+    public static function cleanOriginalName(string $name): string
+    {
+        $name = preg_replace('/[\x00-\x1f\x7f]+/', ' ', $name) ?? '';
+        $parts = preg_split('~[/\x5c]~', trim($name)) ?: [''];
+
+        return mb_substr(trim((string) end($parts)), 0, 255);
+    }
+
+    /** Uploaded names by stored file name, for the files that have one. @return array<string, string> */
+    public function originalNames(int $listId): array
+    {
+        $stmt = $this->db->prepare('SELECT file_name, original_name FROM list_files WHERE list_id = ? AND original_name IS NOT NULL');
+        $stmt->execute([$listId]);
+
+        return $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
     }
 
     /** @return list<string> */

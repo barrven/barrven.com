@@ -12,6 +12,9 @@
     // Media URLs per tier
     var tierArrays = { S: [], A: [], B: [], C: [], D: [], L: [] };
 
+    // Uploaded file names by stored file name (files from before names were kept have none)
+    var originalNames = {};
+
     // .tier-content containers, by tier letter
     var tierContents = {};
 
@@ -61,6 +64,7 @@
     // Applies tier data from the server. Returns true if anything visible changed.
     function applyServerState(data) {
         lastRev = data.rev || null;
+        originalNames = data.names || {};
 
         // A Final Showdown started (here or in another tab): the list is locked
         if (data.showdown_url) {
@@ -140,6 +144,7 @@
                 }
             });
             lastRev = data.rev || null;
+            originalNames = data.names || {};
             if (data.showdown_url) {
                 window.location.href = data.showdown_url;
                 return;
@@ -307,6 +312,9 @@
         }
 
         container.appendChild(media);
+        var label = document.getElementById('viewerFileName');
+        label.textContent = originalNames[fileName(url)] || '';
+        label.hidden = label.textContent === '';
         viewer.hidden = false;
     }
 

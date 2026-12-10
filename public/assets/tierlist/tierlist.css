@@ -436,3 +436,13 @@ body.lightbox-open { overflow: hidden; }
 @media (max-width: 600px) { .lightbox { padding: 56px 12px 24px; } }
 @media (prefers-reduced-motion: reduce) { .lightbox { animation: none; } }
 
+
+/* The uploaded file's name, under the media in the viewer (fixed colours, like the rest of it) */
+.media-viewer-name {
+    margin: 10px 0 0;
+    max-width: min(800px, 90vw);
+    color: #e8eaf0;
+    font-size: .9rem;
+    text-align: center;
+    overflow-wrap: anywhere;
+}

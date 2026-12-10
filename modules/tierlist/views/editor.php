@@ -74,6 +74,8 @@ $listId = (int) $list['list_id'];
             </button>
         </div>
 
+        <p class="media-viewer-name" id="viewerFileName" hidden></p>
+
         <div class="tier-buttons">
             <?php foreach (['S', 'A', 'B', 'C', 'D'] as $tier): ?>
                 <button type="button" class="tier-btn tier-<?= strtolower($tier) ?>" data-tier="<?= $tier ?>"><?= $tier ?></button>

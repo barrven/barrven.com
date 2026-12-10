@@ -167,7 +167,8 @@ final class Controller
             ? url('/tierlist/lists/' . (int) $list['list_id'] . '/showdown') : null;
 
         return Response::json($this->store->tierData((int) $list['list_id'])
-            + ['list_name' => $list['list_name'], 'rev' => $rev, 'showdown_url' => $showdown]);
+            + ['list_name' => $list['list_name'], 'rev' => $rev, 'showdown_url' => $showdown,
+                'names' => (object) $this->store->originalNames((int) $list['list_id'])]);
     }
 
     public function listLists(): Response
@@ -317,7 +318,7 @@ final class Controller
                 continue;
             }
 
-            $this->store->addFile($listId, $stored);
+            $this->store->addFile($listId, $stored, Store::cleanOriginalName((string) $file['name']));
             $uploaded[] = $stored;
             $this->log("Upload stored: '{$this->clean((string) $file['name'])}' as $stored ({$file['size']} bytes) in list $listId, " . $this->who());
         }

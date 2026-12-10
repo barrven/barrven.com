@@ -59,6 +59,22 @@ check('createList adds the member row and the list', $store->ownedList($listId, 
 $second = $store->createList(77, 'newbie', 'second list');
 check('a second list reuses the member row', $second !== $listId && count($store->listsForUser(77)) === 2);
 
+echo "Uploaded file names\n";
+$store->addFile($listId, 'abc123.jpg', 'IMG_0001 (holiday).jpg');
+$store->addFile($listId, 'def456.png');
+$store->addFile($second, 'zzz.png', 'other list.png');
+check('the uploaded name is kept for its stored file, and a file without one has none',
+    $store->originalNames($listId) === ['abc123.jpg' => 'IMG_0001 (holiday).jpg']);
+check('names are per list', $store->originalNames($second) === ['zzz.png' => 'other list.png']);
+check('a name is shown as text only: no path, no control characters, at most 255 characters',
+    Store::cleanOriginalName("C:\x5cUsers\x5cme\x5cpic one.png") === 'pic one.png'
+    && Store::cleanOriginalName('../../etc/evil.jpg') === 'evil.jpg'
+    && Store::cleanOriginalName("a\nb\x00.png") === 'a b .png'
+    && Store::cleanOriginalName('   ') === ''
+    && mb_strlen(Store::cleanOriginalName(str_repeat('é', 400) . '.jpg')) === 255);
+check('tier data and deleting files still work with names', array_sum(array_map('count', $store->tierData($listId))) === 2
+    && $store->deleteFiles($listId, 77, ['abc123.jpg']) === 1 && $store->originalNames($listId) === []);
+
 echo "Client IP\n";
 check('a spoofed CF header from a non-Cloudflare address is ignored',
     ClientIp::resolve(['REMOTE_ADDR' => '203.0.113.9', 'HTTP_CF_CONNECTING_IP' => '198.51.100.7']) === '203.0.113.9');
