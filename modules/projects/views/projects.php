@@ -2,13 +2,23 @@
 declare(strict_types=1);
 
 /** @var array $projects modules with 'project' => true */
+
+// Projects that live on their own site rather than as a module here.
+$external = [
+    [
+        'title' => 'Cat-GPT',
+        'description' => 'A chatbot where you talk to characters: a cat that only meows and purrs, a dog, a pirate, a tech bro, and any you create yourself. Adds voices, character duets and optional accounts.',
+        'url' => 'https://mycatgpt.com',
+        'label' => 'Visit mycatgpt.com',
+    ],
+];
 ?>
 <section>
     <p class="eyebrow">Code</p>
     <h1>Projects</h1>
     <p class="lede">Here are some fun things I made.</p>
 
-    <?php if ($projects === []): ?>
+    <?php if ($projects === [] && $external === []): ?>
         <p class="lede">No projects listed yet.</p>
     <?php else: ?>
         <div class="card-grid">
@@ -17,6 +27,13 @@ declare(strict_types=1);
                     <h3><?= e($project['title']) ?></h3>
                     <p><?= e($project['description']) ?></p>
                     <a href="<?= e($project['url']) ?>" class="card-link">Open project &rarr;</a>
+                </div>
+            <?php endforeach; ?>
+            <?php foreach ($external as $project): ?>
+                <div class="card">
+                    <h3><?= e($project['title']) ?></h3>
+                    <p><?= e($project['description']) ?></p>
+                    <a href="<?= e($project['url']) ?>" class="card-link" target="_blank" rel="noopener"><?= e($project['label']) ?> &rarr;</a>
                 </div>
             <?php endforeach; ?>
         </div>

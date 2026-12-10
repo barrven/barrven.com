@@ -15,7 +15,7 @@ return [
             'projects' => Modules::projects(),
         ], [
             'title' => 'Projects: web apps, scripts and practice projects',
-            'description' => 'Small web apps I built: a tier list maker, a scale randomizer, a drone and metronome for brass practice and a quiz generator, plus older practice projects with demo videos.',
+            'description' => 'Small web apps I built: a tier list maker, a scale randomizer, a drone and metronome for brass practice and a quiz generator, the Cat-GPT chatbot, plus older practice projects with demo videos.',
         ])],
     ],
 ];
