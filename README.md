@@ -196,6 +196,12 @@ when they haven't changed). Run it as the web user so a new database belongs to 
 cd /var/www/barrven.com && sudo -u www-data php modules/quiz/bin/import-course.php modules/quiz/data/seed/*.json
 ```
 
+Tier list files uploaded before thumbnails existed get theirs the first time they are shown. To make them all at once (safe to re-run):
+
+```
+cd /var/www/barrven.com && sudo -u www-data php modules/tierlist/bin/make-thumbnails.php
+```
+
 ## Backups
 
 User data lives in `storage/` (`db/*.sqlite` and `uploads/`), not in git. Backups

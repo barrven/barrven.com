@@ -84,6 +84,10 @@ for ($n = 1; $n <= 3; $n++) {
 }
 check('fileCount counts that list\'s files only', $store->fileCount($fullList) === 3 && $store->fileCount($second) === 1);
 
+check('allFiles lists every file with its owner, for the thumbnail backfill',
+    in_array(['user_id' => 77, 'file_name' => str_pad('1', 32, '0', STR_PAD_LEFT) . '.jpg'], $store->allFiles(), true)
+    && count($store->allFiles()) >= 3);
+
 echo "Thumbnails\n";
 $thumbUser = 999991;   // a made-up account: its files live in a folder of their own, removed at the end
 $thumbDir = Store::uploadDir($thumbUser);

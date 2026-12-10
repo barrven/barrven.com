@@ -158,6 +158,14 @@ final class Store
         return $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
     }
 
+    /** Every uploaded file with its owner, for bin/make-thumbnails.php. @return list<array{user_id: int, file_name: string}> */
+    public function allFiles(): array
+    {
+        $rows = $this->db->query('SELECT l.user_id, f.file_name FROM list_files f JOIN lists l ON l.list_id = f.list_id ORDER BY f.file_id')->fetchAll();
+
+        return array_map(static fn (array $r): array => ['user_id' => (int) $r['user_id'], 'file_name' => (string) $r['file_name']], $rows);
+    }
+
     public function fileCount(int $listId): int
     {
         $stmt = $this->db->prepare('SELECT COUNT(*) FROM list_files WHERE list_id = ?');
