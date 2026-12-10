@@ -480,7 +480,7 @@ consent rules, visitor identity, retention and dashboard.
   slug (`slug`, `slug-2`, ... ; never a reserved word or a built-in course) and checks the per-account
   limit inside one `BEGIN IMMEDIATE`. A seed import still can't overwrite a user's course.
 - **Private** = the owner only, signed in: everyone else gets the same 404 as for a missing course.
-  **Public** = anyone with the link can read the course and take quizzes, but it is **not listed**
+  **Public** = anyone with the link can read the course and take quizzes, but it is **not listed** (listed since D23)
   on `/quiz`, which stays built-in courses, so nothing is discoverable and nobody needs to moderate
   a public list. This differs from D17 step 8 (admin approval before anything is public): the link
   is the only way in, and a public course costs the same LLM calls as any other, under the same
@@ -551,3 +551,17 @@ and the quiz signs in with them.
   still title a course "Edit" or "New": `CourseBuilder::build()` no longer refuses reserved words, since
   `create()` picks a free slug anyway (it used to fail with a confusing "slug is reserved" message).
 - No migration and no privacy policy change: it stores the same data as creating a course.
+
+## D23. Public courses are listed, and the list is searchable
+
+**Status: built.** Reverses the "not listed" part of D21.
+
+- `/quiz` shows "Public and built-in courses": built-in first, then every published public user course,
+  each by title, with a Built-in or Community badge. A private course is never listed. The owner's username
+  is not shown.
+- **Search:** a box on that list. `GET /quiz?q=` works without JS (`CourseStore::listed()`: every word
+  must appear in the title or description, at most 5 words and 100 characters, case-insensitive); `search.js`
+  filters the cards as you type. Lesson text is not searched.
+- **Moderation:** D21 skipped it because nothing was discoverable. Now anyone's public course is on the front
+  page, so the open question is admin approval or a report/take-down path (D17 step 8). Until then the owner
+  or the site owner (database) removes a course. Privacy policy updated.

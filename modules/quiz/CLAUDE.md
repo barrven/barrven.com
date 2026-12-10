@@ -18,7 +18,8 @@ for the spec, plan and decisions.
 - `CourseStore.php`: the only class that reads courses (`courses`, `sections`, `lessons`
   tables, `migrations/002_courses.sql`). Looks lessons up by slug. Takes the viewer's
   account id: a course comes back only if it is public or the viewer owns it, else null.
-  `listed()` is built-in courses only (a user's public course is never listed).
+  `listed()` is the public list: built-in courses, then users' public ones (D23); search is
+  every word in the title or description, bound as LIKE parameters with wildcards escaped.
 - `CourseImport.php`: validates a seed file and upserts it by slug (sections and lessons
   replaced in one transaction; an unchanged file writes nothing). `bin/import-course.php`
   is its CLI. `create()` stores a signed-in user's course (private or public), picks the
@@ -37,7 +38,7 @@ for the spec, plan and decisions.
 - `Llm/`: provider layer. `Client.php` (abstract: HTTP + the `generateJson()`
   contract), `OpenAi.php`, `Anthropic.php`, `Factory.php` (picks one from
   `QUIZ_MODEL_PROVIDER`).
-- `views/index.php` (course list, with the sign-in note), `views/course.php` (this course's stats and review list,
+- `views/index.php` ("Your courses", then the public list with a `?q=` search form; `search.js` filters live), `views/course.php` (this course's stats and review list,
   then sections and lessons, server-rendered; the accordion is `<details>`, no JS),
   `views/lesson.php` (quiz).
 - `data/`: `seed/<slug>.json` built-in courses (format in `docs/decisions.md` D14),
@@ -116,8 +117,8 @@ for the spec, plan and decisions.
 
 A signed-in user pastes text at `/quiz/new`; `CourseBuilder` splits it by headings and
 `CourseImport::create()` stores it as theirs. Limits: `CourseBuilder::MAX_*` (lesson, total,
-lessons) and `CourseStore::MAX_OWNED` courses per account. Public means anyone with the link
-(D21). PDF/DOCX upload and model-proposed structure (D17) are not built.
+lessons) and `CourseStore::MAX_OWNED` courses per account. Public means anyone can open it, and
+it is on the public list (D23). PDF/DOCX upload and model-proposed structure (D17) are not built.
 
 ## Editing a course (as a user)
 

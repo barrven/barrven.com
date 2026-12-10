@@ -4,7 +4,8 @@ declare(strict_types=1);
 use Modules\Account\Auth;
 
 /**
- * @var list<array{slug:string,title:string,description:string,sections:int,lessons:int}> $courses
+ * @var list<array{slug:string,title:string,description:string,builtin:bool,sections:int,lessons:int}> $courses  public and built-in courses, already filtered by $search
+ * @var string $search  the ?q= search text
  * @var array{id:int,username:string}|null $account  the signed-in site account (modules/account)
  * @var list<array{slug:string,title:string,description:string,visibility:string,sections:int,lessons:int}> $owned  the account's own courses
  * @var int $maxOwned
@@ -57,23 +58,38 @@ use Modules\Account\Auth;
         <?php endif; ?>
     </section>
 
-    <h2>Courses</h2>
 <?php endif; ?>
 
-    <?php if ($courses === []): ?>
-        <p class="muted">No courses yet.</p>
-    <?php else: ?>
-        <div class="card-grid quiz-courses">
-            <?php foreach ($courses as $course): ?>
-                <div class="card">
-                    <h3><?= e($course['title']) ?></h3>
-                    <?php if ($course['description'] !== ''): ?>
-                        <p><?= e($course['description']) ?></p>
-                    <?php endif; ?>
-                    <p class="quiz-course-count"><?= e($course['sections']) ?> sections &middot; <?= e($course['lessons']) ?> lessons</p>
-                    <a href="<?= e(url('/quiz/' . $course['slug'])) ?>" class="card-link">Open course &rarr;</a>
-                </div>
-            <?php endforeach; ?>
-        </div>
-    <?php endif; ?>
+    <section class="quiz-public" aria-labelledby="quiz-public-title">
+        <h2 id="quiz-public-title">Public and built-in courses</h2>
+        <form class="quiz-search" method="get" action="<?= e(url('/quiz')) ?>" role="search" data-quiz-search>
+            <label class="visually-hidden" for="quiz-search-input">Search courses</label>
+            <input class="input" type="search" id="quiz-search-input" name="q" value="<?= e($search) ?>"
+                   maxlength="<?= e(Modules\Quiz\CourseStore::SEARCH_MAX_LENGTH) ?>" placeholder="Search courses by title or description" autocomplete="off">
+            <button class="btn btn-secondary" type="submit">Search</button>
+        </form>
+        <p class="quiz-search-status muted" data-quiz-search-status aria-live="polite"<?= $search === '' ? ' hidden' : '' ?>>
+            <?= $search === '' ? '' : e(count($courses) . (count($courses) === 1 ? ' course matches' : ' courses match') . ' "' . $search . '".') ?>
+        </p>
+
+        <?php if ($courses === [] && $search === ''): ?>
+            <p class="muted">No courses yet.</p>
+        <?php else: ?>
+            <div class="card-grid quiz-courses" data-quiz-courses>
+                <?php foreach ($courses as $course): ?>
+                    <div class="card" data-search="<?= e(mb_strtolower($course['title'] . ' ' . $course['description'])) ?>">
+                        <h3><?= e($course['title']) ?></h3>
+                        <?php if ($course['description'] !== ''): ?>
+                            <p><?= e($course['description']) ?></p>
+                        <?php endif; ?>
+                        <p class="quiz-course-count">
+                            <span class="quiz-badge"><?= $course['builtin'] ? 'Built-in' : 'Community' ?></span>
+                            <?= e($course['sections']) ?> sections &middot; <?= e($course['lessons']) ?> lessons
+                        </p>
+                        <a href="<?= e(url('/quiz/' . $course['slug'])) ?>" class="card-link">Open course &rarr;</a>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+    </section>
 </div>

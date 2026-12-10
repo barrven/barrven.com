@@ -66,7 +66,7 @@ declare(strict_types=1);
             </label>
             <label>
                 <input type="radio" name="visibility" value="public"<?= $values['visibility'] === 'public' ? ' checked' : '' ?>>
-                <strong>Public</strong>: anyone with the link. It isn't listed on the course list. You can change this later.
+                <strong>Public</strong>: anyone can open it, and it is shown on the public course list. You can change this later.
             </label>
         </fieldset>
 <?php endif; ?>

@@ -203,7 +203,7 @@ $store = new CourseStore($db);
 $courseDb = $db;  // $db is reused for other databases further down
 $listed = $store->listed();
 check('lists the course with its counts', $listed === [[
-    'slug' => $C, 'title' => 'CompTIA A+ Core 1', 'description' => $seed['description'], 'sections' => 22, 'lessons' => 126,
+    'slug' => $C, 'title' => 'CompTIA A+ Core 1', 'description' => $seed['description'], 'builtin' => true, 'sections' => 22, 'lessons' => 126,
 ]]);
 $course = $store->course($C);
 check('course() returns sections in order with numbered positions',
@@ -773,10 +773,9 @@ check('a private course is visible to its owner only',
     && $store->course('my-notes') === null && $store->course('my-notes', $other) === null
     && $store->lesson('my-notes', 'extras', $mine) !== null && $store->lesson('my-notes', 'extras') === null
     && $store->lesson('my-notes', 'extras', $other) === null);
-check('a public user course opens for anyone by its link but is not listed',
+check('a public user course opens for anyone by its link',
     $store->course('my-notes-2')['owned'] === false && $store->course('my-notes-2')['visibility'] === 'public'
-    && $store->lesson('my-notes-2', 'extras') !== null
-    && array_column($store->listed(), 'slug') === [$C]);
+    && $store->lesson('my-notes-2', 'extras') !== null);
 check('ownedBy lists only that account\'s courses', array_column($store->ownedBy($mine), 'slug') === ['my-notes']
     && array_column($store->ownedBy($other), 'slug') === ['new-2', 'my-notes-2', $C . '-2'] || array_column($store->ownedBy($other), 'slug') === [$C . '-2', 'new-2', 'my-notes-2']);
 check('only the owner can change visibility or delete',
@@ -788,6 +787,47 @@ check('the owner can share and unshare', $store->setVisibility($mine, 'my-notes'
 
 $_SESSION = [];
 $as = static fn (?int $id): Controller => new Controller($store, null, static fn (): ?array => $id === null ? null : ['id' => $id, 'username' => "u$id"], $courseDb);
+
+echo "Public course list and search (D23)\n";
+$all = $store->listed();
+check('the list has built-in courses first, then public user courses, and never a private one',
+    $all[0]['slug'] === $C && $all[0]['builtin'] === true
+    && array_column(array_filter($all, static fn (array $c): bool => !$c['builtin']), 'slug') !== []
+    && in_array('my-notes-2', array_column($all, 'slug'), true) && !in_array('my-notes', array_column($all, 'slug'), true)
+    && array_unique(array_column(array_slice($all, 1), 'builtin')) === [false]);
+$userCourse = array_values(array_filter($all, static fn (array $c): bool => $c['slug'] === 'my-notes-2'))[0];
+check('a listed user course carries its title, counts and no owner', $userCourse['title'] === $built['title'] && $userCourse['lessons'] === 3
+    && !array_key_exists('owner_id', $userCourse) && !array_key_exists('username', $userCourse));
+check('search matches the title, case-insensitively', array_column($store->listed('comptia'), 'slug') === [$C]
+    && array_column($store->listed('  CPU  '), 'slug') === array_column($store->listed('cpu'), 'slug'));
+check('search matches the description', array_column($store->listed(substr($seed['description'], 4, 12)), 'slug') === [$C]);
+check('every word must match', array_column($store->listed('comptia notes'), 'slug') === [] && $store->listed('comptia core') !== []);
+check('search finds a public user course but not the same words in a private one',
+    in_array('my-notes-2', array_column($store->listed($built['title']), 'slug'), true)
+    && !in_array('my-notes', array_column($store->listed($built['title']), 'slug'), true));
+check('%, _, backslash and quotes in a search are plain text', $store->listed('%') === [] && $store->listed('_') === []
+    && $store->listed('\\') === [] && $store->listed("'; DROP TABLE courses; --") === [] && $store->listed('a%') === []
+    && count($store->listed()) === count($all));
+check('an overlong or empty search is harmless', count($store->listed(str_repeat('zq ', 500))) === 0 && count($store->listed('   ')) === count($all));
+$_GET = [];
+$page = $as(null)->index();
+check('the course page has the search form, built-in and community badges, and every listed course',
+    $page->status === 200 && str_contains($page->body, 'name="q"') && str_contains($page->body, 'role="search"')
+    && str_contains($page->body, 'Built-in') && str_contains($page->body, 'Community') && str_contains($page->body, '/quiz/my-notes-2')
+    && !str_contains($page->body, '/quiz/my-notes"') && str_contains($page->body, 'quiz/search.js'));
+$_GET = ['q' => 'comptia'];
+$page = $as(null)->index();
+check('?q= filters the list and is kept in the box, with a result count',
+    str_contains($page->body, '/quiz/' . $C . '"') && !str_contains($page->body, '/quiz/my-notes-2') && str_contains($page->body, 'value="comptia"')
+    && str_contains($page->body, '1 course matches'));
+$_GET = ['q' => '"><script>alert(1)</script>'];
+$page = $as(null)->index();
+check('the search text is escaped and a search with no match says so',
+    !str_contains($page->body, '<script>alert(1)') && str_contains($page->body, '0 courses match'));
+$_GET = ['q' => ['a']];
+check('a non-text q is ignored', $as(null)->index()->status === 200);
+$_GET = [];
+
 check('a hidden private course answers 404 on its page, lesson page and question endpoint for others',
     httpStatus(static fn () => $as(null)->course(['course' => 'my-notes'])) === 404
     && httpStatus(static fn () => $as($other)->lesson(['course' => 'my-notes', 'lesson' => 'extras'])) === 404

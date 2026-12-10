@@ -41,13 +41,15 @@ final class Controller
         $this->accountFn = $account ?? static fn (): ?array => Auth::user();
     }
 
-    /** GET /quiz: the course list. Signed-out visitors see a note on signing in to make quizzes; signed-in ones see their own courses. */
+    /** GET /quiz: the public course list (built-in and public user courses) with `?q=` search. Signed-out visitors see a note on signing in to make quizzes; signed-in ones see their own courses. */
     public function index(array $params = []): Response
     {
         $account = $this->account();
+        $search = mb_substr(Request::query('q'), 0, CourseStore::SEARCH_MAX_LENGTH);
 
         return View::page('quiz', 'index', [
-            'courses' => $this->store()->listed(),
+            'courses' => $this->store()->listed($search),
+            'search' => $search,
             'account' => $account,
             'owned' => $account === null ? [] : $this->store()->ownedBy($account['id']),
             'maxOwned' => CourseStore::MAX_OWNED,
@@ -55,6 +57,7 @@ final class Controller
             'title' => 'Infini Quiz: practice questions for any lesson',
             'description' => 'Pick a course and lesson and get an endless stream of multiple-choice practice questions, each with an explanation. Includes CompTIA A+ Core 1.',
             'styles' => ['quiz/quiz.css'],
+            'scripts' => ['quiz/search.js'],
         ]);
     }
 

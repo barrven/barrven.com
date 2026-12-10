@@ -27,8 +27,11 @@ final class CourseStore
 
     private const HAS_LESSONS = ' AND EXISTS (SELECT 1 FROM lessons x WHERE x.course_id = c.course_id)';
 
-    /** The course list: built-in courses only. A user's public course is reached by its link, never listed. */
-    private const LISTED = "c.owner_id IS NULL AND c.status = 'published' AND c.visibility = 'public'" . self::HAS_LESSONS;
+    /** The course list: built-in courses and users' public courses (D23). Private ones are never listed. */
+    private const LISTED = "c.status = 'published' AND c.visibility = 'public'" . self::HAS_LESSONS;
+
+    public const SEARCH_MAX_LENGTH = 100;
+    private const SEARCH_MAX_TERMS = 5;
 
     /**
      * Who may open a course: anyone if it is public, and its owner if it is private.
@@ -47,26 +50,41 @@ final class CourseStore
     }
 
     /**
-     * Visible courses for the course list, by title.
+     * The public course list: built-in courses first, then users' public ones, each by title.
+     * `$search` keeps the courses whose title or description contains every word of it
+     * (case-insensitive, at most SEARCH_MAX_TERMS words).
      *
-     * @return list<array{slug:string,title:string,description:string,sections:int,lessons:int}>
+     * @return list<array{slug:string,title:string,description:string,builtin:bool,sections:int,lessons:int}>
      */
-    public function listed(): array
+    public function listed(string $search = ''): array
     {
-        $rows = $this->db->query(
-            'SELECT c.slug, c.title, c.description,
+        $terms = preg_split('/\s+/u', mb_substr(trim($search), 0, self::SEARCH_MAX_LENGTH), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $terms = array_slice($terms, 0, self::SEARCH_MAX_TERMS);
+        $where = '';
+        foreach (array_keys($terms) as $i) {
+            $where .= " AND (c.title LIKE :t$i ESCAPE '\\' OR c.description LIKE :t$i ESCAPE '\\')";
+        }
+
+        $stmt = $this->db->prepare(
+            'SELECT c.slug, c.title, c.description, (c.owner_id IS NULL) AS builtin,
                     (SELECT COUNT(*) FROM sections s WHERE s.course_id = c.course_id) AS sections,
                     (SELECT COUNT(*) FROM lessons l WHERE l.course_id = c.course_id) AS lessons
-             FROM courses c WHERE ' . self::LISTED . ' ORDER BY c.title COLLATE NOCASE, c.slug'
-        )->fetchAll(PDO::FETCH_ASSOC);
+             FROM courses c WHERE ' . self::LISTED . $where
+            . ' ORDER BY (c.owner_id IS NULL) DESC, c.title COLLATE NOCASE, c.slug'
+        );
+        foreach ($terms as $i => $term) {
+            $stmt->bindValue("t$i", '%' . addcslashes($term, '\\%_') . '%');
+        }
+        $stmt->execute();
 
         return array_map(static fn (array $r): array => [
             'slug' => (string) $r['slug'],
             'title' => (string) $r['title'],
             'description' => (string) $r['description'],
+            'builtin' => (int) $r['builtin'] === 1,
             'sections' => (int) $r['sections'],
             'lessons' => (int) $r['lessons'],
-        ], $rows);
+        ], $stmt->fetchAll(PDO::FETCH_ASSOC));
     }
 
     /**

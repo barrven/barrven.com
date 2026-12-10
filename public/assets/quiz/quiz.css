@@ -234,3 +234,18 @@ a.quiz-stat .quiz-stat-label { color: var(--accent); }
 .review-options li { margin-bottom: 4px; }
 .review-correct { color: var(--success); font-weight: 600; }
 .review-explanation { margin: 0 0 12px; color: var(--text-dim); font-size: .95rem; }
+
+/* ---------- searching the public course list (D23) ---------- */
+
+.quiz-public .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+.quiz-search { display: flex; flex-wrap: wrap; gap: 8px; max-width: 520px; margin: 0 0 12px; }
+.quiz-search .input { flex: 1 1 220px; }
+.quiz-courses [hidden] { display: none; }

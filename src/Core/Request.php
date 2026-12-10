@@ -62,6 +62,14 @@ final class Request
         return $data;
     }
 
+    /** A query-string value as trimmed text; "" when missing or not a string. */
+    public static function query(string $key): string
+    {
+        $value = $_GET[$key] ?? '';
+
+        return is_string($value) ? trim($value) : '';
+    }
+
     public static function post(string $key, string $default = ''): string
     {
         $value = $_POST[$key] ?? $default;

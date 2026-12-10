@@ -30,7 +30,7 @@ declare(strict_types=1);
             <div class="field">
                 <label for="shareUrl">Link to share</label>
                 <input class="input" type="text" id="shareUrl" value="<?= e($shareUrl) ?>" readonly>
-                <p class="hint">Anyone with this link can take quizzes on it. It isn't on the course list.</p>
+                <p class="hint">Anyone with this link can take quizzes on it. It is also on the public course list.</p>
             </div>
         <?php endif; ?>
         <details class="quiz-delete">
