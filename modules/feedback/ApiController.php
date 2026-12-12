@@ -190,7 +190,7 @@ final class ApiController
     }
 
     /** Emails the owner once when the unread count reaches the threshold. Never fails the submission. */
-    private function remind(Store $store): void
+    public function remind(Store $store): void
     {
         try {
             if (!$store->reminderDue()) {

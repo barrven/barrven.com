@@ -49,6 +49,7 @@ const DEFAULTS = {
   types: ["major", "harmonic", "melodic"],
   keys: "all",
   articulations: [...lists.articulations],
+  arpeggioMode: "some",
   arpeggios: ["Arpeggio"],
   count: 6,
 };
@@ -80,6 +81,7 @@ function readSettings() {
     types: checked("types"),
     keys: checked("keys")[0] || "all",
     articulations: checked("articulations"),
+    arpeggioMode: checked("arpeggioMode")[0] || "some",
     arpeggios: checked("arpeggios"),
     count: Number.parseInt(countInput.value, 10),
   };
@@ -90,15 +92,24 @@ function applySettings(s) {
     el.checked = (s[el.name] || []).includes(el.value);
   });
   builder.querySelectorAll('input[type="radio"]').forEach((el) => {
-    el.checked = el.value === s.keys;
+    el.checked = el.value === (el.name === "keys" ? s.keys : s.arpeggioMode);
   });
+  syncArpeggioBoxes();
   countInput.value = s.count;
 }
 
 function loadSettings() {
   try {
     const saved = JSON.parse(localStorage.getItem(BUILDER_KEY));
-    if (saved && typeof saved === "object") return { ...DEFAULTS, ...saved };
+    if (saved && typeof saved === "object") {
+      const s = { ...DEFAULTS, ...saved };
+      // An earlier version kept "none" among the arpeggio choices
+      if (!saved.arpeggioMode && s.arpeggios.includes("none")) {
+        s.arpeggios = s.arpeggios.filter((a) => a !== "none");
+        s.arpeggioMode = s.arpeggios.length ? "some" : "none";
+      }
+      return s;
+    }
   } catch {
     // Unreadable: use the defaults
   }
@@ -128,7 +139,7 @@ function keysFor(s) {
 function problemWith(s) {
   if (s.types.length === 0) return "Choose at least one scale type.";
   if (s.articulations.length === 0) return "Choose at least one articulation.";
-  if (s.arpeggios.length === 0) return "Choose at least one arpeggio option (or None).";
+  if (s.arpeggioMode === "some" && s.arpeggios.length === 0) return "Choose at least one arpeggio, or pick No arpeggios.";
   if (!Number.isInteger(s.count) || s.count < 1 || s.count > MAX_SCALES) {
     return `Number of scales must be between 1 and ${MAX_SCALES}.`;
   }
@@ -143,8 +154,7 @@ function buildSet(s) {
     articulation: pick(s.articulations),
     arpeggio: null,
   })).map((item) => {
-    const choice = pick(s.arpeggios);
-    return { ...item, arpeggio: choice === "none" ? null : choice };
+    return { ...item, arpeggio: s.arpeggioMode === "none" ? null : pick(s.arpeggios) };
   });
 }
 
@@ -192,5 +202,15 @@ builder.addEventListener("submit", (event) => {
     ? `Only ${available} keys match these choices, so the set has ${available} scales.`
     : "";
 });
+
+// The arpeggio types only matter when arpeggios are wanted
+function syncArpeggioBoxes() {
+  const off = checked("arpeggioMode")[0] === "none";
+  builder.querySelectorAll('input[name="arpeggios"]').forEach((el) => {
+    el.disabled = off;
+  });
+}
+
+builder.querySelectorAll('input[name="arpeggioMode"]').forEach((el) => el.addEventListener("change", syncArpeggioBoxes));
 
 applySettings(loadSettings());

@@ -2,7 +2,15 @@
 declare(strict_types=1);
 ?>
 <div class="randomizer">
-    <h1>Scale Randomizer</h1>
+    <div class="title-row">
+        <h1>Scale Randomizer</h1>
+        <label class="clef-picker">Sheet music
+            <select id="clef">
+                <option value="bass">Bass clef</option>
+                <option value="treble">Treble clef (B♭ trumpet)</option>
+            </select>
+        </label>
+    </div>
 
     <div class="tabs" role="tablist" aria-label="Scale layouts">
         <button class="tab" id="tab-audition" type="button" role="tab" aria-selected="true" aria-controls="panel-audition">CF Audition</button>
@@ -51,12 +59,15 @@ declare(strict_types=1);
             <fieldset id="cb-articulations">
                 <legend>Articulations</legend>
             </fieldset>
-            <fieldset>
+            <fieldset id="cb-arpeggio-group">
                 <legend>Arpeggios</legend>
-                <label><input type="checkbox" name="arpeggios" value="none"> None</label>
-                <label><input type="checkbox" name="arpeggios" value="Arpeggio"> Arpeggio of the scale</label>
-                <label><input type="checkbox" name="arpeggios" value="Dominant 7th"> Dominant 7th</label>
-                <label><input type="checkbox" name="arpeggios" value="Diminished 7th"> Diminished 7th</label>
+                <label><input type="radio" name="arpeggioMode" value="none"> No arpeggios</label>
+                <label><input type="radio" name="arpeggioMode" value="some"> An arpeggio with each scale, chosen from:</label>
+                <div class="sub-options">
+                    <label><input type="checkbox" name="arpeggios" value="Arpeggio"> Arpeggio of the scale</label>
+                    <label><input type="checkbox" name="arpeggios" value="Dominant 7th"> Dominant 7th</label>
+                    <label><input type="checkbox" name="arpeggios" value="Diminished 7th"> Diminished 7th</label>
+                </div>
             </fieldset>
             <label class="count-field">Number of scales
                 <input type="number" id="cb-count" name="count" min="1" max="30" inputmode="numeric">
@@ -67,6 +78,46 @@ declare(strict_types=1);
         <p class="builder-note" id="cb-note" aria-live="polite"></p>
         <ul id="cb-results" class="results"></ul>
     </section>
+
+    <p class="feedback-row">
+        <button type="button" class="feedback-open" data-feedback-open>Send feedback</button>
+    </p>
+
+    <div class="dialog-overlay" id="feedbackDialog" hidden>
+        <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="feedbackTitle">
+            <div class="dialog-header">
+                <h2 id="feedbackTitle">Send feedback</h2>
+                <button type="button" class="dialog-close" data-close-dialog aria-label="Close">&times;</button>
+            </div>
+            <form id="feedbackForm" data-url="<?= e(url('/randomizer/feedback')) ?>">
+                <p class="feedback-intro">About the Scale Randomizer: something broken, a wrong note, an idea. It goes straight to me.</p>
+                <div class="field">
+                    <label for="feedbackType">What kind?</label>
+                    <select class="input" id="feedbackType" name="type">
+                        <option value="idea">An idea</option>
+                        <option value="bug">Something is broken</option>
+                        <option value="question">A question</option>
+                        <option value="praise">Something I like</option>
+                        <option value="other">Other</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="feedbackMessage">Your feedback</label>
+                    <textarea class="input" id="feedbackMessage" name="message" rows="5" maxlength="5000" required></textarea>
+                </div>
+                <div class="field">
+                    <label for="feedbackEmail">Email (optional, only if you want a reply)</label>
+                    <input class="input" type="email" id="feedbackEmail" name="email" maxlength="200" autocomplete="email">
+                </div>
+                <div class="contact-hp" aria-hidden="true">
+                    <label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+                </div>
+                <p class="alert alert-error" data-form-error hidden></p>
+                <p class="alert alert-success" data-form-success hidden>Thanks! Your feedback has been sent.</p>
+                <button type="submit" class="btn btn-block">Send feedback</button>
+            </form>
+        </div>
+    </div>
 
     <div class="modal-overlay" id="sheet-modal" hidden>
         <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">

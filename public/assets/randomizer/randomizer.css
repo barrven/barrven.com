@@ -418,3 +418,65 @@
 }
 
 #cb-generate:hover { filter: brightness(1.08); }
+
+.title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+}
+
+.clef-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.clef-picker select {
+  font: inherit;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 12px;
+  cursor: pointer;
+}
+
+.sub-options {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  padding-left: 24px;
+}
+
+.sub-options:has(input:disabled) { opacity: 0.5; }
+
+/* Feedback: a quiet link under the page, so it never competes with the scales */
+.feedback-row {
+  margin: 28px 0 0;
+  text-align: center;
+}
+
+.feedback-open {
+  background: none;
+  border: none;
+  padding: 4px 8px;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--muted);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.feedback-open:hover { color: var(--text); }
+
+.feedback-intro {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 0.95rem;
+}

@@ -4,9 +4,15 @@ declare(strict_types=1);
 
 namespace Modules\Randomizer;
 
+use Core\ClientIp;
 use Core\HttpException;
+use Core\Request;
 use Core\Response;
 use Core\View;
+use Modules\Feedback\ApiController;
+use Modules\Feedback\RateLimiter;
+use Modules\Feedback\Store;
+use Modules\Feedback\Submission;
 
 final class Controller
 {
@@ -22,8 +28,62 @@ final class Controller
                 'randomizer/vendor/opensheetmusicdisplay-1.9.0.min.js',
                 'randomizer/randomizer.js',
                 'randomizer/builder.js',
+                'randomizer/feedback.js',
             ],
         ]);
+    }
+
+    /**
+     * POST /randomizer/feedback: the page's "Send feedback" form. It lands in the same inbox as the feedback API
+     * (/admin/feedback) under the product "Scale Randomizer". Same-site only (CSRF-checked), with a hidden
+     * honeypot field and its own rate limits, so no API key is needed in the page.
+     */
+    public function feedback(): Response
+    {
+        $data = Request::json();
+        $field = static fn (string $key, int $max): string => is_string($data[$key] ?? null) ? mb_substr(trim($data[$key]), 0, $max) : '';
+
+        if ($field('website', 100) !== '') {
+            return Response::json(['ok' => true]);   // a robot filled the hidden field: pretend it worked
+        }
+
+        $message = $field('message', 5000);
+        if ($message === '') {
+            throw new HttpException(422, 'Please write your feedback.');
+        }
+        if (mb_strlen((string) ($data['message'] ?? '')) > 5000) {
+            throw new HttpException(422, 'Feedback can be at most 5000 characters.');
+        }
+        $type = $field('type', 20);
+        $email = $field('email', 200);
+        if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            throw new HttpException(422, 'That email address does not look right. Leave it empty if you prefer.');
+        }
+        $screen = $field('screen', 40);
+        $clef = $field('clef', 10);
+
+        $submission = Submission::validate([
+            'product' => 'Scale Randomizer',
+            'version' => 'web',
+            'client' => 'web',
+            'type' => in_array($type, Submission::TYPES, true) ? $type : 'other',
+            'message' => $message,
+            'contact_email' => $email,
+            'active_screen' => in_array($screen, ['CF Audition', 'Custom'], true) ? $screen : '',
+            'custom' => in_array($clef, ['bass', 'treble'], true) ? ['clef' => $clef] : [],
+        ]);
+
+        $store = new Store();
+        $ip = ClientIp::resolve($_SERVER);
+        $blocked = (new RateLimiter($store->db(), 5, 100, null, 'randomizer'))->attempt($ip);
+        if ($blocked !== null) {
+            throw new HttpException(429, 'Too much feedback just now. Please try again later.');
+        }
+
+        $store->add($submission, hash('sha256', $ip));
+        (new ApiController())->remind($store);
+
+        return Response::json(['ok' => true], 201);
     }
 
     /** One MusicXML file, by name. The route pattern already restricts the characters. */

@@ -173,6 +173,19 @@ function articulationSlug(articulation) {
   return articulation.replace(/,\s*/g, "-").replace(/\s+/g, "-");
 }
 
+// The treble clef (B♭ trumpet) copies of the files are named <file>-treble.musicxml (see bin/make-treble.php)
+const CLEF_KEY = "scale-randomizer-clef";
+let currentClef = "bass";
+try {
+  if (localStorage.getItem(CLEF_KEY) === "treble") currentClef = "treble";
+} catch {
+  // Storage unavailable: start with the bass clef
+}
+
+function withClef(fileName) {
+  return currentClef === "treble" ? fileName.replace(/\.musicxml$/, "-treble.musicxml") : fileName;
+}
+
 function scaleFileName(key, form, articulation) {
   const slug = keySlug(key);
   if (key.endsWith("minor")) {
@@ -324,7 +337,8 @@ function openSheetMusic(li, key, form, articulation, arpeggioType) {
   document.querySelectorAll(".entry.expanded").forEach(el => el.classList.remove("expanded"));
   li.classList.add("expanded");
 
-  modalTitle.textContent = form ? `${key} ${form} — ${articulation}` : `${key} — ${articulation}`;
+  modalTitle.textContent = (form ? `${key} ${form} — ${articulation}` : `${key} — ${articulation}`)
+    + (currentClef === "treble" ? " (treble clef)" : "");
   // The custom layout can leave the arpeggio out; then only the scale is shown
   arpeggioSection.hidden = !arpeggioType;
   if (arpeggioType) {
@@ -334,8 +348,8 @@ function openSheetMusic(li, key, form, articulation, arpeggioType) {
   }
   modal.hidden = false;
 
-  renderSheet(scaleContainer, scaleFileName(key, form, articulation));
-  if (arpeggioType) renderSheet(arpeggioContainer, arpeggioFileName(key, arpeggioType));
+  renderSheet(scaleContainer, withClef(scaleFileName(key, form, articulation)));
+  if (arpeggioType) renderSheet(arpeggioContainer, withClef(arpeggioFileName(key, arpeggioType)));
 }
 
 function render() {
@@ -408,6 +422,17 @@ function render() {
     results.appendChild(li);
   });
 }
+
+const clefSelect = document.getElementById("clef");
+clefSelect.value = currentClef;
+clefSelect.addEventListener("change", () => {
+  currentClef = clefSelect.value === "treble" ? "treble" : "bass";
+  try {
+    localStorage.setItem(CLEF_KEY, currentClef);
+  } catch {
+    // Storage unavailable: the choice lasts until the page is closed
+  }
+});
 
 document.getElementById("reset").addEventListener("click", () => {
   if (!confirm("Reset all progress?")) return;

@@ -12,7 +12,7 @@ $retainYears = (int) round(Store::RETAIN_DAYS / 365);
 ?>
 <article class="privacy">
     <h1>Privacy policy</h1>
-    <p class="privacy-updated">Last updated December 10, 2026</p>
+    <p class="privacy-updated">Last updated December 11, 2026</p>
 
     <p>
         This is a personal website. This page explains what it collects about you, why, and what you can do about it.
@@ -119,9 +119,12 @@ $retainYears = (int) round(Store::RETAIN_DAYS / 365);
         a quiz on a course, that course's text is sent to the AI provider to write the questions, as above.
     </p>
 
-    <h2 id="feedback">Feedback from my other software</h2>
+    <h2 id="feedback">Feedback from my other software and this site</h2>
     <p>
-        Some of my apps have a "Send feedback" form that sends to this site. What you choose to send is stored on this
+        Some of my apps, and the Scale Randomizer page on this site, have a "Send feedback" form that sends to this site.
+        On the Scale Randomizer page it sends your message, the kind of feedback, which tab was open, whether you were
+        viewing bass or treble clef, and an email address only if you choose to give one.
+        For my apps, the details below apply. What you choose to send is stored on this
         server: your message, the product and version, details about your device and the app (such as
         the operating system and which parts of the app were open), any email address you give, and any screenshots or
         log files you attach. Each app shows you what will be sent first. Please don't include passwords or other
