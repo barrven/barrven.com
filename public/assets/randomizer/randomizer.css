@@ -295,3 +295,16 @@
   color: #1d1d1f;
   font-size: 0.9rem;
 }
+
+/* A phone held upright is too narrow for a staff: keep the music at a readable width and scroll it
+   sideways instead of squeezing the notes together. Turned to landscape it fits again. */
+@media (orientation: portrait) and (max-width: 640px) {
+  .sheet-section {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .osmd-container {
+    min-width: 720px;
+  }
+}
