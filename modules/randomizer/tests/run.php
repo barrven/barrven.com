@@ -8,6 +8,11 @@ declare(strict_types=1);
  * the trumpet's range (treble clef), and the generators still rebuild the originals.
  */
 
+require dirname(__DIR__, 3) . '/src/bootstrap.php';
+
+use Core\HttpException;
+use Modules\Randomizer\StateStore;
+
 $passed = 0;
 $failed = 0;
 
@@ -108,6 +113,31 @@ check('C Dorian goes up an octave and back: C D Eb F G A Bb C Bb A G F Eb D C', 
 $locrianChord = midis("$dir/jazz-locrian-E-chord.musicxml");
 check('the E Locrian chord is a half-diminished 7th arpeggio: E G Bb D E D Bb G E', $locrianChord === [40, 43, 46, 50, 52, 50, 46, 43, 40]);
 check('a pentatonic scale has no chord arpeggio', !is_file("$dir/jazz-minor-pentatonic-C-chord.musicxml") && $types[14]['id'] === 'minor-pentatonic' && $types[14]['chord'] === null);
+
+echo "Saved state for accounts\n";
+$db = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+$db->exec((string) file_get_contents(dirname(__DIR__) . '/migrations/001_state.sql'));
+$states = new StateStore($db);
+$refuses = static function (callable $fn): bool {
+    try {
+        $fn();
+    } catch (HttpException $e) {
+        return $e->getCode() === 422;
+    }
+
+    return false;
+};
+check('a new account has nothing saved', $states->load(1) === []);
+$states->apply(1, ['scale-randomizer-clef' => 'treble', 'scale-randomizer-tempo' => '96']);
+check('saves what it is given', $states->load(1) === ['scale-randomizer-clef' => 'treble', 'scale-randomizer-tempo' => '96']);
+$states->apply(1, ['scale-randomizer-tempo' => '120', 'scale-randomizer-clef' => null]);
+check('updates one value and removes another', $states->load(1) === ['scale-randomizer-tempo' => '120']);
+check('keeps each account separate', $states->load(2) === []);
+check('refuses a name it does not know', $refuses(static fn () => $states->apply(1, ['anything' => 'x'])));
+check('refuses a value that is not a string', $refuses(static fn () => $states->apply(1, ['scale-randomizer-tempo' => ['x']])));
+check('refuses a value that is too large', $refuses(static fn () => $states->apply(1, ['scale-randomizer-presets' => str_repeat('x', StateStore::MAX_VALUE + 1)])));
+check('refuses an empty change', $refuses(static fn () => $states->apply(1, [])));
+check('a refused change saves nothing', $states->load(1) === ['scale-randomizer-tempo' => '120']);
 
 echo "\n$passed passed, $failed failed\n";
 exit($failed === 0 ? 0 : 1);

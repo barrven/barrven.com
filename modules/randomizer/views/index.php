@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 ?>
-<div class="randomizer" data-jazz="<?= e($jazz) ?>">
+<div class="randomizer" data-jazz="<?= e($jazz) ?>"<?= $state !== null ? ' data-account="1" data-state="' . e($state) . '"' : '' ?>>
     <div class="title-row">
         <h1>Scale Randomizer</h1>
         <label class="clef-picker">Sheet music
@@ -11,6 +11,14 @@ declare(strict_types=1);
             </select>
         </label>
     </div>
+
+    <p class="sync-status" id="sync-status" aria-live="polite">
+<?php if ($state !== null): ?>
+        Your progress, settings and presets are saved to your account.
+<?php else: ?>
+        Saved on this device only. <a href="<?= e(url(Modules\Account\Auth::loginUrl('/randomizer'))) ?>">Sign in</a> to save to your account.
+<?php endif; ?>
+    </p>
 
     <div class="tabs" role="tablist" aria-label="Scale layouts">
         <button class="tab" id="tab-audition" type="button" role="tab" aria-selected="true" aria-controls="panel-audition">CF Audition</button>
@@ -43,6 +51,19 @@ declare(strict_types=1);
 
     <section id="panel-custom" role="tabpanel" aria-labelledby="tab-custom" hidden>
         <p class="panel-intro">Choose what to practise and how many scales you want, then make a set.</p>
+        <div class="presets" id="presets">
+            <h2 class="presets-title">Presets</h2>
+            <div class="presets-row">
+                <select id="preset-select" aria-label="Saved presets"></select>
+                <button type="button" class="btn btn-secondary" id="preset-load">Load</button>
+                <button type="button" class="btn btn-secondary" id="preset-delete">Delete</button>
+            </div>
+            <div class="presets-row">
+                <input type="text" id="preset-name" maxlength="40" placeholder="Name this preset" aria-label="Preset name" autocomplete="off">
+                <button type="button" class="btn" id="preset-save">Save current settings</button>
+            </div>
+            <p class="builder-note" id="preset-note" aria-live="polite"></p>
+        </div>
         <form class="builder" id="builder" novalidate>
             <fieldset>
                 <legend>Scale types</legend>

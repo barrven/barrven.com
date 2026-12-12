@@ -312,6 +312,14 @@ img, video { max-width: 100%; }
     border-color: var(--accent);
 }
 
+.account-signin {
+    padding-right: 8px;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.account-badge--anon .account-role { margin-top: 6px; }
+
 .account-tag {
     padding: 2px 8px 2px 0;
     font-size: 0.7rem;

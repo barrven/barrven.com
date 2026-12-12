@@ -4,7 +4,9 @@ declare(strict_types=1);
 /**
  * The header's account badge, required from layout.php. Shows for any signed-in
  * visitor, and looks different for an admin (accent-filled, "Admin" label, link
- * to the portal) than for a site account (neutral). Anonymous visitors get nothing.
+ * to the portal) than for a site account (neutral). Anonymous visitors get a "Sign in"
+ * menu (sign in or create an account, coming back to this page), except on the admin
+ * portal and the account pages themselves.
  * An admin who is also signed in to a site account is shown as the admin.
  * A failure here must never break the page, so any error just hides the badge.
  */
@@ -21,6 +23,32 @@ try {
 }
 
 if ($badge === null) {
+    $uri = (string) ($_SERVER['REQUEST_URI'] ?? '/');
+    $path = (string) parse_url($uri, PHP_URL_PATH);
+    if ($path === '/admin' || str_starts_with($path, '/admin/') || str_starts_with($path, '/account/')) {
+        return;
+    }
+    try {
+        $loginUrl = Modules\Account\Auth::loginUrl($uri);
+        $registerUrl = Modules\Account\Auth::registerUrl($uri);
+    } catch (\Throwable $error) {
+        return;
+    }
+?>
+            <details class="account-badge account-badge--anon">
+                <summary class="account-toggle" aria-label="Sign in or create an account" title="Sign in">
+                    <span class="account-avatar" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
+                    </span>
+                    <span class="account-signin">Sign in</span>
+                </summary>
+                <div class="account-menu">
+                    <p class="account-role">Sign in to use your lists and quizzes anywhere.</p>
+                    <a class="account-link" href="<?= e(url($loginUrl)) ?>">Sign in</a>
+                    <a class="account-link" href="<?= e(url($registerUrl)) ?>">Create an account</a>
+                </div>
+            </details>
+<?php
     return;
 }
 $isAdmin = $badge['kind'] === 'admin';

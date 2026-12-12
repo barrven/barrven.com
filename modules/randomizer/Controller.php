@@ -10,6 +10,8 @@ use Core\Request;
 use Core\Response;
 use Core\Turnstile;
 use Core\View;
+use Core\Db;
+use Modules\Account\Auth;
 use Modules\Feedback\ApiController;
 use Modules\Feedback\RateLimiter;
 use Modules\Feedback\Store;
@@ -21,7 +23,11 @@ final class Controller
 
     public function index(): Response
     {
-        return View::page('randomizer', 'index', ['jazz' => $this->jazz()], [
+        // A signed-in account's saved state goes into the page (the page's scripts read it before anything else)
+        $account = Auth::user();
+        $state = $account === null ? null : json_encode((object) $this->states()->load((int) $account['id']), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+
+        $response = View::page('randomizer', 'index', ['jazz' => $this->jazz(), 'state' => $state], [
             'title' => 'Scale Randomizer: random scales with sheet music',
             'description' => 'Random scales to play from memory, with suggested articulations, arpeggios, sheet music and playback. A CF Audition layout of four scales with a progress bar, and a custom layout where you choose the scale types, including jazz scales, the keys and how many.',
             'styles' => ['randomizer/randomizer.css'],
@@ -33,6 +39,26 @@ final class Controller
                 'randomizer/feedback.js',
             ],
         ]);
+
+        return $state === null ? $response : $response->withHeader('Cache-Control', 'private, no-store');
+    }
+
+    private function states(): StateStore
+    {
+        return new StateStore(Db::module('randomizer'));
+    }
+
+    /** POST /randomizer/state {changes: {name: string|null}}: save a signed-in account's settings (see StateStore). */
+    public function saveState(): Response
+    {
+        $account = Auth::user() ?? throw new HttpException(401, 'Sign in to save to your account.');
+        $changes = Request::json()['changes'] ?? null;
+        if (!is_array($changes)) {
+            throw new HttpException(422, 'Nothing to save.');
+        }
+        $this->states()->apply((int) $account['id'], $changes);
+
+        return Response::json(['ok' => true]);
     }
 
     /** The jazz scale types and the roots they are spelled on, written by bin/make-jazz.php. */

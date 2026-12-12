@@ -70,6 +70,120 @@ function sample(list, n) {
   return copy.slice(0, n);
 }
 
+// Everything the page remembers goes through `store`, which has the same getItem/setItem/removeItem as localStorage
+// (the fallback, always kept up to date). For a signed-in account the page also carries the account's saved copy
+// (data-state): that wins, and anything only this browser has is uploaded to the account. Changes are saved to the
+// account a moment after they are made (POST /randomizer/state).
+const store = (() => {
+  const root = document.querySelector(".randomizer");
+  const account = root.dataset.account === "1";
+  const KEYS = [
+    "scale-randomizer-progress", "scale-randomizer-problems", "scale-randomizer-clef", "scale-randomizer-tab",
+    "scale-randomizer-builder", "scale-randomizer-builder-set", "scale-randomizer-presets",
+    "scale-randomizer-tempo", "scale-randomizer-player-options",
+  ];
+  const status = document.getElementById("sync-status");
+  const accountNote = status.textContent.trim();
+  let pending = {};
+  let timer = null;
+  let retry = null;
+
+  function say(text, failed) {
+    status.textContent = text;
+    status.classList.toggle("failed", failed === true);
+  }
+
+  async function flush(leaving) {
+    clearTimeout(timer);
+    timer = null;
+    if (!account || Object.keys(pending).length === 0) return;
+    const changes = pending;
+    pending = {};
+    try {
+      const response = await site.fetch("/randomizer/state", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ changes }),
+        keepalive: leaving === true,
+      });
+      await response.json();
+      say(accountNote);
+    } catch {
+      // Keep what could not be saved (newer changes win) and try again shortly
+      pending = { ...changes, ...pending };
+      say("Couldn't save to your account just now. It is kept on this device and will be tried again.", true);
+      clearTimeout(retry);
+      retry = setTimeout(flush, 15000);
+    }
+  }
+
+  function queue(name, value) {
+    if (!account) return;
+    pending[name] = value;
+    clearTimeout(timer);
+    timer = setTimeout(flush, 800);
+  }
+
+  if (account) {
+    let saved = {};
+    try {
+      saved = JSON.parse(root.dataset.state) || {};
+    } catch {
+      // Unreadable: treat the account as having nothing saved
+    }
+    KEYS.forEach((name) => {
+      try {
+        if (typeof saved[name] === "string") {
+          localStorage.setItem(name, saved[name]);
+        } else if (localStorage.getItem(name) !== null) {
+          queue(name, localStorage.getItem(name));
+        }
+      } catch {
+        // Storage unavailable: the account copy is still used for this visit below
+      }
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") flush(true);
+    });
+    // Signing out: save what is pending, then forget the account's settings on this device
+    document.addEventListener("submit", (event) => {
+      if (!event.target.matches?.('form[action$="/account/logout"]')) return;
+      flush(true);
+      KEYS.forEach((name) => {
+        try {
+          localStorage.removeItem(name);
+        } catch {
+          // Nothing to clear
+        }
+      });
+    });
+    // Without localStorage the account's copy still has to answer getItem
+    const memory = { ...saved };
+    return {
+      getItem(name) {
+        try {
+          const value = localStorage.getItem(name);
+          return value !== null ? value : (memory[name] ?? null);
+        } catch {
+          return memory[name] ?? null;
+        }
+      },
+      setItem(name, value) {
+        memory[name] = value;
+        queue(name, value);
+        localStorage.setItem(name, value);
+      },
+      removeItem(name) {
+        delete memory[name];
+        queue(name, null);
+        localStorage.removeItem(name);
+      },
+    };
+  }
+
+  return localStorage;
+})();
+
 // Progress is tracked per pitch, so enharmonic spellings (F♯ / G♭) share one entry
 const STORAGE_KEY = "scale-randomizer-progress";
 const NOTE_VALUES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -98,7 +212,7 @@ lists.keys.forEach(key => {
 
 function loadCompleted() {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+    const saved = JSON.parse(store.getItem(STORAGE_KEY)) || [];
     return new Set(saved.filter(id => allIds.has(id)));
   } catch {
     return new Set();
@@ -107,7 +221,7 @@ function loadCompleted() {
 
 function saveCompleted() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify([...completed]));
+    store.setItem(STORAGE_KEY, JSON.stringify([...completed]));
   } catch {
     // Storage unavailable: progress lasts until the page is closed
   }
@@ -120,7 +234,7 @@ const PROBLEM_STORAGE_KEY = "scale-randomizer-problems";
 
 function loadProblems() {
   try {
-    const saved = JSON.parse(localStorage.getItem(PROBLEM_STORAGE_KEY)) || [];
+    const saved = JSON.parse(store.getItem(PROBLEM_STORAGE_KEY)) || [];
     return new Set(saved.filter(id => allIds.has(id)));
   } catch {
     return new Set();
@@ -129,7 +243,7 @@ function loadProblems() {
 
 function saveProblems() {
   try {
-    localStorage.setItem(PROBLEM_STORAGE_KEY, JSON.stringify([...problems]));
+    store.setItem(PROBLEM_STORAGE_KEY, JSON.stringify([...problems]));
   } catch {
     // Storage unavailable: flags last until the page is closed
   }
@@ -177,7 +291,7 @@ function articulationSlug(articulation) {
 const CLEF_KEY = "scale-randomizer-clef";
 let currentClef = "bass";
 try {
-  if (localStorage.getItem(CLEF_KEY) === "treble") currentClef = "treble";
+  if (store.getItem(CLEF_KEY) === "treble") currentClef = "treble";
 } catch {
   // Storage unavailable: start with the bass clef
 }
@@ -444,7 +558,7 @@ clefSelect.value = currentClef;
 clefSelect.addEventListener("change", () => {
   currentClef = clefSelect.value === "treble" ? "treble" : "bass";
   try {
-    localStorage.setItem(CLEF_KEY, currentClef);
+    store.setItem(CLEF_KEY, currentClef);
   } catch {
     // Storage unavailable: the choice lasts until the page is closed
   }

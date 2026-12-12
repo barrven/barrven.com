@@ -187,7 +187,7 @@ const player = (() => {
   const tempo = document.getElementById("tempo");
   const tempoOut = document.getElementById("tempo-out");
   try {
-    const saved = Number(localStorage.getItem(TEMPO_KEY));
+    const saved = Number(store.getItem(TEMPO_KEY));
     if (saved >= Number(tempo.min) && saved <= Number(tempo.max)) tempo.value = String(saved);
   } catch {
     // Storage unavailable: use the default tempo
@@ -196,7 +196,7 @@ const player = (() => {
   tempo.addEventListener("input", () => {
     tempoOut.textContent = tempo.value;
     try {
-      localStorage.setItem(TEMPO_KEY, tempo.value);
+      store.setItem(TEMPO_KEY, tempo.value);
     } catch {
       // Storage unavailable: the tempo lasts until the page is closed
     }
@@ -205,7 +205,7 @@ const player = (() => {
   // Metronome and count-in are remembered
   const options = ["metronome", "count-in"].map((id) => document.getElementById(id));
   try {
-    const saved = JSON.parse(localStorage.getItem(OPTIONS_KEY)) || {};
+    const saved = JSON.parse(store.getItem(OPTIONS_KEY)) || {};
     options.forEach((box) => {
       box.checked = saved[box.id] === true;
     });
@@ -214,7 +214,7 @@ const player = (() => {
   }
   options.forEach((box) => box.addEventListener("change", () => {
     try {
-      localStorage.setItem(OPTIONS_KEY, JSON.stringify(Object.fromEntries(options.map((b) => [b.id, b.checked]))));
+      store.setItem(OPTIONS_KEY, JSON.stringify(Object.fromEntries(options.map((b) => [b.id, b.checked]))));
     } catch {
       // Storage unavailable: the choice lasts until the page is closed
     }

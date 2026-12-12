@@ -15,6 +15,7 @@ return [
     'routes' => [
         ['GET', '/randomizer', [Controller::class, 'index']],
         ['POST', '/randomizer/feedback', [Controller::class, 'feedback']],
+        ['POST', '/randomizer/state', [Controller::class, 'saveState']],
         ['GET', '/randomizer/mxml/{file:[A-Za-z0-9.-]+\.musicxml}', [Controller::class, 'sheet']],
     ],
     'redirects' => [

@@ -16,7 +16,7 @@ function showTab(tab) {
   });
   closeModal();
   try {
-    localStorage.setItem(TAB_KEY, tab.id);
+    store.setItem(TAB_KEY, tab.id);
   } catch {
     // Storage unavailable: the tab is not remembered
   }
@@ -35,7 +35,7 @@ tabs.forEach((tab, i) => {
 });
 
 try {
-  const saved = tabs.find((t) => t.id === localStorage.getItem(TAB_KEY));
+  const saved = tabs.find((t) => t.id === store.getItem(TAB_KEY));
   if (saved) showTab(saved);
 } catch {
   // Storage unavailable: start on the first tab
@@ -78,7 +78,7 @@ const doneSet = new Set();
 
 function saveSet() {
   try {
-    localStorage.setItem(SET_KEY, JSON.stringify({ set: currentSet, done: [...doneSet] }));
+    store.setItem(SET_KEY, JSON.stringify({ set: currentSet, done: [...doneSet] }));
   } catch {
     // Storage unavailable: the set lasts until the page is closed
   }
@@ -86,7 +86,7 @@ function saveSet() {
 
 function loadSet() {
   try {
-    const saved = JSON.parse(localStorage.getItem(SET_KEY));
+    const saved = JSON.parse(store.getItem(SET_KEY));
     const ok = saved && Array.isArray(saved.set) && saved.set.every((item) => (item.jazz
       ? jazzType(item.jazz)?.roots.some((r) => r.slug === item.root) && typeof item.arpeggio === "boolean"
       : lists.keys.includes(item.key) && lists.articulations.includes(item.articulation)
@@ -175,7 +175,7 @@ function applySettings(s) {
 
 function loadSettings() {
   try {
-    const saved = JSON.parse(localStorage.getItem(BUILDER_KEY));
+    const saved = JSON.parse(store.getItem(BUILDER_KEY));
     if (saved && typeof saved === "object") {
       const s = { ...DEFAULTS, ...saved };
       // An earlier version kept "none" among the arpeggio choices
@@ -193,7 +193,7 @@ function loadSettings() {
 
 function saveSettings(s) {
   try {
-    localStorage.setItem(BUILDER_KEY, JSON.stringify(s));
+    store.setItem(BUILDER_KEY, JSON.stringify(s));
   } catch {
     // Storage unavailable: the choices last until the page is closed
   }
@@ -366,6 +366,113 @@ function syncArpeggioBoxes() {
 builder.querySelectorAll('input[name="arpeggioMode"]').forEach((el) => el.addEventListener("change", syncArpeggioBoxes));
 
 applySettings(loadSettings());
+
+// --- Presets: named copies of the choices above, kept with the rest of the saved state (see store) ---
+
+const PRESETS_KEY = "scale-randomizer-presets";
+const MAX_PRESETS = 20;
+const presetSelect = document.getElementById("preset-select");
+const presetName = document.getElementById("preset-name");
+const presetNote = document.getElementById("preset-note");
+const presetLoad = document.getElementById("preset-load");
+const presetDelete = document.getElementById("preset-delete");
+
+function loadPresets() {
+  try {
+    const saved = JSON.parse(store.getItem(PRESETS_KEY));
+    if (Array.isArray(saved)) {
+      return saved
+        .filter((p) => p && typeof p.name === "string" && p.name !== "" && p.settings && typeof p.settings === "object")
+        .slice(0, MAX_PRESETS);
+    }
+  } catch {
+    // Unreadable: no presets
+  }
+  return [];
+}
+
+function savePresets(list) {
+  try {
+    store.setItem(PRESETS_KEY, JSON.stringify(list));
+  } catch {
+    // Storage unavailable: the presets last until the page is closed
+  }
+}
+
+// Presets are kept here too so they still work when storage is unavailable
+let presets = loadPresets();
+
+function renderPresets(selected) {
+  presetSelect.innerHTML = "";
+  const first = document.createElement("option");
+  first.value = "";
+  first.textContent = presets.length ? "Choose a preset…" : "No presets yet";
+  presetSelect.appendChild(first);
+  presets.forEach((p) => {
+    const option = document.createElement("option");
+    option.value = p.name;
+    option.textContent = p.name;
+    presetSelect.appendChild(option);
+  });
+  presetSelect.value = presets.some((p) => p.name === selected) ? selected : "";
+  const none = presetSelect.value === "";
+  presetLoad.disabled = none;
+  presetDelete.disabled = none;
+}
+
+const presetNamed = (name) => presets.find((p) => p.name.toLowerCase() === name.toLowerCase());
+
+presetSelect.addEventListener("change", () => {
+  presetLoad.disabled = presetDelete.disabled = presetSelect.value === "";
+  if (presetSelect.value) presetName.value = presetSelect.value;
+  presetNote.textContent = "";
+});
+
+presetLoad.addEventListener("click", () => {
+  const preset = presetNamed(presetSelect.value);
+  if (!preset) return;
+  applySettings({ ...DEFAULTS, ...preset.settings });
+  saveSettings(readSettings());
+  builderError.hidden = true;
+  presetNote.textContent = `Loaded "${preset.name}". Press Make a set to use it.`;
+});
+
+presetDelete.addEventListener("click", () => {
+  const preset = presetNamed(presetSelect.value);
+  if (!preset || !confirm(`Delete the preset "${preset.name}"?`)) return;
+  presets = presets.filter((p) => p !== preset);
+  savePresets(presets);
+  renderPresets("");
+  presetNote.textContent = `Deleted "${preset.name}".`;
+});
+
+document.getElementById("preset-save").addEventListener("click", () => {
+  const name = presetName.value.trim().replace(/\s+/g, " ");
+  if (!name) {
+    presetNote.textContent = "Give the preset a name first.";
+    return;
+  }
+  const s = readSettings();
+  const problem = problemWith(s);
+  if (problem) {
+    presetNote.textContent = `Can't save these settings yet. ${problem}`;
+    return;
+  }
+  const existing = presetNamed(name);
+  if (!existing && presets.length >= MAX_PRESETS) {
+    presetNote.textContent = `You can keep up to ${MAX_PRESETS} presets. Delete one to make room.`;
+    return;
+  }
+  const preset = { name: existing ? existing.name : name, settings: s };
+  presets = existing ? presets.map((p) => (p === existing ? preset : p)) : [...presets, preset];
+  presets.sort((a, b) => a.name.localeCompare(b.name));
+  savePresets(presets);
+  renderPresets(preset.name);
+  presetName.value = preset.name;
+  presetNote.textContent = existing ? `Updated "${preset.name}".` : `Saved "${preset.name}".`;
+});
+
+renderPresets("");
 
 const savedSet = loadSet();
 if (savedSet) showSet(savedSet.set, savedSet.done);

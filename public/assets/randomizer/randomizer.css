@@ -568,3 +568,45 @@
   gap: 6px;
   cursor: pointer;
 }
+
+.sync-status {
+  margin: -8px 0 14px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.sync-status.failed { color: var(--danger); }
+
+.presets {
+  margin: 0 0 20px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.presets-title {
+  margin: 0 0 10px;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.presets-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.presets-row select,
+.presets-row input[type="text"] {
+  flex: 1 1 180px;
+  min-width: 0;
+  padding: 8px 10px;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.presets-row .btn { padding: 8px 16px; font-size: 0.9rem; }
