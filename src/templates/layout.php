@@ -116,6 +116,8 @@ $pageTitle = !empty($seo['titleFull'])
 <?php if ($layout !== 'app'): ?>
     <footer class="site-footer">
         <a href="<?= e(url('/privacy')) ?>">Privacy</a>
+        <span aria-hidden="true">·</span>
+        <a href="<?= e(url('/donate')) ?>">Support this site</a>
 <?php if ($showConsent): ?>
         <span aria-hidden="true">·</span>
         <button type="button" data-consent-open>Cookie settings</button>

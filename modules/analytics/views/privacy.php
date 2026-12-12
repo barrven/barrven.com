@@ -134,6 +134,17 @@ $retainYears = (int) round(Store::RETAIN_DAYS / 365);
         address is kept for 24 hours. To have your feedback deleted, <a href="#contact">contact me</a>.
     </p>
 
+    <h2 id="donations">Donations</h2>
+    <p>
+        If you donate, you are sent to Stripe's own payment page, which collects your card or bank details and your email
+        address under <a href="https://stripe.com/privacy" rel="noopener">Stripe's privacy policy</a>. This site never
+        sees or stores your card details. It keeps only a record of the gift (the amount, whether it is one-time or
+        monthly, its status, a random reference and the date), with nothing that names you, and Stripe tells it when
+        the payment succeeds. To limit abuse, a one-way hash of your IP address is kept for one hour when you start a
+        donation. Stripe may set its own cookies on its pages. Donation records are kept for my accounts. To cancel a
+        monthly gift, use the link in your Stripe receipt email, or <a href="#contact">contact me</a>.
+    </p>
+
     <h2 id="cloudflare">Cloudflare and server logs</h2>
     <p>
         The site runs behind Cloudflare, which protects it from attacks and delivers pages faster. Cloudflare handles

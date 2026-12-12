@@ -1,0 +1,51 @@
+/* Donate page. Built only on the shared tokens so every theme works. */
+.donate-form {
+    max-width: 28rem;
+    margin-top: 24px;
+}
+
+.donate-form fieldset {
+    border: 0;
+    padding: 0;
+    margin: 0 0 20px;
+}
+
+.donate-form legend {
+    font-weight: 600;
+    margin-bottom: 8px;
+    padding: 0;
+}
+
+.donate-frequency {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+
+.donate-frequency legend {
+    flex-basis: 100%;
+}
+
+.donate-frequency label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+}
+
+.donate-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.donate-presets .btn.is-active {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.donate-note {
+    margin-top: 14px;
+    font-size: 0.9rem;
+}

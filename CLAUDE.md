@@ -50,7 +50,7 @@ with switchable colour themes and site accounts shared by the tier list and quiz
     `templates/error.php`.
   - `helpers.php`: `e()`, `url()`, `asset()`, `csrf_token()`, `csrf_field()`.
 - `modules/<name>/`: one folder per module (`home`, `projects`, `tierlist`, `drone`,
-  `randomizer`, `quiz`, `resume`, `blog`, `account`, `admin`, `analytics`, `theme`). `modules/quiz` has its own
+  `randomizer`, `quiz`, `resume`, `blog`, `account`, `admin`, `analytics`, `donate`, `theme`). `modules/quiz` has its own
   `CLAUDE.md`, `docs/`, `tests/run.php` and `bin/import-course.php` (loads courses from
   `data/seed/`; run after every deploy); `modules/admin` has `tests/run.php`
   and `bin/create-admin.php`; `modules/account` has `tests/run.php`.
@@ -119,6 +119,14 @@ with switchable colour themes and site accounts shared by the tier list and quiz
   `Store::visitorFor()`), posted by the quiz's `.../rating` endpoint after it checks
   the question was served, and shown on the dashboard as "Quiz ratings".
   Tests: `php modules/analytics/tests/run.php`.
+- Donations (`modules/donate`, `/donate`): one-time or monthly gifts through Stripe-hosted Checkout, no
+  SDK and no Stripe script on our pages (`StripeApi` is a small curl client; `STRIPE_SECRET_KEY`,
+  `STRIPE_WEBHOOK_SECRET`, `STRIPE_PUBLISHABLE_KEY` in `.env`). A `donations` row is saved before Stripe is called
+  and Checkout is created with an idempotency key from that row; the page's script gets `{url}` as JSON and
+  navigates there (a form redirect would break the CSP's `form-action 'self'`). `POST /donate/webhook` is in
+  `Core\Security::CSRF_EXEMPT` and authenticates by `Signature`; `Donations::handleEvent()` fetches the object fresh,
+  records the event id and applies it in one transaction, and only a pending donation can change. Setup, going
+  live and the event list: `modules/donate/docs/setup.md`. Tests: `php modules/donate/tests/run.php`.
 - Feedback API (`modules/feedback`): `POST /api/feedback` collects feedback from other
   software, native or web (product, version, message plus optional platform, open modules,
   `custom`, screenshots and logs); `GET /api/feedback/schema` describes it. Each app has its own key
