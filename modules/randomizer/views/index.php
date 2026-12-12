@@ -7,7 +7,7 @@ declare(strict_types=1);
         <label class="clef-picker">Sheet music
             <select id="clef">
                 <option value="bass">Bass clef</option>
-                <option value="treble">Treble clef (B♭ trumpet)</option>
+                <option value="treble">Treble clef</option>
             </select>
         </label>
     </div>
