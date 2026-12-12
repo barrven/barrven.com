@@ -26,13 +26,13 @@ $presets = [5, 10, 25, 50];
         </fieldset>
 
         <fieldset class="field">
-            <legend>Amount (USD)</legend>
+            <legend>Amount (CAD)</legend>
             <div class="donate-presets">
 <?php foreach ($presets as $preset): ?>
                 <button type="button" class="btn btn-secondary" data-preset="<?= e((string) $preset) ?>">$<?= e((string) $preset) ?></button>
 <?php endforeach; ?>
             </div>
-            <label for="donate-amount" class="hint">Or enter your own, from $<?= e((string) $min) ?> to $<?= e(number_format((float) $max)) ?></label>
+            <label for="donate-amount" class="hint">Or enter your own, from $<?= e((string) $min) ?> to $<?= e(number_format((float) $max)) ?> CAD</label>
             <input class="input" type="text" id="donate-amount" name="amount" inputmode="decimal"
                    autocomplete="off" maxlength="8" placeholder="10" value="10" required>
         </fieldset>

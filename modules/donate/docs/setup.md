@@ -6,7 +6,7 @@ card data and loads no Stripe script. The module talks to Stripe's REST API with
 ## Flow
 
 1. The page's script POSTs `{amount, frequency, request_id}` to `POST /donate/checkout`.
-2. `Donations::start()` validates ($1 to $500, USD), saves a `donations` row **first**, then creates a
+2. `Donations::start()` validates ($1 to $500, CAD), saves a `donations` row **first**, then creates a
    Checkout Session (idempotency key `donate-<token>`, built only from the row so a retry resends the
    same request) and returns its URL. The script navigates there. Without JS the form posts and gets a
    page with a "Continue to Stripe" link (the CSP's `form-action 'self'` blocks a redirect from a form).

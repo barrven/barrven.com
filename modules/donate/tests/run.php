@@ -157,7 +157,7 @@ $row = $store->byRequestKey(KEY1);
 $params = $stripe->lastPostParams();
 check('returns the Stripe URL', str_starts_with($url, 'https://checkout.stripe.com/'));
 check('row saved before/with the session id', $row !== null && $row['session_id'] === 'cs_test_1' && $row['status'] === 'pending');
-check('amount and currency sent in cents', $params['line_items'][0]['price_data']['unit_amount'] === '2500' && $params['line_items'][0]['price_data']['currency'] === 'usd');
+check('amount and currency sent in cents', $params['line_items'][0]['price_data']['unit_amount'] === '2500' && $params['line_items'][0]['price_data']['currency'] === 'cad');
 check('hosted ui mode, payment mode', $params['ui_mode'] === 'hosted_page' && $params['mode'] === 'payment' && $params['submit_type'] === 'donate');
 check('Managed Payments is switched off for the session', $params['managed_payments']['enabled'] === 'false');
 check('our token is the Stripe reference', $params['client_reference_id'] === $row['token'] && $params['metadata']['donation_token'] === $row['token']);
@@ -276,11 +276,11 @@ pay($stripe, $row, ['amount_total' => 100]);
 $donations->handleEvent(event('evt_7', 'checkout.session.completed', $row['session_id']), 2000);
 check('a session whose amount differs is rejected', $store->byToken($row['token'])['status'] === 'pending');
 
-$stripe->objects['cs_other'] = ['id' => 'cs_other', 'status' => 'complete', 'payment_status' => 'paid', 'amount_total' => 500, 'currency' => 'usd'];
+$stripe->objects['cs_other'] = ['id' => 'cs_other', 'status' => 'complete', 'payment_status' => 'paid', 'amount_total' => 500, 'currency' => 'cad'];
 $donations->handleEvent(event('evt_8', 'checkout.session.completed', 'cs_other'), 2000);
 check('a session with no reference (not ours) is ignored without error', true);
 
-$stripe->objects['cs_unknown'] = ['id' => 'cs_unknown', 'client_reference_id' => str_repeat('a', 32), 'status' => 'complete', 'payment_status' => 'paid', 'amount_total' => 500, 'currency' => 'usd'];
+$stripe->objects['cs_unknown'] = ['id' => 'cs_unknown', 'client_reference_id' => str_repeat('a', 32), 'status' => 'complete', 'payment_status' => 'paid', 'amount_total' => 500, 'currency' => 'cad'];
 $threw = false;
 try {
     $donations->handleEvent(event('evt_9', 'checkout.session.completed', 'cs_unknown'), 2000);
@@ -292,8 +292,8 @@ check('...and the event was not recorded as processed', (int) $store->db()->quer
 
 // A webhook that arrives before our own save completes (row exists, session id not stored yet)
 [$store, $stripe, $donations] = setup();
-$row = $store->create(str_repeat('b', 32), KEY1, 'payment', 1500, 'usd', 1000);
-$stripe->objects['cs_early'] = ['id' => 'cs_early', 'client_reference_id' => $row['token'], 'status' => 'complete', 'payment_status' => 'paid', 'amount_total' => 1500, 'currency' => 'usd', 'subscription' => null];
+$row = $store->create(str_repeat('b', 32), KEY1, 'payment', 1500, 'cad', 1000);
+$stripe->objects['cs_early'] = ['id' => 'cs_early', 'client_reference_id' => $row['token'], 'status' => 'complete', 'payment_status' => 'paid', 'amount_total' => 1500, 'currency' => 'cad', 'subscription' => null];
 $donations->handleEvent(event('evt_10', 'checkout.session.completed', 'cs_early'), 2000);
 $after = $store->byToken($row['token']);
 check('an early webhook finds the row by reference and attaches the session', $after['status'] === 'completed' && $after['session_id'] === 'cs_early');

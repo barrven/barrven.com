@@ -14,7 +14,7 @@ use Core\Log;
  */
 final class Donations
 {
-    public const CURRENCY = 'usd';
+    public const CURRENCY = 'cad';
     public const MIN_CENTS = 100;
     public const MAX_CENTS = 50_000;
     public const ATTEMPTS_PER_HOUR = 10;
