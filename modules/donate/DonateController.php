@@ -134,7 +134,7 @@ final class DonateController
             'donation' => $donation,
             'returnTo' => self::safeReturn($_SESSION[self::RETURN_KEY] ?? null) ?? '/',
         ], [
-            'title' => 'Thank you',
+            'title' => 'Confirmation',
             'robots' => 'noindex, nofollow',
             'styles' => ['donate/donate.css'],
         ])->withHeader('Cache-Control', 'no-store');

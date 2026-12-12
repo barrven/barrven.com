@@ -11,9 +11,9 @@ $monthly = is_array($donation) && $donation['mode'] === 'subscription';
 ?>
 <section class="donate">
 <?php if ($status === 'completed'): ?>
-    <p class="eyebrow">Thank you</p>
+    <p class="eyebrow">Confirmation</p>
     <h1>Thank you!</h1>
-    <p class="lede">Your <?= $monthly ? 'monthly ' : '' ?>donation of $<?= e(number_format((int) $donation['amount'] / 100, 2)) ?> went through. Stripe is emailing you a receipt.</p>
+    <p class="lede">Your <?= $monthly ? 'monthly ' : '' ?>donation of $<?= e(number_format((int) $donation['amount'] / 100, 2)) ?> went through. <?= str_starts_with((string) getenv('STRIPE_SECRET_KEY'), 'sk_test_') ? '(Test mode: Stripe does not email receipts.)' : 'Stripe is emailing you a receipt.' ?></p>
     <p><a class="btn" href="<?= e(url($returnTo)) ?>">OK</a></p>
 <?php elseif ($status === 'pending'): ?>
     <h1>Almost there</h1>
