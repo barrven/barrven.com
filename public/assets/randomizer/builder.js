@@ -59,6 +59,40 @@ const builderResults = document.getElementById("cb-results");
 const builderNote = document.getElementById("cb-note");
 const builderError = document.getElementById("cb-error");
 const countInput = document.getElementById("cb-count");
+const progressBox = document.getElementById("cb-progress");
+
+// The set on screen and which of its scales are done, kept so a reload doesn't lose it
+const SET_KEY = "scale-randomizer-builder-set";
+let currentSet = [];
+const doneSet = new Set();
+
+function saveSet() {
+  try {
+    localStorage.setItem(SET_KEY, JSON.stringify({ set: currentSet, done: [...doneSet] }));
+  } catch {
+    // Storage unavailable: the set lasts until the page is closed
+  }
+}
+
+function loadSet() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SET_KEY));
+    const ok = saved && Array.isArray(saved.set) && saved.set.every((item) =>
+      lists.keys.includes(item.key) && lists.articulations.includes(item.articulation)
+      && (item.arpeggio === null || lists.arpeggios.includes(item.arpeggio))
+      && (item.form === null || lists.minorForms.includes(item.form)));
+    if (ok && saved.set.length > 0) return { set: saved.set, done: (saved.done || []).filter((i) => Number.isInteger(i) && i < saved.set.length) };
+  } catch {
+    // Unreadable: start without a set
+  }
+  return null;
+}
+
+function updateBuilderProgress() {
+  progressBox.hidden = currentSet.length === 0;
+  document.getElementById("cb-progress-text").textContent = `${doneSet.size} / ${currentSet.length} completed`;
+  document.getElementById("cb-progress-fill").style.width = `${currentSet.length ? (doneSet.size / currentSet.length) * 100 : 0}%`;
+}
 
 // The articulation checkboxes come from the same list the CF Audition tab uses
 const articulationBox = document.getElementById("cb-articulations");
@@ -171,6 +205,7 @@ function renderBuilder(set) {
         <span class="detail articulation"></span>
         <span class="detail arpeggio"></span>
       </div>
+      <div class="actions"><button class="done-toggle" type="button"></button></div>
       <button class="sheet-toggle" type="button">View sheet music</button>`;
     li.querySelector(".key").textContent = key;
     li.querySelector(".minor-form").textContent = form || " ";
@@ -179,12 +214,43 @@ function renderBuilder(set) {
     const arpeggioLine = li.querySelector(".arpeggio");
     if (arpeggio) arpeggioLine.textContent = arpeggio;
     else arpeggioLine.remove();
+    const toggle = li.querySelector(".done-toggle");
+    const showDone = () => {
+      const isDone = doneSet.has(i);
+      li.classList.toggle("done", isDone);
+      toggle.textContent = isDone ? "Done ✓" : "Mark done";
+    };
+    showDone();
+    toggle.addEventListener("click", () => {
+      if (doneSet.has(i)) doneSet.delete(i);
+      else doneSet.add(i);
+      showDone();
+      saveSet();
+      updateBuilderProgress();
+    });
     li.querySelector(".sheet-toggle").addEventListener("click", () => {
       openSheetMusic(li, key, form, articulation, arpeggio);
     });
     builderResults.appendChild(li);
   });
+  updateBuilderProgress();
 }
+
+// A new set starts with nothing done
+function showSet(set, done) {
+  currentSet = set;
+  doneSet.clear();
+  done.forEach((i) => doneSet.add(i));
+  renderBuilder(set);
+  saveSet();
+}
+
+document.getElementById("cb-reset").addEventListener("click", () => {
+  if (!confirm("Clear the done marks on this set?")) return;
+  doneSet.clear();
+  renderBuilder(currentSet);
+  saveSet();
+});
 
 builder.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -196,8 +262,7 @@ builder.addEventListener("submit", (event) => {
 
   saveSettings(s);
   const available = keysFor(s).length;
-  const set = buildSet(s);
-  renderBuilder(set);
+  showSet(buildSet(s), []);
   builderNote.textContent = s.count > available
     ? `Only ${available} keys match these choices, so the set has ${available} scales.`
     : "";
@@ -214,3 +279,6 @@ function syncArpeggioBoxes() {
 builder.querySelectorAll('input[name="arpeggioMode"]').forEach((el) => el.addEventListener("change", syncArpeggioBoxes));
 
 applySettings(loadSettings());
+
+const savedSet = loadSet();
+if (savedSet) showSet(savedSet.set, savedSet.done);

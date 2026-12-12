@@ -76,6 +76,15 @@ declare(strict_types=1);
             <button id="cb-generate" type="submit">Make a set</button>
         </form>
         <p class="builder-note" id="cb-note" aria-live="polite"></p>
+        <div class="progress" id="cb-progress" hidden>
+            <div class="progress-label">
+                <span id="cb-progress-text"></span>
+                <button id="cb-reset" type="button">Reset</button>
+            </div>
+            <div class="progress-track">
+                <div class="progress-fill" id="cb-progress-fill"></div>
+            </div>
+        </div>
         <ul id="cb-results" class="results"></ul>
     </section>
 

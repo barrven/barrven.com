@@ -127,7 +127,8 @@
   transition: width 0.3s ease;
 }
 
-#reset {
+#reset,
+#cb-reset {
   background: none;
   border: none;
   padding: 0;
@@ -137,7 +138,8 @@
   cursor: pointer;
 }
 
-#reset:hover { color: var(--text); }
+#reset:hover,
+#cb-reset:hover { color: var(--text); }
 
 .entry.done {
   border-color: var(--done);
