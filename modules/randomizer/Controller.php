@@ -16,11 +16,12 @@ final class Controller
     {
         return View::page('randomizer', 'index', [], [
             'title' => 'Scale Randomizer: random scales with sheet music',
-            'description' => 'Four scales at a time to play from memory, with suggested articulations, an arpeggio to play with each scale, sheet music, and a progress bar for working through them all.',
+            'description' => 'Random scales to play from memory, with suggested articulations, arpeggios and sheet music. A CF Audition layout of four scales with a progress bar, and a custom layout where you choose the scale types, keys and how many.',
             'styles' => ['randomizer/randomizer.css'],
             'scripts' => [
                 'randomizer/vendor/opensheetmusicdisplay-1.9.0.min.js',
                 'randomizer/randomizer.js',
+                'randomizer/builder.js',
             ],
         ]);
     }

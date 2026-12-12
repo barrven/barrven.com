@@ -6,7 +6,7 @@ use Modules\Randomizer\Controller;
 
 return [
     'title' => 'Scale Randomizer',
-    'description' => 'Provides list of four scales at a time, to play from memory. Includes suggested articulations, and arpeggio to play with the scale. Also shows progress bar for completing all the scales.',
+    'description' => 'Random scales to play from memory, with suggested articulations, arpeggios and sheet music. CF Audition layout (four at a time, with a progress bar) and a custom layout.',
     'nav' => null,  // listed under Projects only
     'url' => '/randomizer',
     'project' => true,

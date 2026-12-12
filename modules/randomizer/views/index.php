@@ -2,27 +2,71 @@
 declare(strict_types=1);
 ?>
 <div class="randomizer">
-    <div class="header-row">
-        <h1>Scale Randomizer</h1>
-        <select id="filter" aria-label="Filter scales">
-            <option value="all">All</option>
-            <option value="major">Major</option>
-            <option value="harmonic minor">Harmonic minor</option>
-            <option value="melodic minor">Melodic minor</option>
-            <option value="problem">Problem</option>
-        </select>
+    <h1>Scale Randomizer</h1>
+
+    <div class="tabs" role="tablist" aria-label="Scale layouts">
+        <button class="tab" id="tab-audition" type="button" role="tab" aria-selected="true" aria-controls="panel-audition">CF Audition</button>
+        <button class="tab" id="tab-custom" type="button" role="tab" aria-selected="false" aria-controls="panel-custom" tabindex="-1">Custom</button>
     </div>
-    <div class="progress">
-        <div class="progress-label">
-            <span id="progress-text"></span>
-            <button id="reset" type="button">Reset</button>
+
+    <section id="panel-audition" role="tabpanel" aria-labelledby="tab-audition">
+        <div class="header-row">
+            <p class="panel-intro">Four scales at a time, each with an articulation and an arpeggio.</p>
+            <select id="filter" aria-label="Filter scales">
+                <option value="all">All</option>
+                <option value="major">Major</option>
+                <option value="harmonic minor">Harmonic minor</option>
+                <option value="melodic minor">Melodic minor</option>
+                <option value="problem">Problem</option>
+            </select>
         </div>
-        <div class="progress-track">
-            <div class="progress-fill" id="progress-fill"></div>
+        <div class="progress">
+            <div class="progress-label">
+                <span id="progress-text"></span>
+                <button id="reset" type="button">Reset</button>
+            </div>
+            <div class="progress-track">
+                <div class="progress-fill" id="progress-fill"></div>
+            </div>
         </div>
-    </div>
-    <ul id="results"></ul>
-    <button id="shuffle" type="button">New set</button>
+        <ul id="results"></ul>
+        <button id="shuffle" type="button">New set</button>
+    </section>
+
+    <section id="panel-custom" role="tabpanel" aria-labelledby="tab-custom" hidden>
+        <p class="panel-intro">Choose what to practise and how many scales you want, then make a set.</p>
+        <form class="builder" id="builder" novalidate>
+            <fieldset>
+                <legend>Scale types</legend>
+                <label><input type="checkbox" name="types" value="major"> Major</label>
+                <label><input type="checkbox" name="types" value="harmonic"> Harmonic minor</label>
+                <label><input type="checkbox" name="types" value="melodic"> Melodic minor</label>
+            </fieldset>
+            <fieldset>
+                <legend>Keys</legend>
+                <label><input type="radio" name="keys" value="all"> All keys</label>
+                <label><input type="radio" name="keys" value="sharps"> Natural and sharp keys</label>
+                <label><input type="radio" name="keys" value="flats"> Natural and flat keys</label>
+            </fieldset>
+            <fieldset id="cb-articulations">
+                <legend>Articulations</legend>
+            </fieldset>
+            <fieldset>
+                <legend>Arpeggios</legend>
+                <label><input type="checkbox" name="arpeggios" value="none"> None</label>
+                <label><input type="checkbox" name="arpeggios" value="Arpeggio"> Arpeggio of the scale</label>
+                <label><input type="checkbox" name="arpeggios" value="Dominant 7th"> Dominant 7th</label>
+                <label><input type="checkbox" name="arpeggios" value="Diminished 7th"> Diminished 7th</label>
+            </fieldset>
+            <label class="count-field">Number of scales
+                <input type="number" id="cb-count" name="count" min="1" max="30" inputmode="numeric">
+            </label>
+            <p class="builder-error" id="cb-error" role="alert" hidden></p>
+            <button id="cb-generate" type="submit">Make a set</button>
+        </form>
+        <p class="builder-note" id="cb-note" aria-live="polite"></p>
+        <ul id="cb-results" class="results"></ul>
+    </section>
 
     <div class="modal-overlay" id="sheet-modal" hidden>
         <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
@@ -35,7 +79,7 @@ declare(strict_types=1);
                     <h3>Scale</h3>
                     <div id="osmd-scale" class="osmd-container"></div>
                 </div>
-                <div class="sheet-section">
+                <div class="sheet-section" id="arpeggio-section">
                     <h3 id="arpeggio-heading">Arpeggio</h3>
                     <div id="osmd-arpeggio" class="osmd-container"></div>
                 </div>

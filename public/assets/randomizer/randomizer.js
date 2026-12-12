@@ -283,6 +283,7 @@ const modalClose = document.getElementById("modal-close");
 const scaleContainer = document.getElementById("osmd-scale");
 const arpeggioContainer = document.getElementById("osmd-arpeggio");
 const arpeggioHeading = document.getElementById("arpeggio-heading");
+const arpeggioSection = document.getElementById("arpeggio-section");
 
 function closeModal() {
   modal.hidden = true;
@@ -324,13 +325,17 @@ function openSheetMusic(li, key, form, articulation, arpeggioType) {
   li.classList.add("expanded");
 
   modalTitle.textContent = form ? `${key} ${form} — ${articulation}` : `${key} — ${articulation}`;
-  arpeggioHeading.textContent = arpeggioType === "Arpeggio"
-    ? arpeggioType
-    : `${arpeggioType} (${slugToDisplayName(arpeggioRootSlug(key, arpeggioType))})`;
+  // The custom layout can leave the arpeggio out; then only the scale is shown
+  arpeggioSection.hidden = !arpeggioType;
+  if (arpeggioType) {
+    arpeggioHeading.textContent = arpeggioType === "Arpeggio"
+      ? arpeggioType
+      : `${arpeggioType} (${slugToDisplayName(arpeggioRootSlug(key, arpeggioType))})`;
+  }
   modal.hidden = false;
 
   renderSheet(scaleContainer, scaleFileName(key, form, articulation));
-  renderSheet(arpeggioContainer, arpeggioFileName(key, arpeggioType));
+  if (arpeggioType) renderSheet(arpeggioContainer, arpeggioFileName(key, arpeggioType));
 }
 
 function render() {
