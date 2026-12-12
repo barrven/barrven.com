@@ -1,7 +1,10 @@
 <?php
 declare(strict_types=1);
 
-/** @var array<string, mixed>|null $donation the row for the ?t= token, or null */
+/**
+ * @var array<string, mixed>|null $donation the row for the ?t= token, or null
+ * @var string $returnTo site-relative path of the page the donor came from
+ */
 
 $status = is_array($donation) ? (string) $donation['status'] : '';
 $monthly = is_array($donation) && $donation['mode'] === 'subscription';
@@ -11,6 +14,7 @@ $monthly = is_array($donation) && $donation['mode'] === 'subscription';
     <p class="eyebrow">Thank you</p>
     <h1>Thank you!</h1>
     <p class="lede">Your <?= $monthly ? 'monthly ' : '' ?>donation of $<?= e(number_format((int) $donation['amount'] / 100, 2)) ?> went through. Stripe is emailing you a receipt.</p>
+    <p><a class="btn" href="<?= e(url($returnTo)) ?>">OK</a></p>
 <?php elseif ($status === 'pending'): ?>
     <h1>Almost there</h1>
     <p class="lede">Stripe hasn't confirmed your payment yet. This can take a moment, or longer for bank payments. Reload this page in a minute.</p>

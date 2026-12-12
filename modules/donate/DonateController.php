@@ -21,8 +21,45 @@ final class DonateController
     /** Largest webhook body accepted (Stripe events are a few KB). */
     private const MAX_WEBHOOK_BYTES = 1_000_000;
 
+    private const RETURN_KEY = 'donate_return';
+
+    /**
+     * Remember the page the donor came from (same-site Referer only, never a
+     * /donate page) so the thank-you page's OK button can take them back.
+     */
+    private static function rememberReturn(): void
+    {
+        $referer = (string) ($_SERVER['HTTP_REFERER'] ?? '');
+        $parts = parse_url($referer);
+        $host = strtolower((string) preg_replace('/:\d+$/', '', (string) ($_SERVER['HTTP_HOST'] ?? '')));
+        if (!is_array($parts) || $host === '' || strtolower((string) ($parts['host'] ?? '')) !== $host) {
+            return;
+        }
+        $path = (string) ($parts['path'] ?? '/');
+        if (str_starts_with($path, '/donate')) {
+            return;
+        }
+        $target = $path . (isset($parts['query']) ? '?' . $parts['query'] : '');
+        if (self::safeReturn($target) !== null) {
+            $_SESSION[self::RETURN_KEY] = $target;
+        }
+    }
+
+    /** A site-relative path or null: never an absolute or protocol-relative URL. */
+    private static function safeReturn(mixed $target): ?string
+    {
+        if (!is_string($target) || $target === '' || $target[0] !== '/' || str_starts_with($target, '//')
+            || str_contains($target, '\\') || preg_match('/[\x00-\x1f\x7f]/', $target) === 1 || strlen($target) > 500) {
+            return null;
+        }
+
+        return $target;
+    }
+
     public function index(): Response
     {
+        self::rememberReturn();
+
         return View::page('donate', 'index', [
             'min' => Donations::MIN_CENTS / 100,
             'max' => Donations::MAX_CENTS / 100,
@@ -93,7 +130,10 @@ final class DonateController
             }
         }
 
-        return View::page('donate', 'thanks', ['donation' => $donation], [
+        return View::page('donate', 'thanks', [
+            'donation' => $donation,
+            'returnTo' => self::safeReturn($_SESSION[self::RETURN_KEY] ?? null) ?? '/',
+        ], [
             'title' => 'Thank you',
             'robots' => 'noindex, nofollow',
             'styles' => ['donate/donate.css'],
