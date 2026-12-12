@@ -8,6 +8,7 @@ use Core\ClientIp;
 use Core\HttpException;
 use Core\Request;
 use Core\Response;
+use Core\Turnstile;
 use Core\View;
 use Modules\Feedback\ApiController;
 use Modules\Feedback\RateLimiter;
@@ -36,7 +37,8 @@ final class Controller
     /**
      * POST /randomizer/feedback: the page's "Send feedback" form. It lands in the same inbox as the feedback API
      * (/admin/feedback) under the product "Scale Randomizer". Same-site only (CSRF-checked), with a hidden
-     * honeypot field and its own rate limits, so no API key is needed in the page.
+     * honeypot field, its own rate limits and the Cloudflare Turnstile check, so no API key is needed in the page.
+     * Every refusal that happens before the Turnstile check says the token is still unused (see feedback.js).
      */
     public function feedback(): Response
     {
@@ -47,17 +49,19 @@ final class Controller
             return Response::json(['ok' => true]);   // a robot filled the hidden field: pretend it worked
         }
 
+        $refuse = static fn (int $status, string $text): HttpException => new HttpException($status, $text, ['captcha' => 'unused']);
+
         $message = $field('message', 5000);
         if ($message === '') {
-            throw new HttpException(422, 'Please write your feedback.');
+            throw $refuse(422, 'Please write your feedback.');
         }
         if (mb_strlen((string) ($data['message'] ?? '')) > 5000) {
-            throw new HttpException(422, 'Feedback can be at most 5000 characters.');
+            throw $refuse(422, 'Feedback can be at most 5000 characters.');
         }
         $type = $field('type', 20);
         $email = $field('email', 200);
         if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
-            throw new HttpException(422, 'That email address does not look right. Leave it empty if you prefer.');
+            throw $refuse(422, 'That email address does not look right. Leave it empty if you prefer.');
         }
         $screen = $field('screen', 40);
         $clef = $field('clef', 10);
@@ -77,8 +81,10 @@ final class Controller
         $ip = ClientIp::resolve($_SERVER);
         $blocked = (new RateLimiter($store->db(), 5, 100, null, 'randomizer'))->attempt($ip);
         if ($blocked !== null) {
-            throw new HttpException(429, 'Too much feedback just now. Please try again later.');
+            throw $refuse(429, 'Too much feedback just now. Please try again later.');
         }
+
+        Turnstile::verify($field('turnstile', 2100), 'randomizer');
 
         $store->add($submission, hash('sha256', $ip));
         (new ApiController())->remind($store);

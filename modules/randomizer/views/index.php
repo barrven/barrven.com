@@ -109,6 +109,7 @@ declare(strict_types=1);
                     <label for="feedbackEmail">Email (optional, only if you want a reply)</label>
                     <input class="input" type="email" id="feedbackEmail" name="email" maxlength="200" autocomplete="email">
                 </div>
+                <div class="field" id="feedbackCaptcha" data-sitekey="<?= e((string) getenv('TURNSTILE_SITE_KEY')) ?>"></div>
                 <div class="contact-hp" aria-hidden="true">
                     <label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
                 </div>
