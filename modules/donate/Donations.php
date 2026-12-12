@@ -176,8 +176,10 @@ final class Donations
     {
         $now ??= time();
         $eventId = (string) ($event['id'] ?? '');
-        $type = (string) ($event['type'] ?? '');
-        $objectId = (string) ($event['data']['object']['id'] ?? '');
+        // A "thin" event (Dashboard payload style "Thin") is named "v1.<type>" and has
+        // no data.object, only related_object.id; the object is fetched fresh anyway.
+        $type = (string) preg_replace('/^v1\./', '', (string) ($event['type'] ?? ''));
+        $objectId = (string) ($event['data']['object']['id'] ?? $event['related_object']['id'] ?? '');
         if ($eventId === '' || $type === '') {
             throw new HttpException(400, 'Malformed event.');
         }

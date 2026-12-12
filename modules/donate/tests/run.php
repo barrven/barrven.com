@@ -339,6 +339,16 @@ pay($stripe, $row);
 $donations->reconcile($row['session_id']);
 check('reconcile (thank-you page) completes from a fresh read', $store->byToken($row['token'])['status'] === 'completed');
 
+// ---- Thin events -------------------------------------------------------------
+echo "Thin events\n";
+[$store, $stripe, $donations] = setup();
+$donations->start(['amount' => '5'], KEY1, 'ip', BASE, 1000);
+$row = $store->byRequestKey(KEY1);
+pay($stripe, $row);
+$thin = ['id' => 'evt_thin', 'type' => 'v1.checkout.session.completed', 'related_object' => ['id' => $row['session_id'], 'type' => 'checkout.session']];
+$donations->handleEvent($thin, 3000);
+check('a thin v1 event completes the donation', $store->byToken($row['token'])['status'] === 'completed');
+
 // ---- Encoding ----------------------------------------------------------------
 echo "Encoding\n";
 check('nested params use bracket keys', StripeApi::encode(['a' => ['b' => [['c' => 'x y']]], 'f' => true]) === 'a%5Bb%5D%5B0%5D%5Bc%5D=x%20y&f=true');
