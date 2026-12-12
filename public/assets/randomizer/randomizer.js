@@ -311,12 +311,17 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && !modal.hidden) closeModal();
 });
 
+// The MusicXML text of each section's current file, so the player can read the notes from it
+const sheetXml = new WeakMap();
+
 async function renderSheet(container, fileName) {
   container.textContent = "Loading…";
+  sheetXml.delete(container);
   try {
     const response = await fetch(`/randomizer/mxml/${encodeURIComponent(fileName)}`);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const xml = await response.text();
+    sheetXml.set(container, xml);
     container.textContent = "";
     const osmd = new opensheetmusicdisplay.OpenSheetMusicDisplay(container, {
       autoResize: true,
@@ -333,23 +338,34 @@ function slugToDisplayName(slug) {
   return slug.replace("-sharp", "♯").replace("-flat", "♭");
 }
 
-function openSheetMusic(li, key, form, articulation, arpeggioType) {
+// Opens the sheet music window for one scale: a title, the scale's file and, optionally, an arpeggio's
+// heading and file. Both files are the bass clef names; the clef choice is applied here.
+function openSheets(li, title, scaleFile, arpeggio) {
   document.querySelectorAll(".entry.expanded").forEach(el => el.classList.remove("expanded"));
   li.classList.add("expanded");
 
-  modalTitle.textContent = (form ? `${key} ${form} — ${articulation}` : `${key} — ${articulation}`)
-    + (currentClef === "treble" ? " (treble clef)" : "");
+  modalTitle.textContent = title + (currentClef === "treble" ? " (treble clef)" : "");
   // The custom layout can leave the arpeggio out; then only the scale is shown
-  arpeggioSection.hidden = !arpeggioType;
-  if (arpeggioType) {
-    arpeggioHeading.textContent = arpeggioType === "Arpeggio"
-      ? arpeggioType
-      : `${arpeggioType} (${slugToDisplayName(arpeggioRootSlug(key, arpeggioType))})`;
-  }
+  arpeggioSection.hidden = !arpeggio;
+  if (arpeggio) arpeggioHeading.textContent = arpeggio.heading;
   modal.hidden = false;
 
-  renderSheet(scaleContainer, withClef(scaleFileName(key, form, articulation)));
-  if (arpeggioType) renderSheet(arpeggioContainer, withClef(arpeggioFileName(key, arpeggioType)));
+  renderSheet(scaleContainer, withClef(scaleFile));
+  if (arpeggio) renderSheet(arpeggioContainer, withClef(arpeggio.file));
+}
+
+function openSheetMusic(li, key, form, articulation, arpeggioType) {
+  openSheets(
+    li,
+    form ? `${key} ${form} — ${articulation}` : `${key} — ${articulation}`,
+    scaleFileName(key, form, articulation),
+    arpeggioType && {
+      heading: arpeggioType === "Arpeggio"
+        ? arpeggioType
+        : `${arpeggioType} (${slugToDisplayName(arpeggioRootSlug(key, arpeggioType))})`,
+      file: arpeggioFileName(key, arpeggioType),
+    },
+  );
 }
 
 function render() {

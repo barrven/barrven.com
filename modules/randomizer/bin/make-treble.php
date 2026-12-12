@@ -32,7 +32,8 @@ $dir = dirname(__DIR__) . '/data/mxml';
 $check = in_array('--check', $argv, true);
 
 $files = glob($dir . '/*.musicxml') ?: [];
-$files = array_values(array_filter($files, static fn (string $f): bool => !str_ends_with($f, '-treble.musicxml')));
+// The jazz files come from make-jazz.php, which writes their treble copies itself
+$files = array_values(array_filter($files, static fn (string $f): bool => !str_ends_with($f, '-treble.musicxml') && !str_starts_with(basename($f), 'jazz-')));
 sort($files);
 
 $bad = 0;

@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 ?>
-<div class="randomizer">
+<div class="randomizer" data-jazz="<?= e($jazz) ?>">
     <div class="title-row">
         <h1>Scale Randomizer</h1>
         <label class="clef-picker">Sheet music
@@ -49,6 +49,10 @@ declare(strict_types=1);
                 <label><input type="checkbox" name="types" value="major"> Major</label>
                 <label><input type="checkbox" name="types" value="harmonic"> Harmonic minor</label>
                 <label><input type="checkbox" name="types" value="melodic"> Melodic minor</label>
+            </fieldset>
+            <fieldset id="cb-jazz">
+                <legend>Jazz scales (one octave, up and down)</legend>
+                <button type="button" class="link-btn" id="cb-jazz-all">Select all</button>
             </fieldset>
             <fieldset>
                 <legend>Keys</legend>
@@ -136,12 +140,23 @@ declare(strict_types=1);
                 <button class="modal-close" id="modal-close" type="button" aria-label="Close">&times;</button>
             </div>
             <div class="modal-body">
+                <div class="player-bar">
+                    <label for="tempo">Tempo</label>
+                    <input type="range" id="tempo" min="40" max="208" step="4" value="80">
+                    <output for="tempo" id="tempo-out">80</output><span class="player-unit">BPM</span>
+                </div>
                 <div class="sheet-section">
-                    <h3>Scale</h3>
+                    <div class="sheet-heading">
+                        <h3>Scale</h3>
+                        <button type="button" class="play-btn" data-play="osmd-scale">&#9654; Play</button>
+                    </div>
                     <div id="osmd-scale" class="osmd-container"></div>
                 </div>
                 <div class="sheet-section" id="arpeggio-section">
-                    <h3 id="arpeggio-heading">Arpeggio</h3>
+                    <div class="sheet-heading">
+                        <h3 id="arpeggio-heading">Arpeggio</h3>
+                        <button type="button" class="play-btn" data-play="osmd-arpeggio">&#9654; Play</button>
+                    </div>
                     <div id="osmd-arpeggio" class="osmd-container"></div>
                 </div>
             </div>

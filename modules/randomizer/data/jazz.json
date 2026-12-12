@@ -1,0 +1,1112 @@
+{
+    "types": [
+        {
+            "id": "dorian",
+            "label": "Dorian",
+            "chord": {
+                "label": "Minor 7th",
+                "symbol": "m7"
+            },
+            "roots": [
+                {
+                    "pc": 0,
+                    "name": "C",
+                    "slug": "C"
+                },
+                {
+                    "pc": 1,
+                    "name": "C♯",
+                    "slug": "C-sharp"
+                },
+                {
+                    "pc": 2,
+                    "name": "D",
+                    "slug": "D"
+                },
+                {
+                    "pc": 3,
+                    "name": "E♭",
+                    "slug": "E-flat"
+                },
+                {
+                    "pc": 4,
+                    "name": "E",
+                    "slug": "E"
+                },
+                {
+                    "pc": 5,
+                    "name": "F",
+                    "slug": "F"
+                },
+                {
+                    "pc": 6,
+                    "name": "F♯",
+                    "slug": "F-sharp"
+                },
+                {
+                    "pc": 7,
+                    "name": "G",
+                    "slug": "G"
+                },
+                {
+                    "pc": 8,
+                    "name": "G♯",
+                    "slug": "G-sharp"
+                },
+                {
+                    "pc": 9,
+                    "name": "A",
+                    "slug": "A"
+                },
+                {
+                    "pc": 10,
+                    "name": "B♭",
+                    "slug": "B-flat"
+                },
+                {
+                    "pc": 11,
+                    "name": "B",
+                    "slug": "B"
+                }
+            ]
+        },
+        {
+            "id": "phrygian",
+            "label": "Phrygian",
+            "chord": {
+                "label": "Minor 7th",
+                "symbol": "m7"
+            },
+            "roots": [
+                {
+                    "pc": 0,
+                    "name": "C",
+                    "slug": "C"
+                },
+                {
+                    "pc": 1,
+                    "name": "C♯",
+                    "slug": "C-sharp"
+                },
+                {
+                    "pc": 2,
+                    "name": "D",
+                    "slug": "D"
+                },
+                {
+                    "pc": 3,
+                    "name": "D♯",
+                    "slug": "D-sharp"
+                },
+                {
+                    "pc": 4,
+                    "name": "E",
+                    "slug": "E"
+                },
+                {
+                    "pc": 5,
+                    "name": "F",
+                    "slug": "F"
+                },
+                {
+                    "pc": 6,
+                    "name": "F♯",
+                    "slug": "F-sharp"
+                },
+                {
+                    "pc": 7,
+                    "name": "G",
+                    "slug": "G"
+                },
+                {
+                    "pc": 8,
+                    "name": "G♯",
+                    "slug": "G-sharp"
+                },
+                {
+                    "pc": 9,
+                    "name": "A",
+                    "slug": "A"
+                },
+                {
+                    "pc": 10,
+                    "name": "A♯",
+                    "slug": "A-sharp"
+                },
+                {
+                    "pc": 11,
+                    "name": "B",
+                    "slug": "B"
+                }
+            ]
+        },
+        {
+            "id": "lydian",
+            "label": "Lydian",
+            "chord": {
+                "label": "Major 7th",
+                "symbol": "maj7"
+            },
+            "roots": [
+                {
+                    "pc": 0,
+                    "name": "C",
+                    "slug": "C"
+                },
+                {
+                    "pc": 1,
+                    "name": "D♭",
+                    "slug": "D-flat"
+                },
+                {
+                    "pc": 2,
+                    "name": "D",
+                    "slug": "D"
+                },
+                {
+                    "pc": 3,
+                    "name": "E♭",
+                    "slug": "E-flat"
+                },
+                {
+                    "pc": 4,
+                    "name": "E",
+                    "slug": "E"
+                },
+                {
+                    "pc": 5,
+                    "name": "F",
+                    "slug": "F"
+                },
+                {
+                    "pc": 6,
+                    "name": "G♭",
+                    "slug": "G-flat"
+                },
+                {
+                    "pc": 7,
+                    "name": "G",
+                    "slug": "G"
+                },
+                {
+                    "pc": 8,
+                    "name": "A♭",
+                    "slug": "A-flat"
+                },
+                {
+                    "pc": 9,
+                    "name": "A",
+                    "slug": "A"
+                },
+                {
+                    "pc": 10,
+                    "name": "B♭",
+                    "slug": "B-flat"
+                },
+                {
+                    "pc": 11,
+                    "name": "B",
+                    "slug": "B"
+                }
+            ]
+        },
+        {
+            "id": "mixolydian",
+            "label": "Mixolydian",
+            "chord": {
+                "label": "Dominant 7th",
+                "symbol": "7"
+            },
+            "roots": [
+                {
+                    "pc": 0,
+                    "name": "C",
+                    "slug": "C"
+                },
+                {
+                    "pc": 1,
+                    "name": "C♯",
+                    "slug": "C-sharp"
+                },
+                {
+                    "pc": 2,
+                    "name": "D",
+                    "slug": "D"
+                },
+                {
+                    "pc": 3,
+                    "name": "E♭",
+                    "slug": "E-flat"
+                },
+                {
+                    "pc": 4,
+                    "name": "E",
+                    "slug": "E"
+                },
+                {
+                    "pc": 5,
+                    "name": "F",
+                    "slug": "F"
+                },
+                {
+                    "pc": 6,
+                    "name": "F♯",
+                    "slug": "F-sharp"
+                },
+                {
+                    "pc": 7,
+                    "name": "G",
+                    "slug": "G"
+                },
+                {
+                    "pc": 8,
+                    "name": "A♭",
+                    "slug": "A-flat"
+                },
+                {
+                    "pc": 9,
+                    "name": "A",
+                    "slug": "A"
+                },
+                {
+                    "pc": 10,
+                    "name": "B♭",
+                    "slug": "B-flat"
+                },
+                {
+                    "pc": 11,
+                    "name": "B",
+                    "slug": "B"
+                }
+            ]
+        },
+        {
+            "id": "aeolian",
+            "label": "Aeolian (natural minor)",
+            "chord": {
+                "label": "Minor 7th",
+                "symbol": "m7"
+            },
+            "roots": [
+                {
+                    "pc": 0,
+                    "name": "C",
+                    "slug": "C"
+                },
+                {
+                    "pc": 1,
+                    "name": "C♯",
+                    "slug": "C-sharp"
+                },
+                {
+                    "pc": 2,
+                    "name": "D",
+                    "slug": "D"
+                },
+                {
+                    "pc": 3,
+                    "name": "D♯",
+                    "slug": "D-sharp"
+                },
+                {
+                    "pc": 4,
+                    "name": "E",
+                    "slug": "E"
+                },
+                {
+                    "pc": 5,
+                    "name": "F",
+                    "slug": "F"
+                },
+                {
+                    "pc": 6,
+                    "name": "F♯",
+                    "slug": "F-sharp"
+                },
+                {
+                    "pc": 7,
+                    "name": "G",
+                    "slug": "G"
+                },
+                {
+                    "pc": 8,
+                    "name": "G♯",
+                    "slug": "G-sharp"
+                },
+                {
+                    "pc": 9,
+                    "name": "A",
+                    "slug": "A"
+                },
+                {
+                    "pc": 10,
+                    "name": "B♭",
+                    "slug": "B-flat"
+                },
+                {
+                    "pc": 11,
+                    "name": "B",
+                    "slug": "B"
+                }
+            ]
+        },
+        {
+            "id": "locrian",
+            "label": "Locrian",
+            "chord": {
+                "label": "Half-diminished 7th",
+                "symbol": "m7b5"
+            },
+            "roots": [
+                {
+                    "pc": 0,
+                    "name": "C",
+                    "slug": "C"
+                },
+                {
+                    "pc": 1,
+                    "name": "C♯",
+                    "slug": "C-sharp"
+                },
+                {
+                    "pc": 2,
+                    "name": "D",
+                    "slug": "D"
+                },
+                {
+                    "pc": 3,
+                    "name": "D♯",
+                    "slug": "D-sharp"
+                },
+                {
+                    "pc": 4,
+                    "name": "E",
+                    "slug": "E"
+                },
+                {
+                    "pc": 5,
+                    "name": "F",
+                    "slug": "F"
+                },
+                {
+                    "pc": 6,
+                    "name": "F♯",
+                    "slug": "F-sharp"
+                },
+                {
+                    "pc": 7,
+                    "name": "G",
+                    "slug": "G"
+                },
+                {
+                    "pc": 8,
+                    "name": "G♯",
+                    "slug": "G-sharp"
+                },
+                {
+                    "pc": 9,
+                    "name": "A",
+                    "slug": "A"
+                },
+                {
+                    "pc": 10,
+                    "name": "A♯",
+                    "slug": "A-sharp"
+                },
+                {
+                    "pc": 11,
+                    "name": "B",
+                    "slug": "B"
+                }
+            ]
+        },
+        {
+            "id": "lydian-dominant",
+            "label": "Lydian dominant",
+            "chord": {
+                "label": "Dominant 7th",
+                "symbol": "7"
+            },
+            "roots": [
+                {
+                    "pc": 0,
+                    "name": "C",
+                    "slug": "C"
+                },
+                {
+                    "pc": 1,
+                    "name": "D♭",
+                    "slug": "D-flat"
+                },
+                {
+                    "pc": 2,
+                    "name": "D",
+                    "slug": "D"
+                },
+                {
+                    "pc": 3,
+                    "name": "E♭",
+                    "slug": "E-flat"
+                },
+                {
+                    "pc": 4,
+                    "name": "E",
+                    "slug": "E"
+                },
+                {
+                    "pc": 5,
+                    "name": "F",
+                    "slug": "F"
+                },
+                {
+                    "pc": 6,
+                    "name": "F♯",
+                    "slug": "F-sharp"
+                },
+                {
+                    "pc": 7,
+                    "name": "G",
+                    "slug": "G"
+                },
+                {
+                    "pc": 8,
+                    "name": "A♭",
+                    "slug": "A-flat"
+                },
+                {
+                    "pc": 9,
+                    "name": "A",
+                    "slug": "A"
+                },
+                {
+                    "pc": 10,
+                    "name": "B♭",
+                    "slug": "B-flat"
+                },
+                {
+                    "pc": 11,
+                    "name": "B",
+                    "slug": "B"
+                }
+            ]
+        },
+        {
+            "id": "altered",
+            "label": "Altered",
+            "chord": null,
+            "roots": [
+                {
+                    "pc": 0,
+                    "name": "C",
+                    "slug": "C"
+                },
+                {
+                    "pc": 1,
+                    "name": "C♯",
+                    "slug": "C-sharp"
+                },
+                {
+                    "pc": 2,
+                    "name": "D",
+                    "slug": "D"
+                },
+                {
+                    "pc": 3,
+                    "name": "D♯",
+                    "slug": "D-sharp"
+                },
+                {
+                    "pc": 4,
+                    "name": "E",
+                    "slug": "E"
+                },
+                {
+                    "pc": 5,
+                    "name": "F",
+                    "slug": "F"
+                },
+                {
+                    "pc": 6,
+                    "name": "F♯",
+                    "slug": "F-sharp"
+                },
+                {
+                    "pc": 7,
+                    "name": "G",
+                    "slug": "G"
+                },
+                {
+                    "pc": 8,
+                    "name": "G♯",
+                    "slug": "G-sharp"
+                },
+                {
+                    "pc": 9,
+                    "name": "A",
+                    "slug": "A"
+                },
+                {
+                    "pc": 10,
+                    "name": "B♭",
+                    "slug": "B-flat"
+                },
+                {
+                    "pc": 11,
+                    "name": "B",
+                    "slug": "B"
+                }
+            ]
+        },
+        {
+            "id": "whole-tone",
+            "label": "Whole tone",
+            "chord": {
+                "label": "Augmented 7th",
+                "symbol": "7#5"
+            },
+            "roots": [
+                {
+                    "pc": 0,
+                    "name": "C",
+                    "slug": "C"
+                },
+                {
+                    "pc": 1,
+                    "name": "D♭",
+                    "slug": "D-flat"
+                },
+                {
+                    "pc": 2,
+                    "name": "D",
+                    "slug": "D"
+                },
+                {
+                    "pc": 3,
+                    "name": "E♭",
+                    "slug": "E-flat"
+                },
+                {
+                    "pc": 4,
+                    "name": "E",
+                    "slug": "E"
+                },
+                {
+                    "pc": 5,
+                    "name": "F",
+                    "slug": "F"
+                },
+                {
+                    "pc": 6,
+                    "name": "G♭",
+                    "slug": "G-flat"
+                },
+                {
+                    "pc": 7,
+                    "name": "G",
+                    "slug": "G"
+                },
+                {
+                    "pc": 8,
+                    "name": "A♭",
+                    "slug": "A-flat"
+                },
+                {
+                    "pc": 9,
+                    "name": "A",
+                    "slug": "A"
+                },
+                {
+                    "pc": 10,
+                    "name": "B♭",
+                    "slug": "B-flat"
+                },
+                {
+                    "pc": 11,
+                    "name": "B",
+                    "slug": "B"
+                }
+            ]
+        },
+        {
+            "id": "diminished-half-whole",
+            "label": "Diminished (half-whole)",
+            "chord": {
+                "label": "Dominant 7th",
+                "symbol": "7"
+            },
+            "roots": [
+                {
+                    "pc": 0,
+                    "name": "C",
+                    "slug": "C"
+                },
+                {
+                    "pc": 1,
+                    "name": "C♯",
+                    "slug": "C-sharp"
+                },
+                {
+                    "pc": 2,
+                    "name": "D",
+                    "slug": "D"
+                },
+                {
+                    "pc": 3,
+                    "name": "E♭",
+                    "slug": "E-flat"
+                },
+                {
+                    "pc": 4,
+                    "name": "E",
+                    "slug": "E"
+                },
+                {
+                    "pc": 5,
+                    "name": "F",
+                    "slug": "F"
+                },
+                {
+                    "pc": 6,
+                    "name": "F♯",
+                    "slug": "F-sharp"
+                },
+                {
+                    "pc": 7,
+                    "name": "G",
+                    "slug": "G"
+                },
+                {
+                    "pc": 8,
+                    "name": "A♭",
+                    "slug": "A-flat"
+                },
+                {
+                    "pc": 9,
+                    "name": "A",
+                    "slug": "A"
+                },
+                {
+                    "pc": 10,
+                    "name": "B♭",
+                    "slug": "B-flat"
+                },
+                {
+                    "pc": 11,
+                    "name": "B",
+                    "slug": "B"
+                }
+            ]
+        },
+        {
+            "id": "diminished-whole-half",
+            "label": "Diminished (whole-half)",
+            "chord": {
+                "label": "Diminished 7th",
+                "symbol": "dim7"
+            },
+            "roots": [
+                {
+                    "pc": 0,
+                    "name": "C",
+                    "slug": "C"
+                },
+                {
+                    "pc": 1,
+                    "name": "C♯",
+                    "slug": "C-sharp"
+                },
+                {
+                    "pc": 2,
+                    "name": "D",
+                    "slug": "D"
+                },
+                {
+                    "pc": 3,
+                    "name": "E♭",
+                    "slug": "E-flat"
+                },
+                {
+                    "pc": 4,
+                    "name": "E",
+                    "slug": "E"
+                },
+                {
+                    "pc": 5,
+                    "name": "F",
+                    "slug": "F"
+                },
+                {
+                    "pc": 6,
+                    "name": "F♯",
+                    "slug": "F-sharp"
+                },
+                {
+                    "pc": 7,
+                    "name": "G",
+                    "slug": "G"
+                },
+                {
+                    "pc": 8,
+                    "name": "G♯",
+                    "slug": "G-sharp"
+                },
+                {
+                    "pc": 9,
+                    "name": "A",
+                    "slug": "A"
+                },
+                {
+                    "pc": 10,
+                    "name": "B♭",
+                    "slug": "B-flat"
+                },
+                {
+                    "pc": 11,
+                    "name": "B",
+                    "slug": "B"
+                }
+            ]
+        },
+        {
+            "id": "bebop-dominant",
+            "label": "Bebop dominant",
+            "chord": {
+                "label": "Dominant 7th",
+                "symbol": "7"
+            },
+            "roots": [
+                {
+                    "pc": 0,
+                    "name": "C",
+                    "slug": "C"
+                },
+                {
+                    "pc": 1,
+                    "name": "D♭",
+                    "slug": "D-flat"
+                },
+                {
+                    "pc": 2,
+                    "name": "D",
+                    "slug": "D"
+                },
+                {
+                    "pc": 3,
+                    "name": "E♭",
+                    "slug": "E-flat"
+                },
+                {
+                    "pc": 4,
+                    "name": "E",
+                    "slug": "E"
+                },
+                {
+                    "pc": 5,
+                    "name": "F",
+                    "slug": "F"
+                },
+                {
+                    "pc": 6,
+                    "name": "F♯",
+                    "slug": "F-sharp"
+                },
+                {
+                    "pc": 7,
+                    "name": "G",
+                    "slug": "G"
+                },
+                {
+                    "pc": 8,
+                    "name": "A♭",
+                    "slug": "A-flat"
+                },
+                {
+                    "pc": 9,
+                    "name": "A",
+                    "slug": "A"
+                },
+                {
+                    "pc": 10,
+                    "name": "B♭",
+                    "slug": "B-flat"
+                },
+                {
+                    "pc": 11,
+                    "name": "B",
+                    "slug": "B"
+                }
+            ]
+        },
+        {
+            "id": "bebop-major",
+            "label": "Bebop major",
+            "chord": {
+                "label": "Major 7th",
+                "symbol": "maj7"
+            },
+            "roots": [
+                {
+                    "pc": 0,
+                    "name": "C",
+                    "slug": "C"
+                },
+                {
+                    "pc": 1,
+                    "name": "C♯",
+                    "slug": "C-sharp"
+                },
+                {
+                    "pc": 2,
+                    "name": "D",
+                    "slug": "D"
+                },
+                {
+                    "pc": 3,
+                    "name": "E♭",
+                    "slug": "E-flat"
+                },
+                {
+                    "pc": 4,
+                    "name": "E",
+                    "slug": "E"
+                },
+                {
+                    "pc": 5,
+                    "name": "F",
+                    "slug": "F"
+                },
+                {
+                    "pc": 6,
+                    "name": "F♯",
+                    "slug": "F-sharp"
+                },
+                {
+                    "pc": 7,
+                    "name": "G",
+                    "slug": "G"
+                },
+                {
+                    "pc": 8,
+                    "name": "A♭",
+                    "slug": "A-flat"
+                },
+                {
+                    "pc": 9,
+                    "name": "A",
+                    "slug": "A"
+                },
+                {
+                    "pc": 10,
+                    "name": "B♭",
+                    "slug": "B-flat"
+                },
+                {
+                    "pc": 11,
+                    "name": "B",
+                    "slug": "B"
+                }
+            ]
+        },
+        {
+            "id": "blues",
+            "label": "Blues",
+            "chord": null,
+            "roots": [
+                {
+                    "pc": 0,
+                    "name": "C",
+                    "slug": "C"
+                },
+                {
+                    "pc": 1,
+                    "name": "C♯",
+                    "slug": "C-sharp"
+                },
+                {
+                    "pc": 2,
+                    "name": "D",
+                    "slug": "D"
+                },
+                {
+                    "pc": 3,
+                    "name": "D♯",
+                    "slug": "D-sharp"
+                },
+                {
+                    "pc": 4,
+                    "name": "E",
+                    "slug": "E"
+                },
+                {
+                    "pc": 5,
+                    "name": "F",
+                    "slug": "F"
+                },
+                {
+                    "pc": 6,
+                    "name": "F♯",
+                    "slug": "F-sharp"
+                },
+                {
+                    "pc": 7,
+                    "name": "G",
+                    "slug": "G"
+                },
+                {
+                    "pc": 8,
+                    "name": "G♯",
+                    "slug": "G-sharp"
+                },
+                {
+                    "pc": 9,
+                    "name": "A",
+                    "slug": "A"
+                },
+                {
+                    "pc": 10,
+                    "name": "B♭",
+                    "slug": "B-flat"
+                },
+                {
+                    "pc": 11,
+                    "name": "B",
+                    "slug": "B"
+                }
+            ]
+        },
+        {
+            "id": "minor-pentatonic",
+            "label": "Minor pentatonic",
+            "chord": null,
+            "roots": [
+                {
+                    "pc": 0,
+                    "name": "C",
+                    "slug": "C"
+                },
+                {
+                    "pc": 1,
+                    "name": "C♯",
+                    "slug": "C-sharp"
+                },
+                {
+                    "pc": 2,
+                    "name": "D",
+                    "slug": "D"
+                },
+                {
+                    "pc": 3,
+                    "name": "D♯",
+                    "slug": "D-sharp"
+                },
+                {
+                    "pc": 4,
+                    "name": "E",
+                    "slug": "E"
+                },
+                {
+                    "pc": 5,
+                    "name": "F",
+                    "slug": "F"
+                },
+                {
+                    "pc": 6,
+                    "name": "F♯",
+                    "slug": "F-sharp"
+                },
+                {
+                    "pc": 7,
+                    "name": "G",
+                    "slug": "G"
+                },
+                {
+                    "pc": 8,
+                    "name": "G♯",
+                    "slug": "G-sharp"
+                },
+                {
+                    "pc": 9,
+                    "name": "A",
+                    "slug": "A"
+                },
+                {
+                    "pc": 10,
+                    "name": "B♭",
+                    "slug": "B-flat"
+                },
+                {
+                    "pc": 11,
+                    "name": "B",
+                    "slug": "B"
+                }
+            ]
+        },
+        {
+            "id": "major-pentatonic",
+            "label": "Major pentatonic",
+            "chord": null,
+            "roots": [
+                {
+                    "pc": 0,
+                    "name": "C",
+                    "slug": "C"
+                },
+                {
+                    "pc": 1,
+                    "name": "D♭",
+                    "slug": "D-flat"
+                },
+                {
+                    "pc": 2,
+                    "name": "D",
+                    "slug": "D"
+                },
+                {
+                    "pc": 3,
+                    "name": "E♭",
+                    "slug": "E-flat"
+                },
+                {
+                    "pc": 4,
+                    "name": "E",
+                    "slug": "E"
+                },
+                {
+                    "pc": 5,
+                    "name": "F",
+                    "slug": "F"
+                },
+                {
+                    "pc": 6,
+                    "name": "F♯",
+                    "slug": "F-sharp"
+                },
+                {
+                    "pc": 7,
+                    "name": "G",
+                    "slug": "G"
+                },
+                {
+                    "pc": 8,
+                    "name": "A♭",
+                    "slug": "A-flat"
+                },
+                {
+                    "pc": 9,
+                    "name": "A",
+                    "slug": "A"
+                },
+                {
+                    "pc": 10,
+                    "name": "B♭",
+                    "slug": "B-flat"
+                },
+                {
+                    "pc": 11,
+                    "name": "B",
+                    "slug": "B"
+                }
+            ]
+        }
+    ]
+}

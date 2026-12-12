@@ -54,6 +54,16 @@ const DEFAULTS = {
   count: 6,
 };
 
+// The jazz scale types and the way each root is spelled, written by bin/make-jazz.php
+const JAZZ = (() => {
+  try {
+    return JSON.parse(document.querySelector(".randomizer").dataset.jazz).types || [];
+  } catch {
+    return [];
+  }
+})();
+const jazzType = (id) => JAZZ.find((t) => t.id === id);
+
 const builder = document.getElementById("builder");
 const builderResults = document.getElementById("cb-results");
 const builderNote = document.getElementById("cb-note");
@@ -77,10 +87,11 @@ function saveSet() {
 function loadSet() {
   try {
     const saved = JSON.parse(localStorage.getItem(SET_KEY));
-    const ok = saved && Array.isArray(saved.set) && saved.set.every((item) =>
-      lists.keys.includes(item.key) && lists.articulations.includes(item.articulation)
-      && (item.arpeggio === null || lists.arpeggios.includes(item.arpeggio))
-      && (item.form === null || lists.minorForms.includes(item.form)));
+    const ok = saved && Array.isArray(saved.set) && saved.set.every((item) => (item.jazz
+      ? jazzType(item.jazz)?.roots.some((r) => r.slug === item.root) && typeof item.arpeggio === "boolean"
+      : lists.keys.includes(item.key) && lists.articulations.includes(item.articulation)
+        && (item.arpeggio === null || lists.arpeggios.includes(item.arpeggio))
+        && (item.form === null || lists.minorForms.includes(item.form))));
     if (ok && saved.set.length > 0) return { set: saved.set, done: (saved.done || []).filter((i) => Number.isInteger(i) && i < saved.set.length) };
   } catch {
     // Unreadable: start without a set
@@ -93,6 +104,35 @@ function updateBuilderProgress() {
   document.getElementById("cb-progress-text").textContent = `${doneSet.size} / ${currentSet.length} completed`;
   document.getElementById("cb-progress-fill").style.width = `${currentSet.length ? (doneSet.size / currentSet.length) * 100 : 0}%`;
 }
+
+// The jazz scale checkboxes, after the heading and the select-all button
+const jazzBox = document.getElementById("cb-jazz");
+JAZZ.forEach((type) => {
+  const label = document.createElement("label");
+  const box = document.createElement("input");
+  box.type = "checkbox";
+  box.name = "types";
+  box.value = `jazz:${type.id}`;
+  label.append(box, ` ${type.label}`);
+  jazzBox.appendChild(label);
+});
+if (JAZZ.length === 0) jazzBox.hidden = true;
+
+// The button says what it will do next: select all, or (when all are ticked) select none
+function syncJazzButton() {
+  const boxes = [...jazzBox.querySelectorAll('input[type="checkbox"]')];
+  document.getElementById("cb-jazz-all").textContent = boxes.length > 0 && boxes.every((b) => b.checked) ? "Select none" : "Select all";
+}
+
+document.getElementById("cb-jazz-all").addEventListener("click", () => {
+  const boxes = [...jazzBox.querySelectorAll('input[type="checkbox"]')];
+  const all = boxes.every((b) => b.checked);
+  boxes.forEach((b) => {
+    b.checked = !all;
+  });
+  syncJazzButton();
+});
+jazzBox.addEventListener("change", syncJazzButton);
 
 // The articulation checkboxes come from the same list the CF Audition tab uses
 const articulationBox = document.getElementById("cb-articulations");
@@ -129,6 +169,7 @@ function applySettings(s) {
     el.checked = el.value === (el.name === "keys" ? s.keys : s.arpeggioMode);
   });
   syncArpeggioBoxes();
+  syncJazzButton();
   countInput.value = s.count;
 }
 
@@ -170,9 +211,26 @@ function keysFor(s) {
   });
 }
 
+// The jazz scales that match the key choice: each selected type on each root (spelled the plainest way)
+function jazzPool(s) {
+  const pool = [];
+  s.types.filter((t) => t.startsWith("jazz:")).forEach((t) => {
+    const type = jazzType(t.slice(5));
+    if (!type) return;
+    type.roots.forEach((root) => {
+      if (s.keys === "sharps" && root.name.includes("♭")) return;
+      if (s.keys === "flats" && root.name.includes("♯")) return;
+      pool.push({ jazz: type.id, root: root.slug });
+    });
+  });
+  return pool;
+}
+
+const usesStandard = (s) => s.types.some((t) => !t.startsWith("jazz:"));
+
 function problemWith(s) {
   if (s.types.length === 0) return "Choose at least one scale type.";
-  if (s.articulations.length === 0) return "Choose at least one articulation.";
+  if (usesStandard(s) && s.articulations.length === 0) return "Choose at least one articulation.";
   if (s.arpeggioMode === "some" && s.arpeggios.length === 0) return "Choose at least one arpeggio, or pick No arpeggios.";
   if (!Number.isInteger(s.count) || s.count < 1 || s.count > MAX_SCALES) {
     return `Number of scales must be between 1 and ${MAX_SCALES}.`;
@@ -180,21 +238,52 @@ function problemWith(s) {
   return "";
 }
 
+// Every scale that could be in the set: a key (with a minor form chosen when it is made) or a jazz scale on a root
+function pool(s) {
+  return [...keysFor(s).map((key) => ({ key })), ...jazzPool(s)];
+}
+
 function buildSet(s) {
-  const minorForms = s.types.filter((t) => t !== "major").map((t) => (t === "harmonic" ? "Harmonic" : "Melodic"));
-  return sample(keysFor(s), s.count).map((key) => ({
-    key,
-    form: key.endsWith("minor") ? pick(minorForms) : null,
-    articulation: pick(s.articulations),
-    arpeggio: null,
-  })).map((item) => {
-    return { ...item, arpeggio: s.arpeggioMode === "none" ? null : pick(s.arpeggios) };
+  const minorForms = s.types.filter((t) => t === "harmonic" || t === "melodic").map((t) => (t === "harmonic" ? "Harmonic" : "Melodic"));
+  return sample(pool(s), s.count).map((entry) => {
+    if (entry.jazz) {
+      // A jazz scale's arpeggio is the 7th chord it is built on (not every scale has one)
+      const chord = jazzType(entry.jazz).chord !== null && s.arpeggioMode === "some" && s.arpeggios.includes("Arpeggio");
+      return { jazz: entry.jazz, root: entry.root, arpeggio: chord };
+    }
+    return {
+      key: entry.key,
+      form: entry.key.endsWith("minor") ? pick(minorForms) : null,
+      articulation: pick(s.articulations),
+      arpeggio: s.arpeggioMode === "none" ? null : pick(s.arpeggios),
+    };
   });
 }
 
 function renderBuilder(set) {
   builderResults.innerHTML = "";
-  set.forEach(({ key, form, articulation, arpeggio }, i) => {
+  set.forEach((item, i) => {
+    // What the card shows and what its sheet music window opens
+    let key;
+    let form;
+    let articulation;
+    let arpeggio;
+    let open;
+    if (item.jazz) {
+      const type = jazzType(item.jazz);
+      const root = type.roots.find((r) => r.slug === item.root);
+      key = `${root.name} ${type.label}`;
+      form = "Jazz scale";
+      articulation = "One octave, up and down";
+      arpeggio = item.arpeggio ? `${type.chord.label} arpeggio` : null;
+      open = (li) => openSheets(li, key, `jazz-${type.id}-${root.slug}.musicxml`, arpeggio && {
+        heading: `${arpeggio} (${root.name})`,
+        file: `jazz-${type.id}-${root.slug}-chord.musicxml`,
+      });
+    } else {
+      ({ key, form, articulation, arpeggio } = item);
+      open = (li) => openSheetMusic(li, key, form, articulation, arpeggio);
+    }
     const li = document.createElement("li");
     li.className = "entry";
     li.innerHTML = `
@@ -228,9 +317,7 @@ function renderBuilder(set) {
       saveSet();
       updateBuilderProgress();
     });
-    li.querySelector(".sheet-toggle").addEventListener("click", () => {
-      openSheetMusic(li, key, form, articulation, arpeggio);
-    });
+    li.querySelector(".sheet-toggle").addEventListener("click", () => open(li));
     builderResults.appendChild(li);
   });
   updateBuilderProgress();
@@ -261,10 +348,10 @@ builder.addEventListener("submit", (event) => {
   if (problem) return;
 
   saveSettings(s);
-  const available = keysFor(s).length;
+  const available = pool(s).length;
   showSet(buildSet(s), []);
   builderNote.textContent = s.count > available
-    ? `Only ${available} keys match these choices, so the set has ${available} scales.`
+    ? `Only ${available} scales match these choices, so the set has ${available}.`
     : "";
 });
 

@@ -21,17 +21,26 @@ final class Controller
 
     public function index(): Response
     {
-        return View::page('randomizer', 'index', [], [
+        return View::page('randomizer', 'index', ['jazz' => $this->jazz()], [
             'title' => 'Scale Randomizer: random scales with sheet music',
-            'description' => 'Random scales to play from memory, with suggested articulations, arpeggios and sheet music. A CF Audition layout of four scales with a progress bar, and a custom layout where you choose the scale types, keys and how many.',
+            'description' => 'Random scales to play from memory, with suggested articulations, arpeggios, sheet music and playback. A CF Audition layout of four scales with a progress bar, and a custom layout where you choose the scale types, including jazz scales, the keys and how many.',
             'styles' => ['randomizer/randomizer.css'],
             'scripts' => [
                 'randomizer/vendor/opensheetmusicdisplay-1.9.0.min.js',
                 'randomizer/randomizer.js',
+                'randomizer/player.js',
                 'randomizer/builder.js',
                 'randomizer/feedback.js',
             ],
         ]);
+    }
+
+    /** The jazz scale types and the roots they are spelled on, written by bin/make-jazz.php. */
+    private function jazz(): string
+    {
+        $json = @file_get_contents(__DIR__ . '/data/jazz.json');
+
+        return is_string($json) && json_decode($json) !== null ? $json : '{"types":[]}';
     }
 
     /**
