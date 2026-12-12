@@ -552,3 +552,19 @@
 }
 
 .builder fieldset .link-btn { order: 99; }
+
+.player-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: -8px 0 20px;
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+
+.player-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}

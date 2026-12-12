@@ -9,6 +9,8 @@ const player = (() => {
   const TEMPO_KEY = "scale-randomizer-tempo";
   const TRUMPET_TRANSPOSE = -2;      // semitones from written to sounding
   const STEP = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  const BEATS_PER_BAR = 4;           // every file is in 4/4
+  const OPTIONS_KEY = "scale-randomizer-player-options";
 
   let context = null;
   let output = null;
@@ -99,6 +101,21 @@ const player = (() => {
     voices.push({ oscillators, gain });
   }
 
+  // A metronome click: a short burst, higher on the first beat of each bar
+  function click(when, accent) {
+    const osc = context.createOscillator();
+    const gain = context.createGain();
+    osc.type = "square";
+    osc.frequency.value = accent ? 1500 : 1000;
+    gain.gain.setValueAtTime(accent ? 0.5 : 0.32, when);
+    gain.gain.exponentialRampToValueAtTime(0.0001, when + 0.05);
+    osc.connect(gain);
+    gain.connect(output.master);
+    osc.start(when);
+    osc.stop(when + 0.06);
+    voices.push({ oscillators: [osc], gain });
+  }
+
   function stop() {
     clearTimeout(timer);
     timer = null;
@@ -143,17 +160,26 @@ const player = (() => {
     const bpm = Number(document.getElementById("tempo").value) || 80;
     const beat = 60 / bpm;
     const transpose = currentClef === "treble" ? TRUMPET_TRANSPOSE : 0;
+    const countIn = document.getElementById("count-in").checked ? BEATS_PER_BAR : 0;
+    const metronome = document.getElementById("metronome").checked;
     const begin = context.currentTime + 0.12;
+    const last = notes[notes.length - 1];
+    const total = last.start + last.beats;            // beats of music
+
     notes.forEach((n) => {
       const frequency = 440 * 2 ** ((n.midi + transpose - 69) / 12);
-      voice(frequency, begin + n.start * beat, n.beats * beat, n.legato);
+      voice(frequency, begin + (countIn + n.start) * beat, n.beats * beat, n.legato);
     });
+    // Clicks on every beat of the count-in, then of the music too when the metronome is on
+    const clicks = countIn + (metronome ? Math.ceil(total - 1e-6) : 0);
+    for (let i = 0; i < clicks; i++) {
+      click(begin + i * beat, i % BEATS_PER_BAR === 0);
+    }
 
-    const last = notes[notes.length - 1];
     playing = button;
     button.textContent = "■ Stop";
     button.classList.add("playing");
-    timer = setTimeout(stop, ((last.start + last.beats) * beat + 0.5) * 1000);
+    timer = setTimeout(stop, ((countIn + total) * beat + 0.5) * 1000);
   }
 
   // --- The window's controls ---
@@ -175,6 +201,24 @@ const player = (() => {
       // Storage unavailable: the tempo lasts until the page is closed
     }
   });
+
+  // Metronome and count-in are remembered
+  const options = ["metronome", "count-in"].map((id) => document.getElementById(id));
+  try {
+    const saved = JSON.parse(localStorage.getItem(OPTIONS_KEY)) || {};
+    options.forEach((box) => {
+      box.checked = saved[box.id] === true;
+    });
+  } catch {
+    // Unreadable or unavailable: both start off
+  }
+  options.forEach((box) => box.addEventListener("change", () => {
+    try {
+      localStorage.setItem(OPTIONS_KEY, JSON.stringify(Object.fromEntries(options.map((b) => [b.id, b.checked]))));
+    } catch {
+      // Storage unavailable: the choice lasts until the page is closed
+    }
+  }));
 
   document.querySelectorAll("[data-play]").forEach((button) => {
     button.addEventListener("click", () => play(button, document.getElementById(button.dataset.play)));

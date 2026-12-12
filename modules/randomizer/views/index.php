@@ -145,6 +145,10 @@ declare(strict_types=1);
                     <input type="range" id="tempo" min="40" max="208" step="4" value="80">
                     <output for="tempo" id="tempo-out">80</output><span class="player-unit">BPM</span>
                 </div>
+                <div class="player-options">
+                    <label><input type="checkbox" id="metronome"> Metronome</label>
+                    <label><input type="checkbox" id="count-in"> Count-in (one bar)</label>
+                </div>
                 <div class="sheet-section">
                     <div class="sheet-heading">
                         <h3>Scale</h3>
