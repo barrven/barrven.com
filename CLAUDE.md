@@ -61,7 +61,7 @@ with switchable colour themes and site accounts shared by the tier list and quiz
   - Controller classes (namespace `Modules\<Name>\`, autoloaded from this
     folder), `views/`, `migrations/NNN_*.sql`, `data/`, `docs/`.
 - Site accounts (`modules/account`, `/account/login`, `/register`, `/verify`,
-  `/forgot`, `/reset`, `POST /logout`): one account for the tier list and the
+  `/forgot`, `/reset`, `POST /logout`, `/settings`): one account for the tier list and the
   quiz, in `account.sqlite`. Other modules only call `Modules\Account\Auth`:
   `Auth::user()` (`{id, username}` or null) and `Auth::loginUrl($next)` /
   `registerUrl($next)`; every account page goes back to `?next=` afterwards,
@@ -84,7 +84,7 @@ with switchable colour themes and site accounts shared by the tier list and quiz
   (`Tierlist\Store::createList`); its old `email`, `password_hash`, `session_version`
   and `password_resets` are no longer read, and a later tier list migration should
   clear them once the import has run on the server. Reset-link URLs come from
-  `Request::baseUrl()`, never the Host header. Tests: `php modules/account/tests/run.php`.
+  `Request::baseUrl()`, never the Host header. `/account/settings` (`SettingsController`, linked from the header badge for site accounts) shows the details, changes the password (needs the current one; wrong tries count toward the sign-in lockout; `Store::changePassword()` bumps `session_version` and the page signs this browser back in), changes the email (current password, then a 6-digit code emailed to the NEW address, in `email_changes`; the old address gets a notice), signs out everywhere, and deletes the account (password plus the typed username; refused while a subscription is entitled). `AccountDeleter::forSite()` lists one eraser per module that stores something for an account (tier list lists and uploads, randomizer state, quiz courses, billing rows): a module that keeps account data must add its eraser there. Donations and visitor statistics are not tied to accounts and are kept. Tests: `php modules/account/tests/run.php`.
 - Admin (`modules/admin`, `/admin`): separate from site accounts (own
   `admin.sqlite`, own session keys). No public registration: create or reset an
   admin with `php modules/admin/bin/create-admin.php <username> <email>` (or
@@ -129,6 +129,7 @@ with switchable colour themes and site accounts shared by the tier list and quiz
   live and the event list: `modules/donate/docs/setup.md`. `/admin/donations` (owner only, read-only,
   `Admin\DonationsController`) lists them with totals per currency, via `Donate\Store::list()`/`summary()`.
   Tests: `php modules/donate/tests/run.php`.
+- Billing (`modules/billing`): subscriptions groundwork, no pages yet. `billing.sqlite` keeps Stripe customers, subscriptions and applied webhook events; `Billing::planFor($userId)` is the API other modules call (`'free'` or a plan key from `BILLING_PLANS`); `POST /billing/webhook` (in `Core\Security::CSRF_EXEMPT`, signature from `STRIPE_BILLING_WEBHOOK_SECRET`) applies `customer.subscription.*` events once, in order. Setup and what is still to build: `modules/billing/docs/setup.md`. Tests: `php modules/billing/tests/run.php`.
 - Feedback API (`modules/feedback`): `POST /api/feedback` collects feedback from other
   software, native or web (product, version, message plus optional platform, open modules,
   `custom`, screenshots and logs); `GET /api/feedback/schema` describes it. Each app has its own key

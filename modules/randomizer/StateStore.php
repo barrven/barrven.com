@@ -34,6 +34,14 @@ final class StateStore
     {
     }
 
+    /** Removes the account's saved state (account deletion). */
+    public function deleteFor(int $userId): void
+    {
+        $stmt = $this->db->prepare('DELETE FROM states WHERE user_id = :id');
+        $stmt->bindValue(':id', $userId, PDO::PARAM_INT);
+        $stmt->execute();
+    }
+
     /** @return array<string, string> */
     public function load(int $userId): array
     {

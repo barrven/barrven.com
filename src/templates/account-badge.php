@@ -67,6 +67,9 @@ $initial = mb_strtoupper(mb_substr($badge['name'], 0, 1));
 <?php if ($isAdmin): ?>
                     <a class="account-link" href="<?= e(url('/admin')) ?>">Admin portal</a>
 <?php endif; ?>
+<?php if (!$isAdmin): ?>
+                    <a class="account-link" href="<?= e(url('/account/settings')) ?>">Settings</a>
+<?php endif; ?>
                     <form method="post" action="<?= e(url($badge['action'])) ?>">
                         <?= csrf_field() ?>
                         <button type="submit" class="account-link">Sign out</button>

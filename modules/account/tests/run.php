@@ -13,6 +13,8 @@ require dirname(__DIR__, 3) . '/src/bootstrap.php';
 use Core\Response;
 use Modules\Account\Auth;
 use Modules\Account\AuthController;
+use Modules\Account\AccountDeleter;
+use Modules\Account\SettingsController;
 use Modules\Account\SignupCode;
 use Modules\Account\Store;
 
@@ -44,7 +46,7 @@ function memoryDb(string ...$migrations): PDO
 
 function accountDb(): PDO
 {
-    return memoryDb(dirname(__DIR__) . '/migrations/001_accounts.sql', dirname(__DIR__) . '/migrations/002_email_key.sql');
+    return memoryDb(dirname(__DIR__) . '/migrations/001_accounts.sql', dirname(__DIR__) . '/migrations/002_email_key.sql', dirname(__DIR__) . '/migrations/003_email_changes.sql');
 }
 
 function location(Response $response): string
@@ -270,6 +272,153 @@ $v = (int) $adminStore->findUserById($ann)['session_version'];
 $adminStore->signOutEverywhere($ann);
 check('sign out everywhere bumps only that account\'s session_version', (int) $adminStore->findUserById($ann)['session_version'] === $v + 1
     && (int) $adminStore->findUserById($bob)['session_version'] === 0);
+
+echo "Settings page\n";
+$setStore = new Store(accountDb());
+$setId = $setStore->createUser('pat', 'pat@example.com', password_hash('old-password', PASSWORD_DEFAULT));
+$otherId = $setStore->createUser('lee', 'lee@example.com', password_hash('lee-password', PASSWORD_DEFAULT));
+$settings = new SettingsController($setStore);
+$_SESSION = [];
+$_POST = [];
+check('signed out is sent to log in and back', str_starts_with(location($settings->show()), '/account/login?next=%2Faccount%2Fsettings'));
+check('signed out cannot change a password', str_starts_with(location($settings->changePassword()), '/account/login'));
+Auth::signIn($setId, 0, time());
+$page = $settings->show();
+check('signed in sees the page, not cached', $page->status === 200 && ($page->headers['Cache-Control'] ?? '') === 'no-store');
+// Rendering the layout asks the real database about the session, which unsets this test account's: sign in again.
+Auth::signIn($setId, 0, time());
+$_POST = ['current' => 'wrong', 'password' => 'brand-new-pw', 'password2' => 'brand-new-pw'];
+check('wrong current password is refused', $settings->changePassword()->status === 422
+    && password_verify('old-password', (string) $setStore->findUserById($setId)['password_hash']));
+check('a wrong current password counts as a failed attempt', (int) $setStore->findUserById($setId)['failed_logins'] === 1);
+Auth::signIn($setId, 0, time());
+$_POST = ['current' => 'old-password', 'password' => 'short', 'password2' => 'short'];
+check('too short is refused', $settings->changePassword()->status === 422);
+Auth::signIn($setId, 0, time());
+$_POST = ['current' => 'old-password', 'password' => 'brand-new-pw', 'password2' => 'different-pw'];
+check('mismatch is refused', $settings->changePassword()->status === 422);
+Auth::signIn($setId, 0, time());
+$_POST = ['current' => 'old-password', 'password' => 'old-password', 'password2' => 'old-password'];
+check('the same password is refused', $settings->changePassword()->status === 422);
+Auth::signIn($setId, 0, time());
+$_POST = ['current' => 'old-password', 'password' => 'brand-new-pw', 'password2' => 'brand-new-pw'];
+$before = (int) $setStore->findUserById($setId)['session_version'];
+$done = $settings->changePassword();
+check('a valid change redirects back to settings', location($done) === '/account/settings');
+check('the new password works and the old one does not', password_verify('brand-new-pw', (string) $setStore->findUserById($setId)['password_hash'])
+    && !password_verify('old-password', (string) $setStore->findUserById($setId)['password_hash']));
+check('other browsers are signed out (version bumped)', (int) $setStore->findUserById($setId)['session_version'] === $before + 1);
+check('this browser stays signed in', Auth::user($setStore) === ['id' => $setId, 'username' => 'pat']);
+check('another account is untouched', password_verify('lee-password', (string) $setStore->findUserById($otherId)['password_hash'])
+    && (int) $setStore->findUserById($otherId)['session_version'] === 0);
+$_POST = [];
+$out = $settings->signOutEverywhere();
+check('sign out everywhere ends this session and goes to log in', location($out) === '/account/login' && Auth::user($setStore) === null);
+
+echo "Change email\n";
+$mailStore = new Store(accountDb());
+$mailId = $mailStore->createUser('kim', 'kim@example.com', password_hash('kim-password', PASSWORD_DEFAULT));
+$mailStore->createUser('taken', 'taken@example.com', 'h');
+$mailer = new SettingsController($mailStore);
+$signIn = static fn () => Auth::signIn($mailId, (int) $mailStore->findUserById($mailId)['session_version'], time());
+$_SESSION = [];
+$signIn();
+$_POST = ['email' => 'new@example.com', 'current' => 'nope'];
+check('a wrong password is refused', $mailer->changeEmail()->status === 422 && $mailStore->emailChange($mailId) === null);
+$signIn();
+$_POST = ['email' => 'not-an-email', 'current' => 'kim-password'];
+check('an invalid address is refused', $mailer->changeEmail()->status === 422);
+$signIn();
+$_POST = ['email' => 'KIM@example.com', 'current' => 'kim-password'];
+check('your current address is refused', $mailer->changeEmail()->status === 422);
+$signIn();
+$_POST = ['email' => 'taken+tag@example.com', 'current' => 'kim-password'];
+check('an address another account uses is refused', $mailer->changeEmail()->status === 422);
+$signIn();
+$_POST = ['email' => 'new@example.com', 'current' => 'kim-password'];
+$started = $mailer->changeEmail();
+check('a valid request goes to the code page', location($started) === '/account/settings/email');
+check('the address is not changed yet', $mailStore->findUserById($mailId)['email'] === 'kim@example.com'
+    && ($mailStore->emailChange($mailId)['new_email'] ?? '') === 'new@example.com');
+$signIn();
+check('asking again straight away is refused (cooldown)', $mailer->changeEmail()->status === 422);
+$signIn();
+$mailStore->startEmailChange($mailId, 'new@example.com', SignupCode::hash('123456'), SettingsController::CODE_TTL);
+$_POST = ['code' => '000000'];
+check('a wrong code is refused and counted', $mailer->confirmEmail()->status === 422 && $mailStore->emailChange($mailId)['attempts'] === 1
+    && $mailStore->findUserById($mailId)['email'] === 'kim@example.com');
+$signIn();
+$_POST = ['code' => 'abc'];
+check('a non-code is refused', $mailer->confirmEmail()->status === 422);
+$signIn();
+for ($i = 0; $i < SettingsController::CODE_ATTEMPTS; $i++) {
+    $_POST = ['code' => '000000'];
+    $mailer->confirmEmail();
+    $signIn();
+}
+$_POST = ['code' => '123456'];
+check('after too many wrong codes even the right one is refused', $mailer->confirmEmail()->status === 422
+    && $mailStore->findUserById($mailId)['email'] === 'kim@example.com');
+$signIn();
+$mailStore->startEmailChange($mailId, 'new@example.com', SignupCode::hash('123456'), -5);
+check('an expired code is refused', $mailer->confirmEmail()->status === 422);
+$signIn();
+$mailStore->startEmailChange($mailId, 'new@example.com', SignupCode::hash('123456'), SettingsController::CODE_TTL);
+$_POST = ['code' => '123 456'];
+$changed = $mailer->confirmEmail();
+check('the right code changes the address and ends the change', location($changed) === '/account/settings'
+    && $mailStore->findUserById($mailId)['email'] === 'new@example.com' && $mailStore->emailChange($mailId) === null);
+check('the new address is now taken, and so are its aliases', $mailStore->emailTaken('new@example.com'));
+check('the old address is free again', !$mailStore->emailTaken('kim@example.com'));
+$signIn();
+$mailStore->startEmailChange($mailId, 'again@example.com', SignupCode::hash('111111'), SettingsController::CODE_TTL);
+$cancelled = $mailer->cancelEmail();
+check('cancel drops the pending change', location($cancelled) === '/account/settings' && $mailStore->emailChange($mailId) === null);
+$signIn();
+$mailStore->startEmailChange($mailId, 'taken@example.com', SignupCode::hash('222222'), SettingsController::CODE_TTL);
+$_POST = ['code' => '222222'];
+check('an address taken meanwhile is not applied', location($mailer->confirmEmail()) === '/account/settings'
+    && $mailStore->findUserById($mailId)['email'] === 'new@example.com' && $mailStore->emailChange($mailId) === null);
+$_SESSION = [];
+check('signed out cannot reach the code page', str_starts_with(location($mailer->emailForm()), '/account/login'));
+
+echo "Delete account\n";
+$delStore = new Store(accountDb());
+$delId = $delStore->createUser('del', 'del@example.com', password_hash('del-password', PASSWORD_DEFAULT));
+$keepId = $delStore->createUser('keep', 'keep@example.com', password_hash('keep-password', PASSWORD_DEFAULT));
+$erased = [];
+$deleter = new AccountDeleter($delStore, [static function (int $id) use (&$erased): void { $erased[] = "a$id"; }, static function (int $id) use (&$erased): void { $erased[] = "b$id"; }]);
+$subscribed = false;
+$del = new SettingsController($delStore, $deleter, static function (int $id) use (&$subscribed): bool { return $subscribed; });
+$delIn = static fn () => Auth::signIn($delId, (int) $delStore->findUserById($delId)['session_version'], time());
+$_SESSION = [];
+$delIn();
+$_POST = ['current' => 'wrong', 'confirm' => 'del'];
+check('a wrong password does not delete', $del->deleteAccount()->status === 422 && $delStore->findUserById($delId) !== null && $erased === []);
+$delIn();
+$_POST = ['current' => 'del-password', 'confirm' => 'Del'];
+check('the username must be typed exactly', $del->deleteAccount()->status === 422 && $delStore->findUserById($delId) !== null);
+$delIn();
+$subscribed = true;
+$_POST = ['current' => 'del-password', 'confirm' => 'del'];
+check('an active subscription blocks it', $del->deleteAccount()->status === 422 && $delStore->findUserById($delId) !== null && $erased === []);
+$delIn();
+$subscribed = false;
+$delStore->startEmailChange($delId, 'later@example.com', SignupCode::hash('333333'), 900);
+$out = $del->deleteAccount();
+check('with everything right the account is deleted', location($out) === '/account/login' && $delStore->findUserById($delId) === null);
+check('every module eraser ran for that account only', $erased === ['a' . $delId, 'b' . $delId]);
+check('the session is gone', Auth::user($delStore) === null);
+check('its pending email change went with it', $delStore->emailChange($delId) === null);
+check('another account is untouched', $delStore->findUserById($keepId) !== null);
+$failing = new AccountDeleter($delStore, [static function (int $id): void { throw new RuntimeException('disk full'); }]);
+$threw = false;
+try {
+    $failing->delete($keepId);
+} catch (RuntimeException $e) {
+    $threw = true;
+}
+check('if a module fails the account stays so it can be retried', $threw && $delStore->findUserById($keepId) !== null);
 
 echo "\n$passed passed, $failed failed\n";
 exit($failed === 0 ? 0 : 1);

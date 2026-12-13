@@ -272,6 +272,14 @@ final class CourseStore
         return $stmt->rowCount() === 1;
     }
 
+    /** Every course the account made, with its sections and lessons (account deletion). */
+    public function deleteAllFor(int $userId): void
+    {
+        $stmt = $this->db->prepare('DELETE FROM courses WHERE owner_id = :owner');
+        $stmt->bindValue('owner', $userId, PDO::PARAM_INT);
+        $stmt->execute();
+    }
+
     /** Delete the owner's course with its sections and lessons. False when the owner has no such course. */
     public function delete(int $userId, string $slug): bool
     {

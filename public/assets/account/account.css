@@ -29,3 +29,14 @@
     text-decoration: underline;
     cursor: pointer;
 }
+
+/* ---- Settings page ---- */
+.account-settings { max-width: 560px; margin: 0 auto; }
+.account-settings .alert { margin-bottom: 16px; }
+.settings-card { margin-bottom: 20px; padding: 24px; }
+.settings-card h2 { margin: 0 0 16px; font-size: 1.15rem; }
+.settings-card > .muted { margin: 0 0 16px; }
+.settings-details { display: grid; grid-template-columns: max-content 1fr; gap: 8px 20px; margin: 0; }
+.settings-details dt { color: var(--text-dim); }
+.settings-details dd { margin: 0; overflow-wrap: anywhere; }
+.settings-danger { border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); }

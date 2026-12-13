@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Modules\Account\AuthController;
+use Modules\Account\SettingsController;
 
 // Site accounts, shared by the tier list and the quiz. Not in the nav or on /projects.
 return [
@@ -24,5 +25,13 @@ return [
         ['POST', '/account/forgot', [AuthController::class, 'forgot']],
         ['GET', '/account/reset', [AuthController::class, 'resetForm']],
         ['POST', '/account/reset', [AuthController::class, 'reset']],
+        ['GET', '/account/settings', [SettingsController::class, 'show']],
+        ['POST', '/account/settings/password', [SettingsController::class, 'changePassword']],
+        ['POST', '/account/settings/sign-out-everywhere', [SettingsController::class, 'signOutEverywhere']],
+        ['POST', '/account/settings/email', [SettingsController::class, 'changeEmail']],
+        ['GET', '/account/settings/email', [SettingsController::class, 'emailForm']],
+        ['POST', '/account/settings/email/confirm', [SettingsController::class, 'confirmEmail']],
+        ['POST', '/account/settings/email/cancel', [SettingsController::class, 'cancelEmail']],
+        ['POST', '/account/settings/delete', [SettingsController::class, 'deleteAccount']],
     ],
 ];

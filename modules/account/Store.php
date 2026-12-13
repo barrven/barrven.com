@@ -13,7 +13,7 @@ final class Store
     /** Name of the one-time copy of the accounts that used to live in tierlist.sqlite. */
     public const LEGACY_IMPORT = 'tierlist-users';
 
-    private const USER_COLUMNS = 'user_id, username, email, password_hash, email_verified_at, failed_logins, locked_until, session_version';
+    private const USER_COLUMNS = 'user_id, username, email, password_hash, email_verified_at, failed_logins, locked_until, session_version, created_at';
 
     private PDO $db;
 
@@ -153,11 +153,122 @@ final class Store
         $delete->execute();
     }
 
+    /**
+     * A new password chosen by a signed-in account (settings page). Unlike a reset it
+     * proves nothing about the email, so email_verified_at is left alone. Bumping
+     * session_version signs every other browser out; the caller signs this one back in.
+     */
+    public function changePassword(int $userId, string $passwordHash): void
+    {
+        $stmt = $this->db->prepare(
+            'UPDATE users SET password_hash = ?, failed_logins = 0, locked_until = 0, session_version = session_version + 1
+             WHERE user_id = ?'
+        );
+        $stmt->bindValue(1, $passwordHash);
+        $stmt->bindValue(2, $userId, PDO::PARAM_INT);
+        $stmt->execute();
+
+        $delete = $this->db->prepare('DELETE FROM password_resets WHERE user_id = ?');
+        $delete->bindValue(1, $userId, PDO::PARAM_INT);
+        $delete->execute();
+    }
+
     public function updatePasswordHash(int $userId, string $passwordHash): void
     {
         $stmt = $this->db->prepare('UPDATE users SET password_hash = ? WHERE user_id = ?');
         $stmt->bindValue(1, $passwordHash);
         $stmt->bindValue(2, $userId, PDO::PARAM_INT);
+        $stmt->execute();
+    }
+
+    // ---- Settings: change email, delete account ----
+
+    /** Starts (or replaces) the account's pending email change. */
+    public function startEmailChange(int $userId, string $newEmail, string $codeHash, int $ttlSeconds): void
+    {
+        $stmt = $this->db->prepare(
+            'INSERT OR REPLACE INTO email_changes (user_id, new_email, code_hash, attempts, sent_at, expires_at)
+             VALUES (:id, :email, :code, 0, :now, :expires)'
+        );
+        $stmt->bindValue(':id', $userId, PDO::PARAM_INT);
+        $stmt->bindValue(':email', strtolower($newEmail));
+        $stmt->bindValue(':code', $codeHash);
+        $stmt->bindValue(':now', time(), PDO::PARAM_INT);
+        $stmt->bindValue(':expires', time() + $ttlSeconds, PDO::PARAM_INT);
+        $stmt->execute();
+    }
+
+    /** @return array{new_email: string, code_hash: string, attempts: int, sent_at: int, expires_at: int}|null */
+    public function emailChange(int $userId): ?array
+    {
+        $stmt = $this->db->prepare('SELECT new_email, code_hash, attempts, sent_at, expires_at FROM email_changes WHERE user_id = ?');
+        $stmt->bindValue(1, $userId, PDO::PARAM_INT);
+        $stmt->execute();
+        $row = $stmt->fetch();
+
+        return $row === false ? null : [
+            'new_email' => (string) $row['new_email'],
+            'code_hash' => (string) $row['code_hash'],
+            'attempts' => (int) $row['attempts'],
+            'sent_at' => (int) $row['sent_at'],
+            'expires_at' => (int) $row['expires_at'],
+        ];
+    }
+
+    public function recordWrongEmailCode(int $userId): void
+    {
+        $stmt = $this->db->prepare('UPDATE email_changes SET attempts = attempts + 1 WHERE user_id = ?');
+        $stmt->bindValue(1, $userId, PDO::PARAM_INT);
+        $stmt->execute();
+    }
+
+    public function cancelEmailChange(int $userId): void
+    {
+        $stmt = $this->db->prepare('DELETE FROM email_changes WHERE user_id = ?');
+        $stmt->bindValue(1, $userId, PDO::PARAM_INT);
+        $stmt->execute();
+    }
+
+    /**
+     * Puts the confirmed address on the account and ends the pending change. Throws a PDOException
+     * if another account took the address (or an alias of it) in the meantime.
+     */
+    public function applyEmailChange(int $userId, string $newEmail): void
+    {
+        $this->db->beginTransaction();
+        try {
+            $stmt = $this->db->prepare(
+                'UPDATE users SET email = ?, email_key = ?, email_verified_at = CURRENT_TIMESTAMP WHERE user_id = ?'
+            );
+            $stmt->bindValue(1, strtolower($newEmail));
+            $stmt->bindValue(2, self::emailKey($newEmail));
+            $stmt->bindValue(3, $userId, PDO::PARAM_INT);
+            $stmt->execute();
+            $this->cancelEmailChange($userId);
+            $this->db->commit();
+        } catch (\Throwable $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
+    }
+
+    /** True when ANOTHER account uses this address or an alias of it. */
+    public function emailTakenByOther(string $email, int $userId): bool
+    {
+        $stmt = $this->db->prepare('SELECT 1 FROM users WHERE (email = ? OR email_key = ?) AND user_id <> ? LIMIT 1');
+        $stmt->bindValue(1, strtolower($email));
+        $stmt->bindValue(2, self::emailKey($email));
+        $stmt->bindValue(3, $userId, PDO::PARAM_INT);
+        $stmt->execute();
+
+        return $stmt->fetchColumn() !== false;
+    }
+
+    /** Removes the account row. Its reset tokens and pending email change go with it (ON DELETE CASCADE). */
+    public function deleteUser(int $userId): void
+    {
+        $stmt = $this->db->prepare('DELETE FROM users WHERE user_id = ?');
+        $stmt->bindValue(1, $userId, PDO::PARAM_INT);
         $stmt->execute();
     }
 

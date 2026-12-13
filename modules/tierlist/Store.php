@@ -131,6 +131,45 @@ final class Store
         $this->unlinkFiles($userId, $files);
     }
 
+    /**
+     * Everything an account owns here, for account deletion: its lists (their file records and
+     * showdowns go with them), the uploaded files and thumbnails on disk, and its row in this
+     * database's own users table. Ignores showdown locks: the account is going away.
+     */
+    public function deleteAllForUser(int $userId): void
+    {
+        $stmt = $this->db->prepare('SELECT list_id FROM lists WHERE user_id = ?');
+        $stmt->bindValue(1, $userId, PDO::PARAM_INT);
+        $stmt->execute();
+        $names = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $listId) {
+            $names = array_merge($names, $this->fileNames((int) $listId));
+        }
+
+        $this->db->beginTransaction();
+        try {
+            foreach (['DELETE FROM lists WHERE user_id = ?', 'DELETE FROM users WHERE user_id = ?'] as $sql) {
+                $delete = $this->db->prepare($sql);
+                $delete->bindValue(1, $userId, PDO::PARAM_INT);
+                $delete->execute();
+            }
+            $this->db->commit();
+        } catch (\Throwable $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
+
+        $this->unlinkFiles($userId, $names);
+        // Whatever is left of the account's upload folder (stray files, the thumbnails folder).
+        $dir = self::uploadDir($userId);
+        if (is_dir($dir)) {
+            foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::CHILD_FIRST) as $item) {
+                $item->isDir() && !$item->isLink() ? @rmdir($item->getPathname()) : @unlink($item->getPathname());
+            }
+            @rmdir($dir);
+        }
+    }
+
     // ---- Files ----
 
     /** @param string $originalName the name the file had when it was uploaded (cleaned by cleanOriginalName()) */
