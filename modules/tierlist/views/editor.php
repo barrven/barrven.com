@@ -14,20 +14,23 @@ $listId = (int) $list['list_id'];
      data-thumb-base="<?= e(url('/tierlist/thumbs')) ?>"
      data-max-files="<?= e(\Modules\Tierlist\Store::MAX_FILES_PER_LIST) ?>">
 
-    <p class="eyebrow">Tier List Maker</p>
+    <div class="editor-head">
+        <a class="btn btn-icon" href="<?= e(url('/tierlist')) ?>"
+           aria-label="Back to <?= e($user['username']) ?>'s lists" title="Back to <?= e($user['username']) ?>'s lists">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
+        </a>
+        <h1 class="page-title" id="listTitle"><?= e($list['list_name']) ?></h1>
+    </div>
 
     <?php if ($results !== null): ?>
         <?= \Core\View::render('tierlist', '_results', ['results' => $results, 'fileBase' => url('/tierlist/files')]) ?>
     <?php endif; ?>
 
     <div class="tierlist-toolbar">
-        <div>
-            <h1 class="page-title" id="listTitle"><?= e($list['list_name']) ?></h1>
-        </div>
+        <h2 class="tiers-title">Tiers</h2>
         <div class="btn-row">
             <button type="button" id="showdownBtn" class="btn btn-sm silver-shimmer">Final Showdown</button>
             <button type="button" id="resetBtn" class="btn btn-secondary btn-sm">Reset tiers</button>
-            <a class="btn btn-secondary btn-sm" href="<?= e(url('/tierlist')) ?>">Back to <?= e($user['username']) ?>'s lists</a>
         </div>
     </div>
 

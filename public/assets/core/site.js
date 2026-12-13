@@ -53,11 +53,30 @@
     // Markup: <div class="dialog-overlay" id="x" hidden><div class="dialog">...
     // Any [data-close-dialog] inside closes it, as do Escape and a click on
     // the dimmed backdrop.
+    // On phones the on-screen keyboard shrinks only the visual viewport, so a
+    // fixed overlay would stay full height behind it and hide the dialog's
+    // buttons. Keep open overlays sized to what is actually visible.
+    function fitDialogs() {
+        var vv = window.visualViewport;
+        document.querySelectorAll('.dialog-overlay:not([hidden])').forEach(function (overlay) {
+            if (vv) {
+                overlay.style.top = vv.offsetTop + 'px';
+                overlay.style.bottom = 'auto';
+                overlay.style.height = vv.height + 'px';
+            }
+        });
+    }
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', fitDialogs);
+        window.visualViewport.addEventListener('scroll', fitDialogs);
+    }
+
     var dialog = {
         open: function (overlay) {
             clearTimeout(overlay._t);
             overlay.classList.remove('is-closing');
             overlay.hidden = false;
+            fitDialogs();
             var first = overlay.querySelector('input, select, textarea, button:not(.dialog-close)');
             if (first) first.focus();
         },
@@ -68,6 +87,7 @@
             overlay._t = setTimeout(function () {
                 overlay.hidden = true;
                 overlay.classList.remove('is-closing');
+                overlay.style.top = overlay.style.bottom = overlay.style.height = '';
             }, 150);
         }
     };
