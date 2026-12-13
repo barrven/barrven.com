@@ -30,12 +30,14 @@ declare(strict_types=1);
 
         <?php foreach ($lists as $list): ?>
             <div class="list-row">
-                <span class="list-name" title="<?= e($list['list_name']) ?>"><?= e($list['list_name']) ?></span>
+                <a class="list-name" href="<?= e(url('/tierlist/lists/' . (int) $list['list_id'])) ?>" title="<?= e($list['list_name']) ?>"><?= e($list['list_name']) ?></a>
                 <div class="btn-row">
-                    <a class="btn btn-secondary btn-sm btn-icon" href="<?= e(url('/tierlist/lists/' . (int) $list['list_id'])) ?>"
-                       aria-label="Edit <?= e($list['list_name']) ?>" title="Edit">
+                    <button type="button" class="btn btn-secondary btn-sm btn-icon" data-rename-list
+                            data-list-id="<?= (int) $list['list_id'] ?>"
+                            data-list-name="<?= e($list['list_name']) ?>"
+                            aria-label="Rename <?= e($list['list_name']) ?>" title="Rename">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-                    </a>
+                    </button>
                     <button type="button" class="btn btn-danger btn-sm btn-icon" data-delete-list
                             data-list-id="<?= (int) $list['list_id'] ?>"
                             data-list-name="<?= e($list['list_name']) ?>"
@@ -63,6 +65,23 @@ declare(strict_types=1);
                 <label for="filesInput">Images or videos (optional)</label>
                 <input class="input" type="file" id="filesInput" name="filesInput[]" accept="image/*,video/*" multiple>
                 <span class="hint">JPEG, PNG, GIF, WebP, AVIF, BMP, MP4, WebM, MOV or Ogg. Up to <?= e(\Modules\Tierlist\Store::MAX_FILES_PER_LIST) ?> files in a list.</span>
+            </div>
+            <p class="alert alert-error" data-form-error hidden></p>
+            <button type="submit" class="btn btn-block">Save</button>
+        </form>
+    </div>
+</div>
+
+<div class="dialog-overlay" id="renameDialog" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="renameTitle">
+        <div class="dialog-header">
+            <h2 id="renameTitle">Rename list</h2>
+            <button type="button" class="dialog-close" data-close-dialog aria-label="Close">&times;</button>
+        </div>
+        <form id="renameForm">
+            <div class="field">
+                <label for="renameInput">List name</label>
+                <input class="input" type="text" id="renameInput" maxlength="100" required>
             </div>
             <p class="alert alert-error" data-form-error hidden></p>
             <button type="submit" class="btn btn-block">Save</button>

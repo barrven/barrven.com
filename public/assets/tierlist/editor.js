@@ -504,36 +504,7 @@
     });
     makeDropZone(document.querySelector('.image-grid-section'), 'L');
 
-    var renameDialog = document.getElementById('renameDialog');
-    var renameForm = document.getElementById('renameForm');
-    var renameInput = document.getElementById('renameInput');
-    var renameError = renameForm.querySelector('[data-form-error]');
     var listTitle = document.getElementById('listTitle');
-
-    document.getElementById('renameBtn').addEventListener('click', function () {
-        renameInput.value = listTitle.textContent;
-        renameError.hidden = true;
-        site.dialog.open(renameDialog);
-        renameInput.select();
-    });
-
-    renameForm.addEventListener('submit', async function (event) {
-        event.preventDefault();
-        var submit = renameForm.querySelector('button[type="submit"]');
-        submit.disabled = true;
-        renameError.hidden = true;
-
-        try {
-            var result = await site.postJson(API + '/rename', { listName: renameInput.value });
-            document.title = document.title.replace(listTitle.textContent, result.list_name);
-            listTitle.textContent = result.list_name;
-            site.dialog.close(renameDialog);
-        } catch (err) {
-            renameError.textContent = err.message;
-            renameError.hidden = false;
-        }
-        submit.disabled = false;
-    });
 
     document.getElementById('showdownBtn').addEventListener('click', async function () {
         var count = tierArrays.S.length;

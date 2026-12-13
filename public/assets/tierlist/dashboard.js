@@ -5,6 +5,11 @@
     var dialogEl = document.getElementById('newListDialog');
     var form = document.getElementById('createListForm');
     var formError = form.querySelector('[data-form-error]');
+    var renameDialog = document.getElementById('renameDialog');
+    var renameForm = document.getElementById('renameForm');
+    var renameInput = document.getElementById('renameInput');
+    var renameError = renameForm.querySelector('[data-form-error]');
+    var renameId = null;
     var MAX_FILES = parseInt(form.dataset.maxFiles, 10) || 500;
 
     function showError(message) {
@@ -71,13 +76,13 @@
     var busy = false;
 
     async function pollForChanges() {
-        if (busy || document.hidden || !dialogEl.hidden) return;
+        if (busy || document.hidden || !dialogEl.hidden || !renameDialog.hidden) return;
         busy = true;
         try {
             var response = await site.fetch('/tierlist/api/lists?rev=' + encodeURIComponent(lastRev || ''));
             var data = await response.json();
             if (data.unchanged) return;
-            if (lastRev !== null && dialogEl.hidden) {
+            if (lastRev !== null && dialogEl.hidden && renameDialog.hidden) {
                 window.location.reload();
                 return;
             }
@@ -93,6 +98,31 @@
     setInterval(pollForChanges, 5000);
     document.addEventListener('visibilitychange', function () {
         if (!document.hidden) pollForChanges();
+    });
+
+    document.querySelectorAll('[data-rename-list]').forEach(function (button) {
+        button.addEventListener('click', function () {
+            renameId = button.dataset.listId;
+            renameInput.value = button.dataset.listName;
+            renameError.hidden = true;
+            site.dialog.open(renameDialog);
+            renameInput.select();
+        });
+    });
+
+    renameForm.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        var submit = renameForm.querySelector('button[type="submit"]');
+        submit.disabled = true;
+        renameError.hidden = true;
+        try {
+            await site.postJson('/tierlist/api/lists/' + renameId + '/rename', { listName: renameInput.value });
+            window.location.reload();
+        } catch (err) {
+            renameError.textContent = err.message;
+            renameError.hidden = false;
+            submit.disabled = false;
+        }
     });
 
     document.querySelectorAll('[data-delete-list]').forEach(function (button) {
