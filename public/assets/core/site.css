@@ -348,6 +348,24 @@ img, video { max-width: 100%; }
 .account-role { margin: 0 10px 6px; font-size: 0.8rem; color: var(--text-dim); }
 .account-badge--admin .account-role { color: var(--accent); }
 
+/* A site account's name and role are one link to its settings, with a gear. */
+.account-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 6px 10px;
+    border-radius: var(--radius-sm);
+    color: inherit;
+    text-decoration: none;
+}
+.account-head:hover { background: var(--hover); }
+.account-head:hover .account-gear { color: var(--text); }
+.account-head-text { min-width: 0; display: flex; flex-direction: column; }
+.account-head .account-name, .account-head .account-role { display: block; margin: 0; }
+.account-head .account-role { margin-top: 2px; }
+.account-gear { flex: none; color: var(--text-dim); }
+
 .account-link {
     display: block;
     width: 100%;
