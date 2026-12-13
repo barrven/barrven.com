@@ -30,12 +30,18 @@ declare(strict_types=1);
 
         <?php foreach ($lists as $list): ?>
             <div class="list-row">
-                <span class="list-name"><?= e($list['list_name']) ?></span>
+                <span class="list-name" title="<?= e($list['list_name']) ?>"><?= e($list['list_name']) ?></span>
                 <div class="btn-row">
-                    <a class="btn btn-secondary btn-sm" href="<?= e(url('/tierlist/lists/' . (int) $list['list_id'])) ?>">Edit</a>
-                    <button type="button" class="btn btn-danger btn-sm" data-delete-list
+                    <a class="btn btn-secondary btn-sm btn-icon" href="<?= e(url('/tierlist/lists/' . (int) $list['list_id'])) ?>"
+                       aria-label="Edit <?= e($list['list_name']) ?>" title="Edit">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                    </a>
+                    <button type="button" class="btn btn-danger btn-sm btn-icon" data-delete-list
                             data-list-id="<?= (int) $list['list_id'] ?>"
-                            data-list-name="<?= e($list['list_name']) ?>">Delete</button>
+                            data-list-name="<?= e($list['list_name']) ?>"
+                            aria-label="Delete <?= e($list['list_name']) ?>" title="Delete">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+                    </button>
                 </div>
             </div>
         <?php endforeach; ?>

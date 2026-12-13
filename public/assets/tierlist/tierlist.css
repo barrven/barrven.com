@@ -37,7 +37,7 @@
 
 .list-row {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     justify-content: space-between;
     align-items: center;
     gap: 12px;
@@ -47,9 +47,36 @@
     background: var(--surface-2);
 }
 
-.lists-panel .list-row .btn-row { margin: 0; }
+.lists-panel .list-row .btn-row { margin: 0; flex: none; flex-wrap: nowrap; }
 
-.list-name { font-size: 1.05rem; font-weight: 500; }
+.list-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 1.05rem;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.list-row .btn-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+}
+
+.list-row .btn-icon svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
 
 /* ---- Tier rows ---- */
 .tier-list {
