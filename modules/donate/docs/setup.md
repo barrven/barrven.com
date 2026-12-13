@@ -54,3 +54,10 @@ Use Stripe's test cards (`4242 4242 4242 4242`) on the hosted page.
 `webhook_events` (ids already applied) and `donate_requests` (hashed IP, pruned after an hour).
 
 Tests: `php modules/donate/tests/run.php`.
+
+## Viewing donations
+
+`/admin/donations` (admin sign-in, owner role) shows received totals per currency, active monthly
+gifts, pending and expired counts, and the newest 200 donations with filters for status and type.
+It is read-only: refunds and cancelling a monthly gift are done in the Stripe Dashboard, and the
+page's rows come from our own `donations` table (no donor names or emails are stored).

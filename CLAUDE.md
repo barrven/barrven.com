@@ -126,7 +126,9 @@ with switchable colour themes and site accounts shared by the tier list and quiz
   navigates there (a form redirect would break the CSP's `form-action 'self'`). `POST /donate/webhook` is in
   `Core\Security::CSRF_EXEMPT` and authenticates by `Signature`; `Donations::handleEvent()` fetches the object fresh,
   records the event id and applies it in one transaction, and only a pending donation can change. Setup, going
-  live and the event list: `modules/donate/docs/setup.md`. Tests: `php modules/donate/tests/run.php`.
+  live and the event list: `modules/donate/docs/setup.md`. `/admin/donations` (owner only, read-only,
+  `Admin\DonationsController`) lists them with totals per currency, via `Donate\Store::list()`/`summary()`.
+  Tests: `php modules/donate/tests/run.php`.
 - Feedback API (`modules/feedback`): `POST /api/feedback` collects feedback from other
   software, native or web (product, version, message plus optional platform, open modules,
   `custom`, screenshots and logs); `GET /api/feedback/schema` describes it. Each app has its own key

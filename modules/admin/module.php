@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Modules\Admin\AuthController;
 use Modules\Admin\DashboardController;
 use Modules\Admin\DevicesController;
+use Modules\Admin\DonationsController;
 use Modules\Admin\FeedbackController;
 use Modules\Admin\UsersController;
 
@@ -28,6 +29,7 @@ return [
         ['GET', '/admin/users', [UsersController::class, 'index']],
         ['POST', '/admin/users/{id:\d+}/unlock', [UsersController::class, 'unlock']],
         ['POST', '/admin/users/{id:\d+}/signout', [UsersController::class, 'signOut']],
+        ['GET', '/admin/donations', [DonationsController::class, 'index']],
         ['GET', '/admin/feedback', [FeedbackController::class, 'index']],
         ['POST', '/admin/feedback/mark-all-read', [FeedbackController::class, 'markAllRead']],
         ['GET', '/admin/feedback/keys', [FeedbackController::class, 'keys']],

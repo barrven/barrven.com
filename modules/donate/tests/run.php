@@ -349,6 +349,36 @@ $thin = ['id' => 'evt_thin', 'type' => 'v1.checkout.session.completed', 'related
 $donations->handleEvent($thin, 3000);
 check('a thin v1 event completes the donation', $store->byToken($row['token'])['status'] === 'completed');
 
+// ---- Admin listing and totals ---------------------------------------------------
+echo "Admin report\n";
+[$store, $stripe, $donations] = setup();
+check('empty: no rows and no totals', $store->list() === [] && $store->summary()['received'] === [] && $store->count() === 0);
+$mk = static function (string $tok, string $mode, int $amount, string $cur, int $at) use ($store): array {
+    return $store->create(str_repeat($tok, 32), 'key-' . $tok, $mode, $amount, $cur, $at);
+};
+$a = $mk('a', 'payment', 500, 'cad', 100);
+$b = $mk('b', 'subscription', 1000, 'cad', 200);
+$c = $mk('c', 'payment', 2500, 'usd', 300);
+$d = $mk('d', 'payment', 700, 'cad', 400);
+$store->transition((int) $a['id'], 'completed', null, 110);
+$store->transition((int) $b['id'], 'completed', 'sub_9', 210);
+$store->setSubscriptionStatus('sub_9', 'active');
+$store->transition((int) $c['id'], 'completed', null, 310);
+$store->transition((int) $d['id'], 'expired', null, 410);
+$list = $store->list();
+check('list is newest first', array_column($list, 'id') === [(int) $d['id'], (int) $c['id'], (int) $b['id'], (int) $a['id']]);
+check('filter by status', count($store->list('completed')) === 3 && $store->count('completed') === 3 && $store->count('expired') === 1);
+check('filter by type', count($store->list('', 'subscription')) === 1);
+check('status and type combine', count($store->list('completed', 'payment')) === 2);
+check('unknown filters are ignored, not injected', count($store->list("x' OR 1=1 --", 'nope')) === 4);
+check('limit applies', count($store->list('', '', 2)) === 2);
+$sum = $store->summary();
+check('totals are per currency', $sum['received'] === [['currency' => 'cad', 'gifts' => 2, 'total' => 1500], ['currency' => 'usd', 'gifts' => 1, 'total' => 2500]]);
+check('active monthly gifts counted', $sum['monthly'] === [['currency' => 'cad', 'gifts' => 1, 'total' => 1000]]);
+check('counts by status', $sum['byStatus'] === ['pending' => 0, 'completed' => 3, 'expired' => 1, 'failed' => 0]);
+$store->setSubscriptionStatus('sub_9', 'canceled');
+check('a canceled monthly gift stops counting', $store->summary()['monthly'] === []);
+
 // ---- Encoding ----------------------------------------------------------------
 echo "Encoding\n";
 check('nested params use bracket keys', StripeApi::encode(['a' => ['b' => [['c' => 'x y']]], 'f' => true]) === 'a%5Bb%5D%5B0%5D%5Bc%5D=x%20y&f=true');

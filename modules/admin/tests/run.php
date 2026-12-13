@@ -162,5 +162,13 @@ check('hours still to come get no column, tooltip or line point', substr_count($
     && str_contains($partial, 'chart-band is-future') && substr_count(explode('points="', $partial)[1], ',') === 2);
 check('chart output never contains raw tags from data', !str_contains(StatsView::trafficChart([['key' => '2026-12-05', 'visitors' => 1, 'views' => 1]], false), '<script'));
 
+echo "Donations page\n";
+$def = require dirname(__DIR__) . '/module.php';
+$paths = array_map(static fn (array $r): string => $r[0] . ' ' . $r[1], $def['routes']);
+check('GET /admin/donations is routed', in_array('GET /admin/donations', $paths, true));
+check('no donations route changes anything (read-only page)', array_filter($paths, static fn (string $p): bool => str_contains($p, '/admin/donations') && !str_starts_with($p, 'GET ')) === []);
+$src = (string) file_get_contents(dirname(__DIR__) . '/DonationsController.php');
+check('the controller requires the owner role first', preg_match("/function index\\(\\): Response\\s*\\{\\s*Guard::require\\('owner'\\);/", $src) === 1);
+
 echo "\n$passed passed, $failed failed\n";
 exit($failed === 0 ? 0 : 1);

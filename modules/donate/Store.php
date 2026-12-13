@@ -57,6 +57,84 @@ final class Store
             ->execute([$sessionId, $url, $id]);
     }
 
+    public const STATUSES = ['pending', 'completed', 'expired', 'failed'];
+    public const MODES = ['payment', 'subscription'];
+
+    /**
+     * Newest first, for the admin page. Unknown filter values are ignored.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function list(string $status = '', string $mode = '', int $limit = 200): array
+    {
+        [$where, $args] = $this->filter($status, $mode);
+        $stmt = $this->db->prepare('SELECT * FROM donations' . $where . ' ORDER BY created_at DESC, id DESC LIMIT ' . max(1, $limit));
+        $stmt->execute($args);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function count(string $status = '', string $mode = ''): int
+    {
+        [$where, $args] = $this->filter($status, $mode);
+        $stmt = $this->db->prepare('SELECT COUNT(*) FROM donations' . $where);
+        $stmt->execute($args);
+
+        return (int) $stmt->fetchColumn();
+    }
+
+    /**
+     * Totals for the admin page. Money is only added up within one currency,
+     * so each currency gets its own row.
+     *
+     * @return array{
+     *     received: list<array{currency: string, gifts: int, total: int}>,
+     *     monthly: list<array{currency: string, gifts: int, total: int}>,
+     *     byStatus: array<string, int>
+     * }
+     */
+    public function summary(): array
+    {
+        $received = $this->db->query(
+            'SELECT currency, COUNT(*) AS gifts, SUM(amount) AS total
+               FROM donations WHERE status = \'completed\' GROUP BY currency ORDER BY currency'
+        )->fetchAll(PDO::FETCH_ASSOC);
+
+        // A monthly gift still counts while Stripe says it is active (or in a free trial).
+        $monthly = $this->db->query(
+            'SELECT currency, COUNT(*) AS gifts, SUM(amount) AS total
+               FROM donations
+              WHERE status = \'completed\' AND mode = \'subscription\' AND subscription_status IN (\'active\', \'trialing\')
+              GROUP BY currency ORDER BY currency'
+        )->fetchAll(PDO::FETCH_ASSOC);
+
+        $byStatus = array_fill_keys(self::STATUSES, 0);
+        foreach ($this->db->query('SELECT status, COUNT(*) AS n FROM donations GROUP BY status')->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $byStatus[(string) $row['status']] = (int) $row['n'];
+        }
+
+        $cast = static fn (array $r): array => ['currency' => (string) $r['currency'], 'gifts' => (int) $r['gifts'], 'total' => (int) $r['total']];
+
+        return ['received' => array_map($cast, $received), 'monthly' => array_map($cast, $monthly), 'byStatus' => $byStatus];
+    }
+
+    /** @return array{0: string, 1: list<string>} */
+    private function filter(string $status, string $mode): array
+    {
+        $where = [];
+        $args = [];
+        if (in_array($status, self::STATUSES, true)) {
+            $where[] = 'status = ?';
+            $args[] = $status;
+        }
+        if (in_array($mode, self::MODES, true)) {
+            $where[] = 'mode = ?';
+            $args[] = $mode;
+        }
+
+        return [$where === [] ? '' : ' WHERE ' . implode(' AND ', $where), $args];
+    }
+
     /** Attach a session id found through the webhook's reference, only if none is stored yet. */
     public function attachSessionIfMissing(int $id, string $sessionId): void
     {
