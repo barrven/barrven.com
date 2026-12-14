@@ -46,7 +46,10 @@ function memoryDb(string ...$migrations): PDO
 
 function accountDb(): PDO
 {
-    return memoryDb(dirname(__DIR__) . '/migrations/001_accounts.sql', dirname(__DIR__) . '/migrations/002_email_key.sql', dirname(__DIR__) . '/migrations/003_email_changes.sql');
+    $files = glob(dirname(__DIR__) . '/migrations/*.sql') ?: [];
+    sort($files, SORT_NATURAL);
+
+    return memoryDb(...$files);
 }
 
 function location(Response $response): string
@@ -164,6 +167,22 @@ $legacyDb = accountDb();
 $legacyDb->exec("INSERT INTO users (username, email, password_hash) VALUES ('a', 'x@example.com', 'h'), ('b', 'x+1@example.com', 'h')");
 $legacyStore = new Store($legacyDb);
 check('existing accounts get keys; a colliding later one is left without', (int) $legacyDb->query('SELECT COUNT(*) FROM users WHERE email_key IS NOT NULL')->fetchColumn() === 1);
+
+echo "Store: usernames are unique in any case\n";
+$caseDb = accountDb();
+$caseStore = new Store($caseDb);
+$caseStore->createUser('Sam', 'sam1@example.com', 'h');
+try {
+    $caseStore->createUser('sAM', 'sam2@example.com', 'h'); // what a racing second sign-up would reach
+    check('another casing of a taken name is refused by the database', false);
+} catch (PDOException) {
+    check('another casing of a taken name is refused by the database', true);
+}
+$oldCaseDb = accountDb();
+$oldCaseDb->exec("INSERT INTO users (username, email, password_hash) VALUES ('Lee', 'l1@example.com', 'h'), ('lee', 'l2@example.com', 'h'), ('Max', 'm@example.com', 'h')");
+new Store($oldCaseDb);
+check('existing accounts get keys; a later one differing only in case is left without',
+    $oldCaseDb->query('SELECT GROUP_CONCAT(username_key) FROM (SELECT username_key FROM users ORDER BY user_id)')->fetchColumn() === 'lee,max');
 
 echo "Store: users\n";
 check('name lookup is case-insensitive', (int) ($store->findUserByName('SAM')['user_id'] ?? 0) === 3);
