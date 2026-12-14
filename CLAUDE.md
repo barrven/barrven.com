@@ -75,7 +75,8 @@ with switchable colour themes and site accounts shared by the tier list and quiz
   gets 3 codes, at most one a minute (`AuthController::CODE_*`). Without SMTP,
   production refuses sign-ups and other environments write the code to
   `storage/logs/account.log`. Every existing username is taken, including old
-  password-less ones: they are never claimable. Accounts used to live in
+  password-less ones: they are never claimable. `users.username_key` (lower-cased, unique)
+  makes that hold in any case even for racing sign-ups; `Store::fillUsernameKeys()` fills old rows. Accounts used to live in
   `tierlist.sqlite`: the first time `account.sqlite` is opened,
   `Store::importLegacyUsers()` copies them (password-less ones inert) with the
   same `user_id` (the tier list's lists and uploads are keyed by it), so a new
@@ -95,7 +96,10 @@ with switchable colour themes and site accounts shared by the tier list and quiz
   `admin_devices`) keeps a browser signed in for 90 days, fixed, via an HttpOnly
   cookie whose SHA-256 is stored; `Guard::current()` restores a session from it (no
   password or code), and sign-out, "Forget" (`/admin/devices`) and
-  `Store::resetCredentials()` delete it. `/admin/users` (owner only) lists site
+  `Store::resetCredentials()` delete it. Each admin session records
+  `admins.session_version` (`Guard::newSession()`); `Guard::current()` ends one whose
+  version no longer matches or whose device was forgotten, and `resetCredentials()` and
+  "Forget all devices and sign out everywhere else" (`Store::signOutEverywhere()`) bump it. `/admin/users` (owner only) lists site
   accounts with unlock and sign-out-everywhere, via `Modules\Account\Store`.
   Tests: `php modules/admin/tests/run.php`.
 - Visitor stats (`modules/analytics`): `public/assets/core/visit.js` (loaded by
@@ -255,7 +259,13 @@ with switchable colour themes and site accounts shared by the tier list and quiz
   allows), so no third-party cookies are set before a visitor presses play.
 - Escape all output with `e()`. Use prepared statements only.
 - Every POST needs the CSRF token: `csrf_field()` in forms, `site.fetch()` /
-  `site.postJson()` for fetch calls. Logout and other state changes are POST.
+  `site.postJson()` for fetch calls. Logout and other state changes are POST. A failed
+  check is a 403 (Apache turns an unknown 419 into 500).
+- Cookies take `'secure' => Request::secureCookies()` (always true in production on an
+  https `APP_URL`), never `Request::isHttps()` alone.
+- Final Showdown room codes are 6 characters so people can type them; `POST /tierlist/join`
+  is throttled per IP (`ShowdownStore::reserveJoin`), and every other showdown route answers a
+  non-member exactly as it answers an unknown code. Keep it that way if you add routes.
 - Handlers throw `HttpException($status, $safeMessage)` for expected errors.
   Anything else is logged and shown as a generic error, with details only when
   `APP_DEBUG` is on.
