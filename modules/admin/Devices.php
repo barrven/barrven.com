@@ -127,7 +127,7 @@ final class Devices
         setcookie(self::COOKIE, $value, [
             'expires' => $expires,
             'path' => '/admin',
-            'secure' => Request::isHttps(),
+            'secure' => Request::secureCookies(),
             'httponly' => true,
             'samesite' => 'Lax',
         ]);
