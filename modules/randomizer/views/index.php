@@ -169,6 +169,7 @@ declare(strict_types=1);
                 <div class="player-options">
                     <label><input type="checkbox" id="metronome"> Metronome</label>
                     <label><input type="checkbox" id="count-in"> Count-in (one bar)</label>
+                    <label>Sound <select id="instrument"></select></label>
                 </div>
                 <div class="sheet-section">
                     <div class="sheet-heading">
