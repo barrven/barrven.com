@@ -74,6 +74,7 @@ final class Collector
         $store->recordView([
             'key' => $key,
             'visitor' => $who['visitor'],
+            'client' => $store->clientHash($ip, $now),
             'consent' => $who['consent'],
             'ip' => $who['consent'] ? $ip : null,
             'user_agent' => $who['consent'] ? mb_substr($userAgent, 0, 500) : null,

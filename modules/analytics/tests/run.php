@@ -138,6 +138,18 @@ $db->exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE 
            INSERT INTO views (view_key, visit_id, visitor, day, hour, ts, updated_at, path) SELECT 'flood' || i, 1, 'flooder', '2026-12-01', 1, $t0, $t0, '/' FROM n");
 check('one visitor can add at most ' . Store::MAX_VIEWS_PER_VISITOR . ' views a day', !$store->recordView($view($k(99), 'flooder', $t0 + 5, '/')));
 
+$net = $store->clientHash('192.0.2.50', $t0);
+check('the per-IP key is not the IP and changes daily', strlen($net) === 16 && !str_contains($net, '192')
+    && $store->clientHash('192.0.2.50', $t0 + 60) === $net && $store->clientHash('192.0.2.50', $t0 + 86400) !== $net);
+$net = $store->clientHash('192.0.2.50', $t0); // back to the first day's salt for the rest of this block
+$db->exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < " . (Store::MAX_VIEWS_PER_CLIENT - 1) . ")
+           INSERT INTO view_clients (client, ts) SELECT '$net', $t0 FROM n");
+check('a view under the per-IP cap is recorded and counted', $store->recordView($view($k(300), 'rotating1', $t0 + 6, '/', ['client' => $net]))
+    && (int) $db->query("SELECT COUNT(*) FROM view_clients WHERE client = '$net'")->fetchColumn() === Store::MAX_VIEWS_PER_CLIENT);
+check('one IP can add at most ' . Store::MAX_VIEWS_PER_CLIENT . ' views a day, whatever visitor cookie it sends',
+    !$store->recordView($view($k(301), 'rotating2', $t0 + 7, '/', ['client' => $net])));
+check('another IP is not affected', $store->recordView($view($k(302), 'rotating3', $t0 + 8, '/', ['client' => 'other-network'])));
+
 $db->exec("INSERT INTO views (view_key, visit_id, visitor, day, hour, ts, updated_at, path) VALUES ('ancient', 1, 'x', '2020-01-01', 1, 1577880000, 1577880000, '/')");
 $store->salt('2026-12-03', strtotime('2026-12-03 00:01'));
 check('views older than the retention period are pruned on a new day', (int) $db->query("SELECT COUNT(*) FROM views WHERE view_key = 'ancient'")->fetchColumn() === 0);

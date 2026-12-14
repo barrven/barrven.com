@@ -26,6 +26,7 @@ final class Store
     public const IP_RETAIN_DAYS = 395;           // IP addresses and user agents are cleared after 13 months
     public const VISIT_GAP = 1800;               // 30 minutes without a view starts a new visit
     public const MAX_VIEWS_PER_VISITOR = 1000;   // per 24 hours; anything beyond is noise or abuse
+    public const MAX_VIEWS_PER_CLIENT = 5000;    // per IP address per 24 hours, whatever cookies it sends
     public const MAX_ENGAGED_MS = 4 * 3600 * 1000;
     public const RATINGS = ['up', 'down'];
 
@@ -62,6 +63,12 @@ final class Store
         return ['visitor' => self::consentedVisitor($visitorId), 'consent' => true];
     }
 
+    /** Key for the per-IP cap: the IP alone, with today's salt, so it changes every day. */
+    public function clientHash(string $ip, int $now): string
+    {
+        return substr(hash_hmac('sha256', 'client:' . $ip, $this->salt(date('Y-m-d', $now), $now)), 0, 16);
+    }
+
     /** Visitor key for someone without consent: changes every day. */
     public function visitorHash(string $ip, string $userAgent, string $day, int $now): string
     {
@@ -90,6 +97,9 @@ final class Store
         $pruneRatings = $this->db->prepare('DELETE FROM quiz_ratings WHERE ts < :before');
         $pruneRatings->bindValue(':before', $now - self::RETAIN_DAYS * 86400, PDO::PARAM_INT);
         $pruneRatings->execute();
+        $clients = $this->db->prepare('DELETE FROM view_clients WHERE ts < :before');
+        $clients->bindValue(':before', $now - 86400, PDO::PARAM_INT);
+        $clients->execute();
         $clear = $this->db->prepare('UPDATE views SET ip = NULL, user_agent = NULL WHERE ip IS NOT NULL AND ts < :before');
         $clear->bindValue(':before', $now - self::IP_RETAIN_DAYS * 86400, PDO::PARAM_INT);
         $clear->execute();
@@ -105,20 +115,35 @@ final class Store
      *              referrer: string, channel: string, utm_source: string, utm_medium: string, utm_campaign: string,
      *              country: string, browser: string, os: string, device: string, screen: int, lang: string} $v
      *        ip and user_agent are stored only when consent is true.
-     * @return bool false if the view was a duplicate or over the per-visitor cap
+     *        client (from clientHash()) is the caller's network, for the per-IP cap.
+     * @return bool false if the view was a duplicate or over the per-visitor or per-IP cap
      */
     public function recordView(array $v): bool
     {
-        $count = $this->db->prepare('SELECT COUNT(*) FROM views WHERE visitor = :visitor AND ts > :since');
-        $count->bindValue(':visitor', $v['visitor']);
-        $count->bindValue(':since', $v['ts'] - 86400, PDO::PARAM_INT);
-        $count->execute();
-        if ((int) $count->fetchColumn() >= self::MAX_VIEWS_PER_VISITOR) {
-            return false;
-        }
-
-        $this->db->beginTransaction();
+        // One write transaction from the caps to the insert, so parallel beacons can't all
+        // squeeze under a cap.
+        $this->db->exec('BEGIN IMMEDIATE');
         try {
+            $count = $this->db->prepare('SELECT COUNT(*) FROM views WHERE visitor = :visitor AND ts > :since');
+            $count->bindValue(':visitor', $v['visitor']);
+            $count->bindValue(':since', $v['ts'] - 86400, PDO::PARAM_INT);
+            $count->execute();
+            $overVisitor = (int) $count->fetchColumn() >= self::MAX_VIEWS_PER_VISITOR;
+
+            $client = $v['client'] ?? null;
+            $overClient = false;
+            if (is_string($client) && !$overVisitor) {
+                $count = $this->db->prepare('SELECT COUNT(*) FROM view_clients WHERE client = :client AND ts > :since');
+                $count->bindValue(':client', $client);
+                $count->bindValue(':since', $v['ts'] - 86400, PDO::PARAM_INT);
+                $count->execute();
+                $overClient = (int) $count->fetchColumn() >= self::MAX_VIEWS_PER_CLIENT;
+            }
+            if ($overVisitor || $overClient) {
+                $this->db->exec('COMMIT');
+                return false;
+            }
+
             // Same visit if this visitor's previous view was less than VISIT_GAP ago.
             $last = $this->db->prepare('SELECT visit_id, ts FROM views WHERE visitor = ? ORDER BY ts DESC, id DESC LIMIT 1');
             $last->execute([$v['visitor']]);
@@ -145,7 +170,7 @@ final class Store
             $insert->execute();
 
             if ($insert->rowCount() === 0) { // the same beacon twice
-                $this->db->commit();
+                $this->db->exec('COMMIT');
                 return false;
             }
             if ($visit === null) {
@@ -154,9 +179,15 @@ final class Store
                 $start->bindValue(':id', $id, PDO::PARAM_INT);
                 $start->execute();
             }
-            $this->db->commit();
+            if (is_string($client)) {
+                $mark = $this->db->prepare('INSERT INTO view_clients (client, ts) VALUES (:client, :ts)');
+                $mark->bindValue(':client', $client);
+                $mark->bindValue(':ts', $v['ts'], PDO::PARAM_INT);
+                $mark->execute();
+            }
+            $this->db->exec('COMMIT');
         } catch (\Throwable $e) {
-            $this->db->rollBack();
+            $this->db->exec('ROLLBACK');
             throw $e;
         }
 
