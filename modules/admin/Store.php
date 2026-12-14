@@ -44,7 +44,11 @@ final class Store
         return (int) $this->db->lastInsertId();
     }
 
-    /** New password and 2FA secret; clears any lockout and re-enables the account. */
+    /**
+     * New password and 2FA secret; clears any lockout and re-enables the account. A reset means
+     * the old credentials may be compromised, so every signed-in browser and remembered device
+     * of this admin is signed out too.
+     */
     public function resetCredentials(int $id, string $passwordHash, string $totpSecret): void
     {
         $stmt = $this->db->prepare(
@@ -53,8 +57,21 @@ final class Store
         );
         $stmt->execute([':p' => $passwordHash, ':t' => $totpSecret, ':id' => $id]);
 
-        // A reset means the old credentials may be compromised: forget every remembered device too.
+        $this->signOutEverywhere($id);
+    }
+
+    /**
+     * Ends every session of this admin (Guard::current() compares session_version) and
+     * forgets every remembered device. Returns the new session_version.
+     */
+    public function signOutEverywhere(int $id): int
+    {
+        $stmt = $this->db->prepare('UPDATE admins SET session_version = session_version + 1 WHERE admin_id = :id');
+        $stmt->bindValue(':id', $id, PDO::PARAM_INT);
+        $stmt->execute();
         $this->deleteDevices($id);
+
+        return (int) ($this->findById($id)['session_version'] ?? 0);
     }
 
     public function updatePasswordHash(int $id, string $hash): void
@@ -137,6 +154,18 @@ final class Store
         $stmt->execute();
 
         return $stmt->fetch() ?: null;
+    }
+
+    /** True while the device row exists and hasn't expired: a session started from it ends when it goes. */
+    public function deviceAlive(int $adminId, int $deviceId, int $now): bool
+    {
+        $stmt = $this->db->prepare('SELECT 1 FROM admin_devices WHERE device_id = :id AND admin_id = :a AND expires_at > :now');
+        $stmt->bindValue(':id', $deviceId, PDO::PARAM_INT);
+        $stmt->bindValue(':a', $adminId, PDO::PARAM_INT);
+        $stmt->bindValue(':now', $now, PDO::PARAM_INT);
+        $stmt->execute();
+
+        return $stmt->fetchColumn() !== false;
     }
 
     public function touchDevice(int $deviceId, int $now): void

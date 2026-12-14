@@ -18,7 +18,7 @@ $when = static fn (int $t): string => date('Y-m-d H:i', $t);
     </div>
 
     <?php if ($done === 'forgot' || $done === 'all'): ?>
-        <div class="alert alert-success" role="status"><?= $done === 'all' ? 'All devices forgotten.' : 'Device forgotten.' ?></div>
+        <div class="alert alert-success" role="status"><?= $done === 'all' ? 'All devices forgotten, and every other browser is signed out.' : 'Device forgotten.' ?></div>
     <?php endif; ?>
 
     <div class="card">
@@ -52,10 +52,10 @@ $when = static fn (int $t): string => date('Y-m-d H:i', $t);
                     </tbody>
                 </table>
             </div>
-            <form method="post" action="<?= e(url('/admin/devices/forget-all')) ?>" class="admin-forget-all">
-                <?= csrf_field() ?>
-                <button type="submit" class="btn btn-secondary">Forget all devices</button>
-            </form>
         <?php endif; ?>
+        <form method="post" action="<?= e(url('/admin/devices/forget-all')) ?>" class="admin-forget-all">
+            <?= csrf_field() ?>
+            <button type="submit" class="btn btn-secondary">Forget all devices and sign out everywhere else</button>
+        </form>
     </div>
 </section>

@@ -31,11 +31,34 @@ final class Guard
     public static function sessionValid(mixed $session, int $now): bool
     {
         return is_array($session)
-            && isset($session['id'], $session['login_at'], $session['seen'])
-            && is_int($session['id'])
+            && isset($session['id'], $session['v'], $session['login_at'], $session['seen'])
+            && is_int($session['id']) && is_int($session['v'])
             && is_int($session['login_at']) && is_int($session['seen'])
             && $now - $session['seen'] <= self::IDLE_SECONDS
             && $now - $session['login_at'] <= self::MAX_SECONDS;
+    }
+
+    /**
+     * Whether a valid session still belongs to the admin's current credentials: its generation
+     * matches (a reset or "sign out everywhere" bumps it), and the remembered device it is tied
+     * to, if any, hasn't been forgotten. Pure, so it can be unit tested.
+     */
+    public static function sessionCurrent(array $session, array $admin, bool $deviceAlive): bool
+    {
+        return (int) $admin['disabled'] !== 1
+            && $session['v'] === (int) $admin['session_version']
+            && (!isset($session['device']) || $deviceAlive);
+    }
+
+    /** What a new session stores for $admin. */
+    public static function newSession(array $admin, int $now, ?int $deviceId = null): array
+    {
+        $session = ['id' => (int) $admin['admin_id'], 'v' => (int) $admin['session_version'], 'login_at' => $now, 'seen' => $now];
+        if ($deviceId !== null) {
+            $session['device'] = $deviceId;
+        }
+
+        return $session;
     }
 
     /** The signed-in admin's current database row, or null. Also refreshes the idle timer. */
@@ -49,9 +72,13 @@ final class Guard
             return Devices::restore(new Store());
         }
 
-        // Re-read the account every request, so disabling or deleting an admin takes effect at once.
-        $admin = (new Store())->findById($session['id']);
-        if ($admin === null || (int) $admin['disabled'] === 1) {
+        // Re-read the account every request, so disabling or deleting an admin, resetting their
+        // credentials, signing out everywhere or forgetting this session's device takes effect at once.
+        $store = new Store();
+        $admin = $store->findById($session['id']);
+        $deviceAlive = isset($session['device']) && is_int($session['device'])
+            && $store->deviceAlive($session['id'], $session['device'], time());
+        if ($admin === null || !self::sessionCurrent($session, $admin, $deviceAlive)) {
             unset($_SESSION['admin']);
             return null;
         }
