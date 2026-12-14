@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Tierlist;
 
+use Core\ClientIp;
 use Core\HttpException;
 use Core\Request;
 use Core\Response;
@@ -132,11 +133,21 @@ final class ShowdownController
         $code = strtoupper(trim(Request::post('code')));
         $name = trim(Request::post('name'));
 
+        // The room code is the only key to a showdown (and to the list owner's files in it), so
+        // every join is throttled per IP; one that works is refunded below.
+        $attempt = $this->showdowns->reserveJoin(ClientIp::resolve($_SERVER), time());
+        if ($attempt === null) {
+            $response = $this->joinForm([], 'Too many attempts. Wait an hour and try again.', $code, $name);
+            $response->status = 429;
+            return $response;
+        }
+
         $error = null;
         $showdown = preg_match('/^[A-Z0-9]{6}$/', $code) ? $this->showdowns->byCode($code) : null;
 
         // Someone already in (this browser) just goes back to their room, even after the lobby locks
         if ($showdown !== null && $showdown['status'] === 'open' && $this->sessionVoter($showdown) !== null) {
+            $this->showdowns->refundJoin($attempt);
             return Response::redirect('/tierlist/showdown/' . $code);
         }
 
@@ -154,6 +165,7 @@ final class ShowdownController
             return $response;
         }
 
+        $this->showdowns->refundJoin($attempt);
         $_SESSION['showdown_voters'][$showdown['showdown_id']] = $this->showdowns->addVoter((int) $showdown['showdown_id'], $name);
 
         return Response::redirect('/tierlist/showdown/' . $code);
@@ -161,7 +173,12 @@ final class ShowdownController
 
     public function room(array $params): Response
     {
-        $showdown = $this->showdownOr404($params['code']);
+        // Outsiders go to the join form whether or not the code exists, so this page can't be
+        // used to test codes; the join form is throttled.
+        $showdown = $this->showdowns->byCode(strtoupper($params['code']));
+        if ($showdown === null) {
+            return Response::redirect('/tierlist/join?code=' . rawurlencode(strtoupper($params['code'])));
+        }
         $isOwner = $this->isOwner($showdown);
         $voter = $this->sessionVoter($showdown);
 
@@ -194,7 +211,7 @@ final class ShowdownController
     public function rank(array $params): Response
     {
         $showdown = $this->showdownOr404($params['code']);
-        $voter = $this->sessionVoter($showdown) ?? throw new HttpException(403, 'Join this showdown first.');
+        $voter = $this->sessionVoter($showdown) ?? throw new HttpException(404, 'Showdown not found');
 
         $order = Request::json()['order'] ?? null;
         if (!is_array($order)) {
@@ -212,7 +229,7 @@ final class ShowdownController
     {
         $showdown = $this->showdownOr404($params['code']);
         if ($this->sessionVoter($showdown) === null && !$this->isOwner($showdown)) {
-            throw new HttpException(403, 'Join this showdown first.');
+            throw new HttpException(404, 'Showdown not found'); // same answer as a code that doesn't exist
         }
 
         return Response::json([
