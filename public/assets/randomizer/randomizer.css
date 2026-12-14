@@ -569,6 +569,15 @@
   cursor: pointer;
 }
 
+.player-options select {
+  padding: 4px 8px;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
 .sync-status {
   margin: -8px 0 14px;
   font-size: 0.85rem;
