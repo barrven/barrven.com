@@ -24,7 +24,7 @@ final class Security
             'lifetime' => 0,
             'path' => '/',
             'domain' => '',
-            'secure' => Request::isHttps(),
+            'secure' => Request::secureCookies(),
             'httponly' => true,
             'samesite' => 'Lax',
         ]);
@@ -119,7 +119,8 @@ final class Security
         $expected = $_SESSION['_csrf'] ?? '';
 
         if (!is_string($sent) || !is_string($expected) || $expected === '' || !hash_equals($expected, $sent)) {
-            throw new HttpException(419);
+            // 403, not 419: Apache doesn't know 419 and sent it on as a 500.
+            throw new HttpException(403, 'Your session expired. Reload the page and try again.');
         }
     }
 }

@@ -92,7 +92,7 @@ final class Consent
         setcookie($name, $value, [
             'expires' => $expires ?? time() + self::DAYS * 86400,
             'path' => '/',
-            'secure' => Request::isHttps(),
+            'secure' => Request::secureCookies(),
             'httponly' => $httpOnly,
             'samesite' => 'Lax',
         ]);

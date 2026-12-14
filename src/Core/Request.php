@@ -39,6 +39,16 @@ final class Request
             || (int) ($_SERVER['SERVER_PORT'] ?? 0) === 443;
     }
 
+    /**
+     * Whether cookies must carry Secure. Always in production on an https APP_URL: a request that
+     * reaches the origin over plain HTTP (port 80, or a Cloudflare mode that talks HTTP to the
+     * origin) must not be given a cookie the browser would later send in cleartext.
+     */
+    public static function secureCookies(): bool
+    {
+        return self::isHttps() || (APP_ENV === 'production' && str_starts_with(APP_URL, 'https://'));
+    }
+
     /** True for fetch()/API requests that expect a JSON reply. */
     public static function wantsJson(): bool
     {
