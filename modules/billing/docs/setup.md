@@ -33,8 +33,10 @@ subscription to read and is ignored.
 
 ## Still to build (later)
 
-1. Create the Stripe customer for an account (`Store::linkCustomer`) and a Checkout Session in `subscription`
-   mode with `metadata[user_id]` set, from a plans page.
+1. Create the Stripe customer for an account and link it (`Store::linkCustomer`) before creating a Checkout
+   Session in `subscription` mode for that customer, from a plans page. The webhook applies a subscription
+   only to a customer linked this way: it fetches the subscription from Stripe and never reads an account
+   id from metadata, so a subscription made in the Dashboard or by another integration can't grant a plan.
 2. The account page: show the plan, and a Customer Portal link to change or cancel it.
 3. Gate features with `Billing::planFor()`.
 4. Update the privacy policy when this starts collecting payments for subscriptions.
