@@ -119,6 +119,15 @@ declare(strict_types=1);
                 <button type="button" class="btn" id="cb-etude-make">Write an etude</button>
                 <button type="button" class="btn btn-secondary" id="cb-etude-open" hidden>Open the last etude</button>
             </div>
+            <div class="progress etude-progress" id="cb-etude-progress" hidden>
+                <div class="progress-label">
+                    <span id="cb-etude-progress-text">Writing your etude…</span>
+                    <span id="cb-etude-progress-time"></span>
+                </div>
+                <div class="progress-track" id="cb-etude-progress-bar" role="progressbar" aria-label="Writing the etude" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                    <div class="progress-fill" id="cb-etude-progress-fill"></div>
+                </div>
+            </div>
             <p class="builder-note" id="cb-etude-status" role="status" aria-live="polite"></p>
 <?php else: ?>
             <p class="etude-intro"><a href="<?= e(url(Modules\Account\Auth::loginUrl('/randomizer'))) ?>">Sign in</a> to have an AI-written etude made from this set, using all its scales, arpeggios and articulations.</p>

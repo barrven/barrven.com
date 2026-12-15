@@ -13,6 +13,70 @@
   let last = null;
   let busy = false;
 
+  // The progress bar while an etude is written. The server answers in one go, so the bar is an estimate: it
+  // fills over the time an etude of this size usually takes, then creeps on (never quite reaching the end)
+  // until the answer comes, when it jumps to full.
+  const progress = (() => {
+    const wrap = document.getElementById("cb-etude-progress");
+    const bar = document.getElementById("cb-etude-progress-bar");
+    const fill = document.getElementById("cb-etude-progress-fill");
+    const label = document.getElementById("cb-etude-progress-text");
+    const time = document.getElementById("cb-etude-progress-time");
+    let timer = null;
+    let started = 0;
+    let expected = 0;
+
+    function show(percent, text) {
+      fill.style.width = `${percent}%`;
+      bar.setAttribute("aria-valuenow", String(Math.round(percent)));
+      bar.setAttribute("aria-valuetext", text);
+      label.textContent = text;
+    }
+
+    function tick() {
+      const seconds = (Date.now() - started) / 1000;
+      const share = seconds / expected;
+      let percent;
+      let text;
+      if (share < 1) {
+        percent = 90 * share;
+        text = share < 0.15 ? "Reading your set…" : share < 0.55 ? "Composing the etude…" : share < 0.85 ? "Writing out the notes…" : "Checking the music…";
+      } else {
+        percent = 90 + 8 * (1 - Math.exp(-(seconds - expected) / 20));
+        text = "Taking a little longer than usual…";
+      }
+      show(percent, text);
+      time.textContent = `${Math.floor(seconds)} s`;
+    }
+
+    return {
+      start(scales) {
+        clearInterval(timer);
+        wrap.classList.remove("finishing");
+        expected = Math.min(80, 20 + 6 * scales);   // seconds: a rough guess from the size of the set
+        started = Date.now();
+        wrap.hidden = false;
+        show(0, "Reading your set…");
+        time.textContent = "0 s";
+        timer = setInterval(tick, 500);
+      },
+      // Fills the bar and hides it a moment later; after a failure it hides at once
+      stop(ok) {
+        clearInterval(timer);
+        timer = null;
+        if (!ok) {
+          wrap.hidden = true;
+          return;
+        }
+        wrap.classList.add("finishing");
+        show(100, "Done");
+        setTimeout(() => {
+          if (timer === null) wrap.hidden = true;
+        }, 600);
+      },
+    };
+  })();
+
   function say(text, failed) {
     if (!status) return;
     status.textContent = text;
@@ -52,7 +116,9 @@
     make.setAttribute("aria-busy", "true");
     make.textContent = "Writing…";
     sync();
-    say("Writing your etude. This can take up to a minute.");
+    say("");
+    progress.start(currentSet.length);
+    let ok = false;
     try {
       const etude = await site.postJson("/randomizer/etude", { scales: currentSet });
       if (typeof etude.bass !== "string" || typeof etude.treble !== "string") throw new Error("The etude could not be read.");
@@ -62,11 +128,13 @@
       } catch {
         // Storage unavailable or full: the etude lasts until the page is closed
       }
-      say("");
+      ok = true;
+      progress.stop(true);
       openEtude(last);
     } catch (error) {
       say(error.message || "The etude could not be written. Please try again.", true);
     } finally {
+      if (!ok) progress.stop(false);
       busy = false;
       make.removeAttribute("aria-busy");
       make.textContent = "Write an etude";
