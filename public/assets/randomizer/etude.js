@@ -132,7 +132,10 @@
       progress.stop(true);
       openEtude(last);
     } catch (error) {
-      say(error.message || "The etude could not be written. Please try again.", true);
+      // No status means no answer reached the page at all (the connection dropped): say so in words
+      say(error.status
+        ? error.message || "The etude could not be written. Please try again."
+        : "The connection was lost while the etude was being written. Please try again.", true);
     } finally {
       if (!ok) progress.stop(false);
       busy = false;

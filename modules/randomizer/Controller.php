@@ -88,6 +88,14 @@ final class Controller
                 ->withHeader('Retry-After', (string) $blocked['retry_after']);
         }
 
+        // Waiting for the model can take a minute. On Windows (local development) PHP's time limit counts that
+        // waiting, and the default 30 s cut the request off mid-call, so the browser saw only "Failed to fetch".
+        // Give the call room, and release the session lock so the page's other requests aren't held up meanwhile.
+        @set_time_limit(EtudeClient::TIMEOUT + 30);
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+
         try {
             $reply = $test
                 ? (string) file_get_contents(__DIR__ . '/data/etude-sample.musicxml')
