@@ -17,6 +17,7 @@ return [
         ['POST', '/randomizer/feedback', [Controller::class, 'feedback']],
         ['POST', '/randomizer/state', [Controller::class, 'saveState']],
         ['POST', '/randomizer/etude', [Controller::class, 'etude']],
+        ['GET', '/randomizer/etude/{id:[A-Za-z0-9-]+}', [Controller::class, 'etudeJob']],
         ['GET', '/randomizer/mxml/{file:[A-Za-z0-9.-]+\.musicxml}', [Controller::class, 'sheet']],
     ],
     'redirects' => [
