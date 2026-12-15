@@ -640,6 +640,33 @@
   font-size: 0.95rem;
 }
 
+.etude-variation { margin: 0 0 12px; }
+
+.etude-variation-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 0.95rem;
+}
+
+.etude-variation-head output { font-weight: 600; }
+
+.etude-variation input[type="range"] {
+  width: 100%;
+  margin: 6px 0 2px;
+  accent-color: var(--accent);
+}
+
+.etude-variation-ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.etude-variation-ends span:last-child { text-align: right; }
+
 .etude-actions {
   display: flex;
   flex-wrap: wrap;

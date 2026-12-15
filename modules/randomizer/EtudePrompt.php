@@ -30,18 +30,52 @@ final class EtudePrompt
     ];
     public const ARPEGGIOS = ['Arpeggio', 'Dominant 7th', 'Diminished 7th'];
 
+    /** How freely the scales are treated, from 0 (written straight out) to MAX_VARIATION (highly varied). */
+    public const MAX_VARIATION = 4;
+    public const DEFAULT_VARIATION = 2;
+    public const VARIATION_LABELS = ['Plain', 'A little varied', 'Varied', 'Very varied', 'Highly varied'];
+
+    /** What each variation level asks of the model. */
+    private const VARIATION = [
+        0 => 'Variation level 0 of 4 (plain): this is a plain exercise, not a composition. In each section, write the '
+            . 'scale straight up and straight down over its range, then the arpeggio straight up and straight down, all '
+            . 'in steady eighth notes, with the section\'s articulation pattern. No sequences, turns, patterns, rhythmic '
+            . 'changes, added notes or melody. End each section on its tonic as a half note followed by a rest. This '
+            . 'overrides any wish to make it musical.',
+        1 => 'Variation level 1 of 4 (a little varied): mostly write each scale and arpeggio straight up and down in '
+            . 'steady eighth notes, with one simple pattern per section (for example the scale in groups of four, or in '
+            . 'thirds, once), and the occasional quarter note at the end of a phrase.',
+        2 => 'Variation level 2 of 4 (varied): play each scale in running notes (mostly eighths, some sixteenths if it '
+            . 'suits), ascending and descending, in sequences, turns or broken patterns, over its full range in the '
+            . 'instrument\'s range, and work the arpeggio into it, in clear musical phrases.',
+        3 => 'Variation level 3 of 4 (very varied): use varied patterns: sequences in thirds and fourths, turns, changes '
+            . 'of direction and register, arpeggio inversions and broken chords woven through the scale, and mixed '
+            . 'rhythms (sixteenths, dotted rhythms, the odd syncopation). Every note of each scale and arpeggio must '
+            . 'still be played, and the articulation pattern still applies to the running passages.',
+        4 => 'Variation level 4 of 4 (highly varied): be inventive. Every note of each scale and arpeggio must still '
+            . 'appear, but in unexpected, interesting patterns: interval sequences, wide leaps, inversions, rhythmic '
+            . 'displacement and syncopation, motifs that come back and develop from section to section, contrasts of '
+            . 'register and dynamics. It must stay playable, and the articulation pattern still applies to the running '
+            . 'passages.',
+    ];
+
     /** @param list<string> $sections one line per scale, in order */
-    private function __construct(public readonly array $sections)
+    private function __construct(public readonly array $sections, public readonly int $variation = self::DEFAULT_VARIATION)
     {
     }
 
     /**
      * @param mixed $scales the request's `scales`
      * @param array<string,mixed> $jazz data/jazz.json
+     * @param mixed $variation the request's `variation`: a whole number 0 to MAX_VARIATION (missing means the default)
      * @throws HttpException 422 for anything that isn't a scale the page can make
      */
-    public static function fromRequest(mixed $scales, array $jazz): self
+    public static function fromRequest(mixed $scales, array $jazz, mixed $variation = null): self
     {
+        $variation ??= self::DEFAULT_VARIATION;
+        if (!is_int($variation) || $variation < 0 || $variation > self::MAX_VARIATION) {
+            throw new HttpException(422, 'Choose how varied the etude should be.');
+        }
         if (!is_array($scales) || !array_is_list($scales) || $scales === []) {
             throw new HttpException(422, 'Make a set first: the etude uses its scales.');
         }
@@ -64,7 +98,7 @@ final class EtudePrompt
             $sections[] = isset($item['jazz']) ? self::jazzLine($item, $types) : self::scaleLine($item);
         }
 
-        return new self($sections);
+        return new self($sections, $variation);
     }
 
     /** @param array<string,mixed> $item */
@@ -153,11 +187,10 @@ Rules for the MusicXML:
   (for example "B♭ major, 2 slurred, 2 tongued"). You may add dynamics (<dynamics><mf/></dynamics>, pp to ff).
 
 The music:
-- Take the sections in the order given, each about 4 to 6 measures, and join them smoothly (a rest to breathe,
+- Take the sections in the order given, each about 4 to 8 measures, and join them smoothly (a rest to breathe,
   or a short linking figure). The whole etude is at most 64 measures.
-- In each section, play the scale itself in running notes (mostly eighths, with some sixteenths if it suits),
-  ascending and descending, in sequences, turns or broken patterns, over its full range in the instrument's
-  range, and work the listed arpeggio into it.
+- How freely to treat the scales and arpeggios is set by the variation level in the request: follow it exactly.
+  At every level, each section uses all the notes of its scale and its arpeggio.
 - Apply the section's articulation pattern to its running notes, repeating the pattern in groups:
   "All slurred" = long slurs over whole phrases; "All tongued" = no slurs; "2 slurred, 2 tongued" = in each
   group of 4 notes, slur the first two and tongue the other two; "2 tongued, 2 slurred" = tongue two, slur two;
@@ -175,6 +208,7 @@ TXT;
             $lines[] = ($i + 1) . '. ' . $section;
         }
 
-        return "Write one etude with these sections, in this order:\n" . implode("\n", $lines);
+        return "Write one etude with these sections, in this order:\n" . implode("\n", $lines)
+            . "\n\n" . self::VARIATION[$this->variation];
     }
 }

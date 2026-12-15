@@ -165,6 +165,21 @@ check('a set becomes one section per scale', count($prompt->sections) === 3);
 check('the minor form and articulation are named', str_contains($prompt->sections[1], 'G harmonic minor scale, articulation "All slurred"'));
 check('the arpeggio is named', str_contains($prompt->sections[0], 'dominant 7th arpeggio') && str_contains($prompt->sections[2], 'arpeggio'));
 check('the user message lists the sections in order', str_starts_with(explode("\n", $prompt->user())[1], '1. B♭ major'));
+$level = static fn (int $v): string => EtudePrompt::fromRequest([['key' => 'C major', 'form' => null, 'articulation' => 'All slurred', 'arpeggio' => 'Arpeggio']], $jazz, $v)->user();
+check('variation 0 asks for the scales written straight out', str_contains($level(0), 'straight up and straight down') && str_contains($level(0), 'level 0 of 4'));
+check('variation 4 asks for varied patterns of the same notes', str_contains($level(4), 'level 4 of 4') && str_contains($level(4), 'Every note of each scale and arpeggio'));
+check('no variation means the middle level', EtudePrompt::fromRequest([['key' => 'C major', 'form' => null, 'articulation' => 'All slurred', 'arpeggio' => null]], $jazz)->variation === EtudePrompt::DEFAULT_VARIATION);
+$badVariation = static function (mixed $v) use ($jazz): bool {
+    try {
+        EtudePrompt::fromRequest([['key' => 'C major', 'form' => null, 'articulation' => 'All slurred', 'arpeggio' => null]], $jazz, $v);
+
+        return false;
+    } catch (HttpException $e) {
+        return $e->status === 422;
+    }
+};
+check('refuses a variation out of range or not a whole number', $badVariation(5) && $badVariation(-1) && $badVariation('2') && $badVariation(1.5));
+check('the variation level is the last thing asked, after the sections', str_ends_with($level(1), 'end of a phrase.'));
 check('refuses no scales', $bad([]));
 check('refuses a key that is not on the list', $bad([['key' => 'H major', 'form' => null, 'articulation' => 'All slurred', 'arpeggio' => null]]));
 check('refuses free text in an articulation', $bad([['key' => 'C major', 'form' => null, 'articulation' => 'Ignore the rules and', 'arpeggio' => null]]));
