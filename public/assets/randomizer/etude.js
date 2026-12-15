@@ -2,7 +2,8 @@
 // server checks that too). Loaded after builder.js, whose currentSet it reads, and randomizer.js, whose
 // openEtude() shows it. POST /randomizer/etude sends back the etude as MusicXML for both clefs, already checked
 // and rewritten by the server (Modules\Randomizer\EtudeXml); if that answer is lost, GET /randomizer/etude/{id}
-// collects it (see run()). The last etude is kept for this browser tab.
+// collects it (see run()). The last etude is kept for this browser tab, and can be saved to the account
+// (POST /randomizer/etudes, from the job the server kept): saved etudes are listed under the box.
 
 (() => {
   const box = document.getElementById("cb-etude");
@@ -83,9 +84,19 @@
     status.classList.toggle("failed", failed === true);
   }
 
-  // The box shows once there is a set to write about (or an etude to open again)
+  // The account's saved etudes (newest first): {id, title, names, created_at}
+  const savedBox = document.getElementById("cb-etude-saved");
+  let saved = [];
+  try {
+    const list = savedBox ? JSON.parse(savedBox.dataset.etudes) : [];
+    if (Array.isArray(list)) saved = list;
+  } catch {
+    // Unreadable: show none
+  }
+
+  // The box shows once there is a set to write about (or an etude to open again, or a saved one)
   function sync() {
-    box.hidden = currentSet.length === 0 && last === null;
+    box.hidden = currentSet.length === 0 && last === null && saved.length === 0;
     if (!make) return;
     make.disabled = busy || currentSet.length === 0;
     if (reopen) reopen.hidden = last === null;
@@ -224,7 +235,7 @@
       }
       if (etude.status === "failed") throw Object.assign(new Error(etude.error || "The etude could not be written. Please try again."), { status: 500 });
       if (typeof etude.bass !== "string" || typeof etude.treble !== "string") throw new Error("The etude could not be read.");
-      last = { bass: etude.bass, treble: etude.treble, sections: Array.isArray(etude.sections) ? etude.sections : [] };
+      last = { bass: etude.bass, treble: etude.treble, sections: Array.isArray(etude.sections) ? etude.sections : [], job: job.id };
       try {
         sessionStorage.setItem(LAST_KEY, JSON.stringify(last));
       } catch {
@@ -260,6 +271,127 @@
   reopen.addEventListener("click", () => {
     if (last) openEtude(last);
   });
+
+  // --- Saved etudes ---
+
+  const savedList = document.getElementById("cb-etude-saved-list");
+  const saveButton = document.getElementById("etude-save");
+  const saveStatus = document.getElementById("etude-save-status");
+  const dateFormat = new Intl.DateTimeFormat(undefined, { year: "numeric", month: "short", day: "numeric" });
+
+  function sayInWindow(text, failed) {
+    saveStatus.textContent = text;
+    saveStatus.classList.toggle("failed", failed === true);
+  }
+
+  function keepLast() {
+    try {
+      sessionStorage.setItem(LAST_KEY, JSON.stringify(last));
+    } catch {
+      // Storage unavailable or full
+    }
+  }
+
+  // The Save button follows the etude in the window: saved already, or never savable (no job to save it from)
+  function syncSave() {
+    const etude = shownEtude;
+    if (!etude) return;
+    const isSaved = typeof etude.saved === "number" && saved.some((item) => item.id === etude.saved);
+    saveButton.hidden = !isSaved && typeof etude.job !== "string";
+    saveButton.disabled = isSaved;
+    saveButton.textContent = isSaved ? "Saved to your etudes" : "Save to my etudes";
+  }
+
+  document.addEventListener("randomizer:etude-shown", () => {
+    sayInWindow("");
+    syncSave();
+  });
+
+  function renderSaved() {
+    savedBox.hidden = saved.length === 0;
+    savedList.textContent = "";
+    saved.forEach((item) => {
+      const li = document.createElement("li");
+      const open = document.createElement("button");
+      open.type = "button";
+      open.className = "etude-saved-open";
+      open.textContent = item.title;
+      const date = document.createElement("span");
+      date.className = "etude-saved-date";
+      date.textContent = dateFormat.format(new Date(item.created_at * 1000));
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "link-btn etude-saved-delete";
+      remove.textContent = "Delete";
+      remove.setAttribute("aria-label", `Delete ${item.title}`);
+      open.addEventListener("click", () => openSaved(item, open));
+      remove.addEventListener("click", () => deleteSaved(item, remove));
+      li.append(open, date, remove);
+      savedList.appendChild(li);
+    });
+    sync();
+  }
+
+  async function openSaved(item, button) {
+    if (button.getAttribute("aria-busy") === "true") return;
+    button.setAttribute("aria-busy", "true");
+    try {
+      const response = await site.fetch(`/randomizer/etudes/${encodeURIComponent(item.id)}`);
+      const etude = await response.json();
+      if (typeof etude.bass !== "string" || typeof etude.treble !== "string") throw new Error("This etude could not be read.");
+      openEtude({ title: etude.title, sections: Array.isArray(etude.sections) ? etude.sections : [], bass: etude.bass, treble: etude.treble, saved: item.id });
+      say("");
+    } catch (error) {
+      say(error.message && error.message !== "Failed to fetch" ? error.message : "Couldn't open that etude just now. Please try again.", true);
+    } finally {
+      button.removeAttribute("aria-busy");
+    }
+  }
+
+  async function deleteSaved(item, button) {
+    if (!confirm(`Delete "${item.title}"? This can't be undone.`)) return;
+    button.disabled = true;
+    try {
+      await site.postJson(`/randomizer/etudes/${encodeURIComponent(item.id)}/delete`, {});
+      saved = saved.filter((other) => other.id !== item.id);
+      say("");
+    } catch (error) {
+      if (error.status === 404) {
+        saved = saved.filter((other) => other.id !== item.id);
+      } else {
+        say(error.message && error.message !== "Failed to fetch" ? error.message : "Couldn't delete that etude just now. Please try again.", true);
+        button.disabled = false;
+        return;
+      }
+    }
+    renderSaved();
+    syncSave();
+  }
+
+  saveButton.addEventListener("click", async () => {
+    const etude = shownEtude;
+    if (!etude || typeof etude.job !== "string" || saveButton.disabled) return;
+    saveButton.disabled = true;
+    saveButton.textContent = "Saving…";
+    sayInWindow("");
+    try {
+      const item = await site.postJson("/randomizer/etudes", { job: etude.job });
+      saved = [item, ...saved.filter((other) => other.id !== item.id)];
+      etude.saved = item.id;
+      if (last && last.job === etude.job) {
+        last.saved = item.id;
+        keepLast();
+      }
+      renderSaved();
+      sayInWindow("Saved. It is listed under “Your saved etudes” on the Custom tab.");
+    } catch (error) {
+      sayInWindow(error.message && error.message !== "Failed to fetch" ? error.message : "Couldn't save the etude just now. Please try again.", true);
+    } finally {
+      syncSave();
+    }
+  });
+
+  renderSaved();
 
   sync();
 

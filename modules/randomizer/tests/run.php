@@ -14,6 +14,7 @@ use Core\HttpException;
 use Modules\Randomizer\EtudeClient;
 use Modules\Randomizer\EtudeException;
 use Modules\Randomizer\EtudeJobs;
+use Modules\Randomizer\EtudeLibrary;
 use Modules\Randomizer\EtudeLimiter;
 use Modules\Randomizer\EtudePrompt;
 use Modules\Randomizer\EtudeXml;
@@ -324,6 +325,41 @@ $jobs->start('d1b2c3d4-e5f6-4711-8899-aabbccddeeff', 9);
 check('jobs older than a day are deleted', $jobs->get($id, 7) === null);
 $jobs->deleteFor(9);
 check('account deletion removes its jobs', $jobs->get('d1b2c3d4-e5f6-4711-8899-aabbccddeeff', 9) === null);
+
+echo "Etudes: saved to the account\n";
+$db->exec((string) file_get_contents(dirname(__DIR__) . '/migrations/004_saved_etudes.sql'));
+$library = new EtudeLibrary($db, static function () use (&$now): int {
+    return $now;
+});
+$result = ['sections' => ['C major scale, articulation "All slurred"', 'D dorian (jazz scale), one octave, mixed articulation', 'A harmonic minor scale, articulation "All tongued"', 'F major scale, articulation "All tongued"'], 'bass' => '<b/>', 'treble' => '<t/>'];
+check('short names from the section lines', EtudeLibrary::names($result['sections']) === ['C major', 'D dorian', 'A harmonic minor', 'F major']);
+check('a title names the first scales', EtudeLibrary::title($result['sections']) === 'Etude on C major, D dorian, A harmonic minor and 1 more'
+    && EtudeLibrary::title(['C major scale, x', 'G major scale, y']) === 'Etude on C major and G major' && EtudeLibrary::title(['C major scale, x']) === 'Etude on C major');
+$entry = $library->save(7, 'e1b2c3d4-e5f6-4711-8899-aabbccddeeff', $result);
+check('saves an etude', $entry['id'] > 0 && $entry['names'][1] === 'D dorian' && $library->get($entry['id'], 7)['treble'] === '<t/>');
+check('saving the same job again keeps one copy', $library->save(7, 'e1b2c3d4-e5f6-4711-8899-aabbccddeeff', $result)['id'] === $entry['id'] && count($library->list(7)) === 1);
+check('another account cannot see or delete it', $library->get($entry['id'], 8) === null && $library->list(8) === [] && !$library->delete($entry['id'], 8));
+$now += 10;
+$second = $library->save(7, 'f1b2c3d4-e5f6-4711-8899-aabbccddeeff', $result);
+check('lists the newest first', array_column($library->list(7), 'id') === [$second['id'], $entry['id']]);
+check('deletes one', $library->delete($entry['id'], 7) && $library->get($entry['id'], 7) === null && count($library->list(7)) === 1);
+$refused = static function (Closure $fn): ?int {
+    try {
+        $fn();
+
+        return null;
+    } catch (HttpException $e) {
+        return $e->status;
+    }
+};
+check('refuses a result without music', $refused(static fn () => $library->save(7, 'g1b2c3d4-e5f6-4711-8899-aabbccddeeff', ['sections' => ['C major scale, x']])) === 422);
+for ($i = 0; $i < EtudeLibrary::MAX; $i++) {
+    $library->save(9, sprintf('job-%04d-aaaaaaaaaaaaaaaa', $i), $result);
+}
+check('keeps up to the limit', count($library->list(9)) === EtudeLibrary::MAX);
+check('refuses one more past the limit', $refused(static fn () => $library->save(9, 'job-over-aaaaaaaaaaaaaaaa', $result)) === 409);
+$library->deleteFor(9);
+check('account deletion removes its saved etudes', $library->list(9) === [] && count($library->list(7)) === 1);
 
 echo "\n$passed passed, $failed failed\n";
 exit($failed === 0 ? 0 : 1);

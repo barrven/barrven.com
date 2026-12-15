@@ -81,6 +81,7 @@ const store = (() => {
     "scale-randomizer-progress", "scale-randomizer-problems", "scale-randomizer-clef", "scale-randomizer-tab",
     "scale-randomizer-builder", "scale-randomizer-builder-set", "scale-randomizer-presets",
     "scale-randomizer-tempo", "scale-randomizer-player-options", "scale-randomizer-etude-variation",
+    "scale-randomizer-sheet-zoom",
   ];
   const status = document.getElementById("sync-status");
   const accountNote = status.textContent.trim();
@@ -429,29 +430,120 @@ document.addEventListener("keydown", (event) => {
 // The MusicXML text of each section's current file, so the player can read the notes from it
 const sheetXml = new WeakMap();
 
+// --- Size of the music ---
+// The music is drawn at a zoom the reader picks: "fit" (the default) scales it to the window's width, but never
+// below FIT.min, where the notes would get too small to read; past that OSMD puts fewer bars on each line
+// instead. The other choices are fixed sizes. The choice is remembered with the page's other settings.
+const ZOOM_KEY = "scale-randomizer-sheet-zoom";
+const ZOOMS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.2, 1.4];
+const FIT = { width: 1100, min: 0.6, max: 1 };   // fit: 1100 px of width draws at 100%, a phone at 60%
+const zoomSelect = document.getElementById("sheet-zoom");
+let zoomChoice = "fit";
+try {
+  const saved = store.getItem(ZOOM_KEY);
+  if (saved !== null && ZOOMS.includes(Number(saved))) zoomChoice = saved;
+} catch {
+  // Storage unavailable: fit to width
+}
+
+// The drawn sheets (container -> OSMD), so a new size or window width redraws them without fetching again
+const sheets = new Map();
+
+function fitZoom(container) {
+  const width = container.clientWidth;
+  return Math.round(Math.min(FIT.max, Math.max(FIT.min, width / FIT.width)) * 100) / 100;
+}
+
+function zoomFor(container) {
+  return zoomChoice === "fit" ? fitZoom(container) : Number(zoomChoice);
+}
+
+// Shows the choice in the menu; "Fit to width" also says the size it came to
+function showZoom() {
+  zoomSelect.value = zoomChoice;
+  const fit = zoomSelect.querySelector('option[value="fit"]');
+  fit.textContent = !modal.hidden && scaleContainer.clientWidth > 0
+    ? `Fit to width (${Math.round(fitZoom(scaleContainer) * 100)}%)`
+    : "Fit to width";
+}
+
+// OSMD's drawing options for the window. "compact" leaves out the space kept for titles and credits, and the
+// part name ("Bass") is left out too.
+function sheetOptions(options) {
+  return {
+    autoResize: false,
+    drawTitle: false,
+    drawPartNames: false,
+    drawingParameters: "compact",
+    ...options,
+  };
+}
+
+// OSMD centres an etude's section label ("C major, all slurred") over the first note of its line, so a long one
+// can start left of the page and be cut off. This moves any text that starts left of `left` (in the SVG's
+// units) to start there. Also used by pdf.js.
+function keepTextInside(root, left) {
+  root.querySelectorAll("svg text").forEach((text) => {
+    const x = Number(text.getAttribute("x"));
+    if (Number.isFinite(x) && x < left) text.setAttribute("x", String(left));
+  });
+}
+
+function draw(container, osmd) {
+  osmd.zoom = zoomFor(container);
+  osmd.render();
+  keepTextInside(container, 4);
+}
+
+function redraw(container) {
+  const osmd = sheets.get(container);
+  if (!osmd || container.clientWidth === 0) return;
+  try {
+    draw(container, osmd);
+  } catch {
+    // Keep what is on screen
+  }
+}
+
+function redrawAll() {
+  sheets.forEach((osmd, container) => redraw(container));
+  showZoom();
+}
+
+function setZoom(choice) {
+  zoomChoice = choice;
+  try {
+    store.setItem(ZOOM_KEY, choice);
+  } catch {
+    // Storage unavailable: the choice lasts until the page is closed
+  }
+  redrawAll();
+}
+
 // Draws MusicXML text in a container and keeps the text for the player. Extra OSMD options can be given
 // (the etude asks OSMD to beam its notes, as it carries no beams of its own).
 async function renderXml(container, xml, options) {
+  sheets.delete(container);
   sheetXml.set(container, xml);
   container.textContent = "";
-  const osmd = new opensheetmusicdisplay.OpenSheetMusicDisplay(container, {
-    autoResize: true,
-    drawTitle: false,
-    ...options,
-  });
+  const osmd = new opensheetmusicdisplay.OpenSheetMusicDisplay(container, sheetOptions(options));
   await osmd.load(xml);
-  osmd.render();
+  draw(container, osmd);
+  sheets.set(container, osmd);
+  showZoom();
 }
 
 async function renderSheet(container, fileName) {
   container.textContent = "Loading…";
   sheetXml.delete(container);
+  sheets.delete(container);
   try {
     const response = await fetch(`/randomizer/mxml/${encodeURIComponent(fileName)}`);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     await renderXml(container, await response.text());
   } catch (err) {
     sheetXml.delete(container);
+    sheets.delete(container);
     container.textContent = `Couldn't load ${fileName}.`;
   }
 }
@@ -471,26 +563,112 @@ function openSheets(li, title, scaleFile, arpeggio) {
   // The custom layout can leave the arpeggio out; then only the scale is shown
   arpeggioSection.hidden = !arpeggio;
   if (arpeggio) arpeggioHeading.textContent = arpeggio.heading;
+  if (!arpeggio) sheets.delete(arpeggioContainer);
+  showEtudeTools(null);
   modal.hidden = false;
 
   renderSheet(scaleContainer, withClef(scaleFile));
   if (arpeggio) renderSheet(arpeggioContainer, withClef(arpeggio.file));
 }
 
+// The short name of each scale of an etude ("C major", "A harmonic minor", "D dorian"), from its section lines
+// (see Modules\Randomizer\EtudePrompt: "<name> scale, articulation ..." or "<name> (jazz scale), ...")
+function etudeNames(etude) {
+  return (etude.sections || []).map((line) => String(line).split(/ scale,| \(jazz scale\)/)[0]);
+}
+
+function etudeTitle(etude) {
+  if (typeof etude.title === "string" && etude.title !== "" && etude.title !== "Etude") return etude.title;
+  const count = (etude.sections || []).length;
+  return `Etude on ${count} ${count === 1 ? "scale" : "scales"}`;
+}
+
+// The etude open in the window (null for a scale): the PDF and Save buttons work on it (see etude.js)
+let shownEtude = null;
+const etudeTools = document.getElementById("etude-tools");
+
+function showEtudeTools(etude) {
+  shownEtude = etude;
+  etudeTools.hidden = etude === null;
+  document.dispatchEvent(new CustomEvent("randomizer:etude-shown", { detail: etude }));
+}
+
 // Opens the sheet music window for an etude (see etude.js): one score, in the clef chosen now
 function openEtude(etude) {
   document.querySelectorAll(".entry.expanded").forEach(el => el.classList.remove("expanded"));
   const treble = currentClef === "treble";
-  modalTitle.textContent = `Etude on ${etude.sections.length} ${etude.sections.length === 1 ? "scale" : "scales"}` + (treble ? " (treble clef)" : "");
+  modalTitle.textContent = etudeTitle(etude) + (treble ? " (treble clef)" : "");
   scaleHeading.textContent = "Etude";
   arpeggioSection.hidden = true;
+  sheets.delete(arpeggioContainer);
+  showEtudeTools(etude);
   modal.hidden = false;
   scaleContainer.textContent = "Loading…";
   renderXml(scaleContainer, treble ? etude.treble : etude.bass, { autoBeam: true }).catch(() => {
     sheetXml.delete(scaleContainer);
+    sheets.delete(scaleContainer);
     scaleContainer.textContent = "Couldn't show this etude. Try writing another one.";
   });
 }
+
+// The etude as a PDF to download, in the clef chosen now (see pdf.js)
+const pdfButton = document.getElementById("etude-pdf");
+pdfButton.addEventListener("click", async () => {
+  if (!shownEtude || pdfButton.disabled) return;
+  const etude = shownEtude;
+  const treble = currentClef === "treble";
+  const label = pdfButton.textContent;
+  pdfButton.disabled = true;
+  pdfButton.textContent = "Making the PDF…";
+  try {
+    await sheetPdf.download({
+      xml: treble ? etude.treble : etude.bass,
+      title: etudeTitle(etude) + (treble ? " (treble clef, B♭ trumpet)" : " (bass clef)"),
+      subtitle: etudeNames(etude).join(" · "),
+      fileName: `etude-${new Date().toISOString().slice(0, 10)}${treble ? "-treble" : ""}.pdf`,
+      options: { autoBeam: true },
+    });
+    pdfButton.textContent = label;
+  } catch {
+    pdfButton.textContent = "Couldn't make the PDF";
+    setTimeout(() => {
+      pdfButton.textContent = label;
+    }, 2500);
+  } finally {
+    pdfButton.disabled = false;
+  }
+});
+
+// The size controls: the menu, and smaller / larger buttons that step through the fixed sizes (from "fit",
+// they start at the size it came to)
+function stepZoom(direction) {
+  const now = zoomFor(scaleContainer.clientWidth > 0 ? scaleContainer : arpeggioContainer);
+  const next = direction < 0
+    ? [...ZOOMS].reverse().find((z) => z < now - 0.001)
+    : ZOOMS.find((z) => z > now + 0.001);
+  if (next !== undefined) setZoom(String(next));
+}
+
+zoomSelect.addEventListener("change", () => setZoom(zoomSelect.value));
+document.getElementById("zoom-out").addEventListener("click", () => stepZoom(-1));
+document.getElementById("zoom-in").addEventListener("click", () => stepZoom(1));
+showZoom();
+
+// A new window width reflows the music (and, fitting to width, resizes it). Only width changes count: drawing
+// the music changes the height.
+(() => {
+  let width = 0;
+  let timer = null;
+  new ResizeObserver((entries) => {
+    const now = Math.round(entries[0].contentRect.width);
+    if (now === width || now === 0) return;
+    const first = width === 0;
+    width = now;
+    if (first) return;
+    clearTimeout(timer);
+    timer = setTimeout(redrawAll, 150);
+  }).observe(document.querySelector("#sheet-modal .modal-body"));
+})();
 
 function openSheetMusic(li, key, form, articulation, arpeggioType) {
   openSheets(
