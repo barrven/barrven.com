@@ -6,14 +6,23 @@ namespace Modules\Billing;
 
 /**
  * Applies Stripe subscription events to billing.sqlite. The caller has already checked the
- * event's signature (BillingController::webhook), so the event body can be trusted.
+ * event's signature (BillingController::webhook). Like the donation webhook, only the event's
+ * subscription id is taken from it: the subscription itself is fetched fresh from Stripe, and
+ * it is applied only to an account its customer was already linked to (Store::linkCustomer,
+ * by our own checkout). Metadata is never trusted to name an account.
  */
 final class Subscriptions
 {
     public const EVENTS = ['customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted'];
 
-    public function __construct(private readonly Store $store, private readonly Plans $plans)
+    /** @param \Closure(string): array<string, mixed> $fetch subscription id => the subscription, from Stripe */
+    public function __construct(private readonly Store $store, private readonly Plans $plans, private readonly \Closure $fetch)
     {
+    }
+
+    public static function fetchWith(\Modules\Donate\StripeApi $stripe): \Closure
+    {
+        return static fn (string $id): array => $stripe->get('/v1/subscriptions/' . rawurlencode($id));
     }
 
     /**
@@ -30,17 +39,15 @@ final class Subscriptions
             return 'ignored';   // other events, and "thin" events that carry no object to read
         }
 
+        // Read the subscription from Stripe (outside the transaction: it's a network call).
+        $object = ($this->fetch)($object['id']);
+        if (($object['id'] ?? null) !== ($event['data']['object']['id'] ?? null)) {
+            return 'ignored';
+        }
+
         return $this->store->transaction(function () use ($event, $eventId, $object): string {
             $customerId = is_string($object['customer'] ?? null) ? $object['customer'] : '';
             $userId = $customerId !== '' ? $this->store->userForCustomer($customerId) : null;
-            if ($userId === null) {
-                // The checkout that makes a subscription will put our account id in its metadata.
-                $meta = $object['metadata']['user_id'] ?? null;
-                if (is_string($meta) && ctype_digit($meta) && (int) $meta > 0 && $customerId !== '') {
-                    $userId = (int) $meta;
-                    $this->store->linkCustomer($userId, $customerId);
-                }
-            }
             if ($userId === null) {
                 // Not recorded as applied: Stripe retries it, and by then the checkout may have linked the customer.
                 return 'unknown-customer';

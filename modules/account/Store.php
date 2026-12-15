@@ -23,6 +23,7 @@ final class Store
         if ($db !== null) {
             $this->db = $db;
             $this->fillEmailKeys();
+            $this->fillUsernameKeys();
             return;
         }
 
@@ -32,6 +33,7 @@ final class Store
             $this->importLegacyUsers(is_file($legacy) ? Db::module('tierlist') : null);
         }
         $this->fillEmailKeys();
+        $this->fillUsernameKeys();
     }
 
     /**
@@ -84,6 +86,25 @@ final class Store
         }
     }
 
+    /**
+     * Gives every account without one a username_key (accounts from before the column, and
+     * imported ones). As with email keys, a later account whose name differs from an older
+     * one only in case is left without, so it keeps working but blocks nothing.
+     */
+    private function fillUsernameKeys(): void
+    {
+        $ids = $this->db->query('SELECT user_id FROM users WHERE username_key IS NULL ORDER BY user_id')->fetchAll(PDO::FETCH_COLUMN);
+        $update = $this->db->prepare('UPDATE users SET username_key = lower(username) WHERE user_id = :id');
+        foreach ($ids as $id) {
+            $update->bindValue(':id', (int) $id, PDO::PARAM_INT);
+            try {
+                $update->execute();
+            } catch (\PDOException) {
+                // An older account has this name in another case: see above.
+            }
+        }
+    }
+
     /** True when an account already uses this address or an alias of it. */
     public function emailTaken(string $email): bool
     {
@@ -121,13 +142,17 @@ final class Store
         return $stmt->fetch() ?: null;
     }
 
-    /** A new account whose email has just been confirmed with a sign-up code. */
+    /**
+     * A new account whose email has just been confirmed with a sign-up code. Throws a
+     * PDOException if the username (in any case) or the email was taken in the meantime.
+     */
     public function createUser(string $username, string $email, string $passwordHash): int
     {
         $stmt = $this->db->prepare(
-            'INSERT INTO users (username, email, email_key, password_hash, email_verified_at) VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)'
+            'INSERT INTO users (username, username_key, email, email_key, password_hash, email_verified_at)
+             VALUES (:u, lower(:u), :e, :ek, :p, CURRENT_TIMESTAMP)'
         );
-        $stmt->execute([$username, strtolower($email), self::emailKey($email), $passwordHash]);
+        $stmt->execute([':u' => $username, ':e' => strtolower($email), ':ek' => self::emailKey($email), ':p' => $passwordHash]);
 
         return (int) $this->db->lastInsertId();
     }

@@ -144,7 +144,7 @@ final class Theme
         setcookie(self::COOKIE, $value, [
             'expires' => $expires,
             'path' => '/',
-            'secure' => Request::isHttps(),
+            'secure' => Request::secureCookies(),
             'httponly' => false,
             'samesite' => 'Lax',
         ]);

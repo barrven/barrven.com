@@ -7,6 +7,7 @@ namespace Modules\Billing;
 use Core\Log;
 use Core\Response;
 use Modules\Donate\Signature;
+use Modules\Donate\StripeApi;
 
 /**
  * POST /billing/webhook: Stripe tells us about subscription changes. It is in
@@ -40,7 +41,7 @@ final class BillingController
         }
 
         try {
-            $result = (new Subscriptions(new Store(), Plans::fromEnv()))->handleEvent($event);
+            $result = (new Subscriptions(new Store(), Plans::fromEnv(), Subscriptions::fetchWith(StripeApi::fromEnv())))->handleEvent($event);
             Log::info('Billing event ' . (string) ($event['type'] ?? '?') . ': ' . $result, 'billing');
         } catch (\Throwable $e) {
             // Not recorded as applied (the transaction rolled back), so Stripe will deliver it again.

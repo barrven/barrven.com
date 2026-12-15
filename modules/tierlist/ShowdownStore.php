@@ -19,11 +19,61 @@ final class ShowdownStore
     private const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // no 0/O/1/I
     public const MIN_ITEMS = 2;
 
+    /** Failed joins allowed per client in any rolling hour. 32^6 codes make guessing hopeless at this rate. */
+    public const JOIN_ATTEMPTS_PER_HOUR = 20;
+    public const JOIN_WINDOW = 3600;
+
     private PDO $db;
 
-    public function __construct()
+    public function __construct(?PDO $db = null)
     {
-        $this->db = Db::module('tierlist');
+        $this->db = $db ?? Db::module('tierlist');
+    }
+
+    // ---- Join throttle ----
+
+    /**
+     * Spends one join attempt for $client (an IP address), counted and recorded in one write
+     * transaction so parallel requests can't all slip under the limit. Returns the attempt's id,
+     * to pass to refundJoin() when the join succeeds, or null when the client is over the limit.
+     */
+    public function reserveJoin(string $client, int $now): ?int
+    {
+        $id = hash('sha256', $client);
+
+        $this->db->exec('BEGIN IMMEDIATE');
+        try {
+            $purge = $this->db->prepare('DELETE FROM showdown_join_attempts WHERE created_at <= ?');
+            $purge->bindValue(1, $now - self::JOIN_WINDOW, PDO::PARAM_INT);
+            $purge->execute();
+
+            $count = $this->db->prepare('SELECT COUNT(*) FROM showdown_join_attempts WHERE client = ?');
+            $count->execute([$id]);
+            if ((int) $count->fetchColumn() >= self::JOIN_ATTEMPTS_PER_HOUR) {
+                $this->db->exec('COMMIT');
+                return null;
+            }
+
+            $insert = $this->db->prepare('INSERT INTO showdown_join_attempts (client, created_at) VALUES (?, ?)');
+            $insert->bindValue(1, $id);
+            $insert->bindValue(2, $now, PDO::PARAM_INT);
+            $insert->execute();
+            $attempt = (int) $this->db->lastInsertId();
+            $this->db->exec('COMMIT');
+
+            return $attempt;
+        } catch (\Throwable $e) {
+            $this->db->exec('ROLLBACK');
+            throw $e;
+        }
+    }
+
+    /** A join that worked doesn't count against the limit. */
+    public function refundJoin(int $attemptId): void
+    {
+        $stmt = $this->db->prepare('DELETE FROM showdown_join_attempts WHERE attempt_id = ?');
+        $stmt->bindValue(1, $attemptId, PDO::PARAM_INT);
+        $stmt->execute();
     }
 
     // ---- Rooms ----

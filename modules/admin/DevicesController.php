@@ -42,6 +42,11 @@ final class DevicesController
         if ($isCurrent) {
             Devices::clearCookie();
         }
+        // Sessions started from that device end with it (Guard::sessionCurrent()); this browser's
+        // own session stays, as before, so forgetting it here doesn't sign you out mid-click.
+        if (($_SESSION['admin']['device'] ?? null) === $deviceId) {
+            unset($_SESSION['admin']['device']);
+        }
 
         Audit::record('device.forgotten', $adminId, (string) $admin['username'], "device $deviceId");
 
@@ -53,9 +58,12 @@ final class DevicesController
         $admin = Guard::require();
         $adminId = (int) $admin['admin_id'];
 
-        $this->store->deleteDevices($adminId);
+        // Forgets every device and ends every other browser's session, then keeps this one.
+        $version = $this->store->signOutEverywhere($adminId);
         Devices::clearCookie();
-        Audit::record('device.forgotten', $adminId, (string) $admin['username'], 'all devices');
+        $_SESSION['admin']['v'] = $version;
+        unset($_SESSION['admin']['device']);
+        Audit::record('device.forgotten', $adminId, (string) $admin['username'], 'all devices, signed out everywhere else');
 
         return Response::redirect('/admin/devices?done=all');
     }

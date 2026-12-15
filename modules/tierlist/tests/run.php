@@ -11,6 +11,7 @@ require dirname(__DIR__, 3) . '/src/bootstrap.php';
 
 use Core\ClientIp;
 use Modules\Tierlist\AuditLog;
+use Modules\Tierlist\ShowdownStore;
 use Modules\Tierlist\Store;
 use Modules\Tierlist\Thumbnail;
 
@@ -148,6 +149,23 @@ check('a spoofed CF header from a non-Cloudflare address is ignored',
 check('the CF header is believed from a Cloudflare address',
     ClientIp::resolve(['REMOTE_ADDR' => '172.67.10.10', 'HTTP_CF_CONNECTING_IP' => '198.51.100.7']) === '198.51.100.7');
 check('audit log lines cannot be forged with newlines', !str_contains(AuditLog::clean("a\nb"), "\n"));
+
+echo "Showdown join throttle\n";
+$showdowns = new ShowdownStore($pdo);
+$t = 5_000_000;
+$ids = [];
+for ($i = 0; $i < ShowdownStore::JOIN_ATTEMPTS_PER_HOUR; $i++) {
+    $ids[] = $showdowns->reserveJoin('203.0.113.9', $t + $i);
+}
+check('joins are allowed up to the hourly limit', !in_array(null, $ids, true));
+check('the next failed join is refused', $showdowns->reserveJoin('203.0.113.9', $t + 100) === null);
+check('another IP is not affected', $showdowns->reserveJoin('198.51.100.1', $t + 100) !== null);
+$showdowns->refundJoin((int) $ids[0]);
+check('a join that worked is refunded', $showdowns->reserveJoin('203.0.113.9', $t + 101) !== null);
+check('attempts age out after an hour', $showdowns->reserveJoin('203.0.113.9', $t + ShowdownStore::JOIN_WINDOW + 50) !== null);
+check('only a hash of the IP is stored', !str_contains(json_encode($pdo->query('SELECT client FROM showdown_join_attempts')->fetchAll()), '203.0.113.9'));
+$src = (string) file_get_contents(dirname(__DIR__) . '/ShowdownController.php');
+check('non-members get the same 404 as an unknown code', !str_contains($src, 'HttpException(403'));
 
 echo "\n$passed passed, $failed failed\n";
 exit($failed === 0 ? 0 : 1);

@@ -43,8 +43,12 @@ function subEvent(string $id, string $type, array $overrides = [], int $created 
         'items' => ['data' => [['price' => ['id' => 'price_pro'], 'current_period_end' => 5000]]],
     ];
 
+    $GLOBALS['stripeSubs'][$object['id']] = $object; // what a fresh GET from Stripe returns now
+
     return ['id' => $id, 'type' => $type, 'created' => $created, 'data' => ['object' => $object]];
 }
+
+$fetch = static fn (string $id): array => $GLOBALS['stripeSubs'][$id] ?? [];
 
 echo "Plans\n";
 $plans = Plans::parse('pro=price_abc, team=price_def,bad,=price_x,Evil=price_y,pro2=notaprice');
@@ -56,7 +60,7 @@ check('an empty setting is no plans', Plans::parse('')->keys() === []);
 echo "Subscription events\n";
 $store = freshStore();
 $store->linkCustomer(7, 'cus_1');
-$subs = new Subscriptions($store, Plans::parse('pro=price_pro'));
+$subs = new Subscriptions($store, Plans::parse('pro=price_pro'), $fetch);
 check('a new subscription is applied', $subs->handleEvent(subEvent('evt_1', 'customer.subscription.created')) === 'applied');
 check('the account now has the plan', Billing::planFor(7, $store) === 'pro');
 $active = Billing::subscriptionFor(7, $store);
@@ -80,13 +84,15 @@ check('a price we do not sell is recorded as unknown', $subs->handleEvent(subEve
 
 echo "Unknown customers and other events\n";
 $store2 = freshStore();
-$subs2 = new Subscriptions($store2, Plans::parse('pro=price_pro'));
+$subs2 = new Subscriptions($store2, Plans::parse('pro=price_pro'), $fetch);
 check('a customer we do not know is not applied', $subs2->handleEvent(subEvent('evt_a', 'customer.subscription.created', ['customer' => 'cus_9'])) === 'unknown-customer');
-check('the account id in the metadata links the customer', $subs2->handleEvent(subEvent('evt_b', 'customer.subscription.created',
-    ['customer' => 'cus_9', 'id' => 'sub_9', 'metadata' => ['user_id' => '12']], 2000)) === 'applied'
-    && Billing::planFor(12, $store2) === 'pro' && $store2->userForCustomer('cus_9') === 12);
-check('a bad metadata id is not trusted', $subs2->handleEvent(subEvent('evt_c', 'customer.subscription.created',
-    ['customer' => 'cus_8', 'id' => 'sub_8', 'metadata' => ['user_id' => '-1']])) === 'unknown-customer');
+check('metadata never links a customer to an account', $subs2->handleEvent(subEvent('evt_b', 'customer.subscription.created',
+    ['customer' => 'cus_9', 'id' => 'sub_9', 'metadata' => ['user_id' => '12']], 2000)) === 'unknown-customer'
+    && Billing::planFor(12, $store2) === Plans::FREE && $store2->userForCustomer('cus_9') === null);
+$store2->linkCustomer(12, 'cus_9');
+$forged = subEvent('evt_g', 'customer.subscription.created', ['customer' => 'cus_9', 'id' => 'sub_9', 'status' => 'active'], 2500);
+$GLOBALS['stripeSubs']['sub_9']['status'] = 'canceled'; // Stripe's copy disagrees with the event body
+check("the subscription is read from Stripe, not the event body", $subs2->handleEvent($forged) === 'applied' && Billing::planFor(12, $store2) === Plans::FREE);
 check('other event types are ignored', $subs2->handleEvent(['id' => 'evt_d', 'type' => 'charge.succeeded', 'data' => ['object' => ['id' => 'ch_1']]]) === 'ignored');
 check('a thin event with no object is ignored', $subs2->handleEvent(['id' => 'evt_e', 'type' => 'customer.subscription.updated', 'related_object' => ['id' => 'sub_1']]) === 'ignored');
 check('a non-subscription id is ignored', $subs2->handleEvent(subEvent('evt_f', 'customer.subscription.updated', ['id' => 'xx_1'])) === 'ignored');

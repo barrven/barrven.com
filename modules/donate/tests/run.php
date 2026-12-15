@@ -390,5 +390,17 @@ check('only /v1 paths are allowed', status(function () {
     }
 }) === 400);
 
+echo "Checkout rate limit\n";
+$limits = new Store(memoryDb());
+$t = 3_000_000;
+$allowed = 0;
+for ($i = 0; $i < 12; $i++) {
+    $allowed += $limits->allowAttempt('iphash', 10, $t + $i) ? 1 : 0;
+}
+check('at most 10 checkouts per IP per hour', $allowed === 10);
+check('another IP is not affected', $limits->allowAttempt('otherhash', 10, $t + 20));
+check('the hour rolls over', $limits->allowAttempt('iphash', 10, $t + 3601 + 11));
+check('the check and the insert share one write transaction', str_contains((string) file_get_contents(dirname(__DIR__) . '/Store.php'), "exec('BEGIN IMMEDIATE')"));
+
 echo "\n$passed passed, $failed failed\n";
 exit($failed === 0 ? 0 : 1);

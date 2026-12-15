@@ -201,6 +201,14 @@ putenv($savedSecret === false ? 'TURNSTILE_SECRET_KEY' : 'TURNSTILE_SECRET_KEY='
 $withData = new Core\HttpException(422, 'Nope', ['captcha' => 'unused']);
 check('HttpException carries extra JSON fields', $withData->data === ['captcha' => 'unused'] && $withData->getMessage() === 'Nope');
 
+echo "Cookies and CSRF\n";
+$cookieFiles = ['src/Core/Security.php', 'src/Core/Consent.php', 'src/Core/Theme.php', 'modules/admin/Devices.php'];
+check('every cookie takes Secure from Request::secureCookies()', array_filter($cookieFiles, static fn (string $f): bool =>
+    !str_contains((string) file_get_contents(APP_ROOT . '/' . $f), "'secure' => Request::secureCookies(),")
+    || str_contains((string) file_get_contents(APP_ROOT . '/' . $f), "'secure' => Request::isHttps()")) === []);
+check('production on an https APP_URL always sets Secure', !(APP_ENV === 'production' && str_starts_with(APP_URL, 'https://')) || Core\Request::secureCookies());
+check('a failed CSRF check is a 403 (Apache turns 419 into 500)', !str_contains((string) file_get_contents(SRC_ROOT . '/Core/Security.php'), 'HttpException(419'));
+
 echo "Consent (cookie banner)\n";
 $_COOKIE = [];
 check('no answer yet', Core\Consent::choice() === null && !Core\Consent::granted());

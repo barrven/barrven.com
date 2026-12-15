@@ -179,22 +179,38 @@ final class Store
         return $stmt->rowCount() === 1;
     }
 
-    /** Count (and record) a checkout attempt; false when the hourly cap is reached. */
+    /**
+     * Count (and record) a checkout attempt; false when the hourly cap is reached. Checked and
+     * recorded in one write transaction, so parallel checkouts can't all slip under the cap.
+     */
     public function allowAttempt(string $ipHash, int $limitPerHour, int $now): bool
     {
-        $this->db->prepare('DELETE FROM donate_requests WHERE created_at < ?')->execute([$now - 3600]);
+        $this->db->exec('BEGIN IMMEDIATE');
+        try {
+            $purge = $this->db->prepare('DELETE FROM donate_requests WHERE created_at < ?');
+            $purge->bindValue(1, $now - 3600, PDO::PARAM_INT);
+            $purge->execute();
 
-        $stmt = $this->db->prepare('SELECT COUNT(*) FROM donate_requests WHERE ip_hash = ? AND created_at >= ?');
-        $stmt->bindValue(1, $ipHash);
-        $stmt->bindValue(2, $now - 3600, PDO::PARAM_INT);
-        $stmt->execute();
-        if ((int) $stmt->fetchColumn() >= $limitPerHour) {
-            return false;
+            $stmt = $this->db->prepare('SELECT COUNT(*) FROM donate_requests WHERE ip_hash = ? AND created_at >= ?');
+            $stmt->bindValue(1, $ipHash);
+            $stmt->bindValue(2, $now - 3600, PDO::PARAM_INT);
+            $stmt->execute();
+            if ((int) $stmt->fetchColumn() >= $limitPerHour) {
+                $this->db->exec('COMMIT');
+                return false;
+            }
+
+            $insert = $this->db->prepare('INSERT INTO donate_requests (ip_hash, created_at) VALUES (?, ?)');
+            $insert->bindValue(1, $ipHash);
+            $insert->bindValue(2, $now, PDO::PARAM_INT);
+            $insert->execute();
+            $this->db->exec('COMMIT');
+
+            return true;
+        } catch (\Throwable $e) {
+            $this->db->exec('ROLLBACK');
+            throw $e;
         }
-
-        $this->db->prepare('INSERT INTO donate_requests (ip_hash, created_at) VALUES (?, ?)')->execute([$ipHash, $now]);
-
-        return true;
     }
 
     /**

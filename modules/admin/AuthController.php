@@ -120,11 +120,7 @@ final class AuthController
         Security::regenerateSession();
         unset($_SESSION['admin_pending']);
         $now = time();
-        $_SESSION['admin'] = ['id' => $id, 'login_at' => $now, 'seen' => $now];
-
-        if ($remember) {
-            $_SESSION['admin']['device'] = Devices::remember($this->store, $id);
-        }
+        $_SESSION['admin'] = Guard::newSession($admin, $now, $remember ? Devices::remember($this->store, $id) : null);
 
         Audit::record('login', $id, $username, $remember ? 'remembered for ' . Devices::DAYS . ' days' : '');
 

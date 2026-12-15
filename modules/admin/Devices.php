@@ -64,7 +64,7 @@ final class Devices
 
         $store->touchDevice((int) $device['device_id'], $now);
         Security::regenerateSession();
-        $_SESSION['admin'] = ['id' => (int) $admin['admin_id'], 'login_at' => $now, 'seen' => $now, 'device' => (int) $device['device_id']];
+        $_SESSION['admin'] = Guard::newSession($admin, $now, (int) $device['device_id']);
 
         return $admin;
     }
@@ -127,7 +127,7 @@ final class Devices
         setcookie(self::COOKIE, $value, [
             'expires' => $expires,
             'path' => '/admin',
-            'secure' => Request::isHttps(),
+            'secure' => Request::secureCookies(),
             'httponly' => true,
             'samesite' => 'Lax',
         ]);

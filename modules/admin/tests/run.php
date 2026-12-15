@@ -56,12 +56,13 @@ check('otpauth URI carries secret and issuer', str_contains(Totp::uri('ABC', 'me
 
 echo "Guard\n";
 $now = 1_000_000;
-$good = ['id' => 1, 'login_at' => $now - 100, 'seen' => $now - 10];
+$good = ['id' => 1, 'v' => 0, 'login_at' => $now - 100, 'seen' => $now - 10];
 check('fresh session is valid', Guard::sessionValid($good, $now));
 check('null / garbage session is invalid', !Guard::sessionValid(null, $now) && !Guard::sessionValid('x', $now) && !Guard::sessionValid([], $now));
 check('idle session expires', !Guard::sessionValid(['seen' => $now - Guard::IDLE_SECONDS - 1] + $good, $now));
 check('session at the idle limit is still valid', Guard::sessionValid(['seen' => $now - Guard::IDLE_SECONDS] + $good, $now));
 check('old session expires even if active', !Guard::sessionValid(['login_at' => $now - Guard::MAX_SECONDS - 1] + $good, $now));
+check('a session without a generation is invalid', !Guard::sessionValid(array_diff_key($good, ['v' => 1]), $now));
 check('string id is rejected', !Guard::sessionValid(['id' => '1'] + $good, $now));
 check('owner satisfies editor', Guard::roleAtLeast('owner', 'editor'));
 check('editor does not satisfy owner', !Guard::roleAtLeast('editor', 'owner'));
@@ -72,6 +73,7 @@ $pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE
 $pdo->exec('PRAGMA foreign_keys = ON');
 $pdo->exec((string) file_get_contents(dirname(__DIR__) . '/migrations/001_admins.sql'));
 $pdo->exec((string) file_get_contents(dirname(__DIR__) . '/migrations/002_devices.sql'));
+$pdo->exec((string) file_get_contents(dirname(__DIR__) . '/migrations/003_session_version.sql'));
 $store = new Store($pdo);
 
 $id = $store->create('Boss', 'boss@example.com', 'hash', 'SECRET', 'owner');
@@ -103,6 +105,25 @@ $store->resetCredentials($id, 'newhash', 'NEWSECRET');
 $row = $store->findById($id);
 check('reset replaces password hash and secret, clears step', $row['password_hash'] === 'newhash' && $row['totp_secret'] === 'NEWSECRET' && (int) $row['totp_last_step'] === 0);
 
+echo "Session generation\n";
+$row = $store->findById($id);
+$sess = Guard::newSession($row, 500);
+check('a new session records the generation', $sess['v'] === (int) $row['session_version'] && !isset($sess['device']));
+check('a session of the current generation is current', Guard::sessionCurrent($sess, $row, false));
+$store->resetCredentials($id, 'newerhash', 'NEWERSECRET');
+$row = $store->findById($id);
+check('a credential reset ends sessions that are already signed in', !Guard::sessionCurrent($sess, $row, false));
+check('a session started after the reset is current', Guard::sessionCurrent(Guard::newSession($row, 600), $row, false));
+$v = $store->signOutEverywhere($id);
+check('sign out everywhere bumps the generation', $v === (int) $row['session_version'] + 1 && !Guard::sessionCurrent(Guard::newSession($row, 600), $store->findById($id), false));
+$row = $store->findById($id);
+$devSess = Guard::newSession($row, 700, 99);
+check('a device session is current while its device lives', Guard::sessionCurrent($devSess, $row, true));
+check('a device session ends when its device is forgotten', !Guard::sessionCurrent($devSess, $row, false));
+check('a disabled admin has no current session', !Guard::sessionCurrent(Guard::newSession($row, 700), ['disabled' => 1] + $row, false));
+$guardSrc = (string) file_get_contents(dirname(__DIR__) . '/Guard.php');
+check('Guard::current() checks the generation', str_contains($guardSrc, 'self::sessionCurrent($session, $admin, $deviceAlive)'));
+
 $store->audit('test', $id, 'Boss', 'target', '1.2.3.4');
 check('audit rows are stored and listed newest first', ($store->recentAudit(5)[0]['action'] ?? '') === 'test');
 
@@ -122,6 +143,7 @@ check("one admin cannot forget another admin's device", !$store->deleteDevice($i
 check('forgetting a device stops its token', $store->deleteDevice($id, $d1) && $store->findDevice(Devices::hash('tok1'), $t0 + 1) === null);
 $store->createDevice($id, Devices::hash('tok3'), 'x', '', $t0, Devices::TTL);
 $store->resetCredentials($id, 'h', 'S');
+check('a forgotten device is no longer alive', !$store->deviceAlive($id, $d1, $t0 + 1) && $store->deviceAlive($other, $d2, $t0 + 1) && !$store->deviceAlive($id, $d2, $t0 + 1));
 check('resetting credentials forgets every device of that admin, only', $store->devicesFor($id, $t0 + 1) === [] && count($store->devicesFor($other, $t0 + 1)) === 1);
 $store->createDevice($other, Devices::hash('old'), 'x', '', $t0 - 2 * Devices::TTL, Devices::TTL);
 $store->createDevice($other, Devices::hash('new'), 'x', '', $t0, Devices::TTL);
