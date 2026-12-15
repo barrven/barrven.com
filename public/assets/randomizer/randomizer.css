@@ -652,3 +652,16 @@
 .etude-actions .btn[aria-busy="true"] { opacity: 0.7; cursor: progress; }
 
 #cb-etude-status.failed { color: var(--danger); }
+
+.etude-progress { margin: 4px 0 8px; }
+
+.etude-progress .progress-fill {
+  background: var(--accent);
+  transition: width 0.5s linear;
+}
+
+.etude-progress.finishing .progress-fill { transition-duration: 0.25s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .etude-progress .progress-fill { transition: none; }
+}

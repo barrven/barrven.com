@@ -22,6 +22,8 @@ final class EtudeClient
     /** Models that take `fallbacks: "default"`. */
     private const FALLBACK_MODELS = ['claude-opus-5-5', 'claude-opus-5', 'claude-sonnet-5-5', 'claude-fable-5-1', 'claude-fable-5-2'];
     private const MAX_TOKENS = 16000;
+    /** Seconds to wait for the reply: below Cloudflare's 100 s, so the page gets our error rather than a 524. */
+    public const TIMEOUT = 85;
 
     /** @var \Closure(string, list<string>, array<string,mixed>): array{status:int, body:?string}|null */
     private ?\Closure $transport;
@@ -38,7 +40,7 @@ final class EtudeClient
         private readonly string $model = self::DEFAULT_MODEL,
         ?\Closure $transport = null,
         ?\Closure $logger = null,
-        private readonly int $timeout = 95,
+        private readonly int $timeout = self::TIMEOUT,
     ) {
         $this->transport = $transport;
         $this->logger = $logger;

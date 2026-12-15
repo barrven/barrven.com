@@ -7,6 +7,7 @@ namespace Modules\Account;
 use Core\Db;
 use Modules\Billing\Store as BillingStore;
 use Modules\Quiz\CourseStore;
+use Modules\Randomizer\EtudeJobs;
 use Modules\Randomizer\EtudeLimiter;
 use Modules\Randomizer\StateStore;
 use Modules\Tierlist\Store as TierlistStore;
@@ -31,6 +32,7 @@ final class AccountDeleter
             static fn (int $id) => (new TierlistStore())->deleteAllForUser($id),
             static fn (int $id) => (new StateStore(Db::module('randomizer')))->deleteFor($id),
             static fn (int $id) => (new EtudeLimiter(Db::module('randomizer'), 0, 0))->deleteFor($id),
+            static fn (int $id) => (new EtudeJobs(Db::module('randomizer')))->deleteFor($id),
             static fn (int $id) => (new CourseStore(Db::module('quiz')))->deleteAllFor($id),
             static fn (int $id) => (new BillingStore())->deleteFor($id),
         ]);

@@ -1,7 +1,8 @@
 // Scale Randomizer, "Custom" tab: an etude written by AI from the set on screen (signed-in accounts only; the
 // server checks that too). Loaded after builder.js, whose currentSet it reads, and randomizer.js, whose
 // openEtude() shows it. POST /randomizer/etude sends back the etude as MusicXML for both clefs, already checked
-// and rewritten by the server (Modules\Randomizer\EtudeXml); the last one is kept for this browser tab.
+// and rewritten by the server (Modules\Randomizer\EtudeXml); if that answer is lost, GET /randomizer/etude/{id}
+// collects it (see run()). The last etude is kept for this browser tab.
 
 (() => {
   const box = document.getElementById("cb-etude");
@@ -12,6 +13,69 @@
   const MAX_SCALES = 12;
   let last = null;
   let busy = false;
+
+  // The progress bar while an etude is written. The server answers in one go, so the bar is an estimate: it
+  // fills over the time an etude of this size usually takes, then creeps on (never quite reaching the end)
+  // until the answer comes, when it jumps to full.
+  const progress = (() => {
+    const wrap = document.getElementById("cb-etude-progress");
+    const bar = document.getElementById("cb-etude-progress-bar");
+    const fill = document.getElementById("cb-etude-progress-fill");
+    const label = document.getElementById("cb-etude-progress-text");
+    const time = document.getElementById("cb-etude-progress-time");
+    let timer = null;
+    let started = 0;
+    let expected = 0;
+
+    function show(percent, text) {
+      fill.style.width = `${percent}%`;
+      bar.setAttribute("aria-valuenow", String(Math.round(percent)));
+      bar.setAttribute("aria-valuetext", text);
+      label.textContent = text;
+    }
+
+    function tick() {
+      const seconds = (Date.now() - started) / 1000;
+      const share = seconds / expected;
+      let percent;
+      let text;
+      if (share < 1) {
+        percent = 90 * share;
+        text = share < 0.15 ? "Reading your set…" : share < 0.55 ? "Composing the etude…" : share < 0.85 ? "Writing out the notes…" : "Checking the music…";
+      } else {
+        percent = 90 + 8 * (1 - Math.exp(-(seconds - expected) / 20));
+        text = "Taking a little longer than usual…";
+      }
+      show(percent, text);
+      time.textContent = `${Math.floor(seconds)} s`;
+    }
+
+    return {
+      start(scales, since) {
+        clearInterval(timer);
+        wrap.classList.remove("finishing");
+        expected = Math.min(80, 20 + 6 * scales);   // seconds: a rough guess from the size of the set
+        started = since || Date.now();
+        wrap.hidden = false;
+        tick();
+        timer = setInterval(tick, 500);
+      },
+      // Fills the bar and hides it a moment later; after a failure it hides at once
+      stop(ok) {
+        clearInterval(timer);
+        timer = null;
+        if (!ok) {
+          wrap.hidden = true;
+          return;
+        }
+        wrap.classList.add("finishing");
+        show(100, "Done");
+        setTimeout(() => {
+          if (timer === null) wrap.hidden = true;
+        }, 600);
+      },
+    };
+  })();
 
   function say(text, failed) {
     if (!status) return;
@@ -42,19 +106,91 @@
     // Nothing kept, or storage unavailable
   }
 
-  make.addEventListener("click", async () => {
-    if (busy || currentSet.length === 0) return;
-    if (currentSet.length > MAX_SCALES) {
-      say(`An etude can use up to ${MAX_SCALES} scales. Make a set of ${MAX_SCALES} or fewer.`, true);
-      return;
+  // Each etude is a job the page names. If the request's connection drops while the model writes (a phone
+  // locking its screen or switching apps, Cloudflare's 100 s limit), the server still finishes and keeps the
+  // result, and the page collects it with GET /randomizer/etude/{id}. The job in progress is remembered for the
+  // tab, so a reload carries on waiting for it too.
+  const PENDING_KEY = "scale-randomizer-etude-pending";
+  const GIVE_UP = 5 * 60 * 1000;   // the server reports a job still pending after 4 minutes as failed
+
+  function newId() {
+    if (crypto.randomUUID) return crypto.randomUUID();
+    return [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  function remember(job) {
+    try {
+      if (job) sessionStorage.setItem(PENDING_KEY, JSON.stringify(job));
+      else sessionStorage.removeItem(PENDING_KEY);
+    } catch {
+      // Storage unavailable: a reload won't pick the job up again
     }
+  }
+
+  const wait = (ms) => new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+
+  // Resolves once the page is visible: a phone pauses background tabs, so polling waits for it to come back
+  function visible() {
+    if (document.visibilityState === "visible") return Promise.resolve();
+    return new Promise((resolve) => {
+      const on = () => {
+        if (document.visibilityState !== "visible") return;
+        document.removeEventListener("visibilitychange", on);
+        resolve();
+      };
+      document.addEventListener("visibilitychange", on);
+    });
+  }
+
+  // Asks for the job until it is done or failed. A 404 at first may only mean the request is still on its way.
+  async function collect(job) {
+    let missing = 0;
+    while (Date.now() - job.started < GIVE_UP) {
+      await wait(3000);
+      await visible();
+      if (job.settled) return null;
+      try {
+        const response = await site.fetch(`/randomizer/etude/${encodeURIComponent(job.id)}`);
+        const state = await response.json();
+        if (state.status !== "pending") return state;
+      } catch (error) {
+        if (error.status === 404 && ++missing >= 4) throw new Error("The connection was lost before the etude was started. Please try again.");
+        if (error.status === 401) throw error;
+        // Otherwise (offline for a moment, a server hiccup) keep asking
+      }
+    }
+    throw new Error("The etude took too long to write. Please try again.");
+  }
+
+  // A dropped connection has no status; Cloudflare's timeouts and gateway errors (502, 504, 520-527) say nothing
+  // about the job either. All of those mean: go and ask for it.
+  const lostAnswer = (error) => !error.status || error.status === 502 || error.status === 504 || (error.status >= 520 && error.status <= 527);
+
+  async function run(job, resume) {
     busy = true;
     make.setAttribute("aria-busy", "true");
     make.textContent = "Writing…";
     sync();
-    say("Writing your etude. This can take up to a minute.");
+    say("");
+    progress.start(job.scales.length, job.started);
+    remember(job);
+    let ok = false;
     try {
-      const etude = await site.postJson("/randomizer/etude", { scales: currentSet });
+      let etude;
+      if (resume) {
+        etude = await collect(job);
+      } else {
+        // A phone can also leave the request hanging without failing it, so after 100 s ask for the job anyway
+        const posted = site.postJson("/randomizer/etude", { id: job.id, scales: job.scales }).catch((error) => {
+          if (!lostAnswer(error)) throw error;
+          return collect(job);
+        });
+        const late = wait(100000).then(() => (job.settled ? null : collect(job)));
+        etude = await Promise.race([posted, late]);
+      }
+      if (etude.status === "failed") throw Object.assign(new Error(etude.error || "The etude could not be written. Please try again."), { status: 500 });
       if (typeof etude.bass !== "string" || typeof etude.treble !== "string") throw new Error("The etude could not be read.");
       last = { bass: etude.bass, treble: etude.treble, sections: Array.isArray(etude.sections) ? etude.sections : [] };
       try {
@@ -62,16 +198,31 @@
       } catch {
         // Storage unavailable or full: the etude lasts until the page is closed
       }
-      say("");
+      ok = true;
+      progress.stop(true);
       openEtude(last);
     } catch (error) {
-      say(error.message || "The etude could not be written. Please try again.", true);
+      say(error.message && error.message !== "Failed to fetch"
+        ? error.message
+        : "The connection was lost while the etude was being written. Please try again.", true);
     } finally {
+      job.settled = true;
+      remember(null);
+      if (!ok) progress.stop(false);
       busy = false;
       make.removeAttribute("aria-busy");
       make.textContent = "Write an etude";
       sync();
     }
+  }
+
+  make.addEventListener("click", () => {
+    if (busy || currentSet.length === 0) return;
+    if (currentSet.length > MAX_SCALES) {
+      say(`An etude can use up to ${MAX_SCALES} scales. Make a set of ${MAX_SCALES} or fewer.`, true);
+      return;
+    }
+    run({ id: newId(), scales: currentSet, started: Date.now() }, false);
   });
 
   reopen.addEventListener("click", () => {
@@ -79,4 +230,16 @@
   });
 
   sync();
+
+  // A job this tab was waiting for when it was reloaded (or killed in the background)
+  try {
+    const pending = JSON.parse(sessionStorage.getItem(PENDING_KEY));
+    if (pending && typeof pending.id === "string" && Array.isArray(pending.scales) && Date.now() - pending.started < GIVE_UP) {
+      run(pending, true);
+    } else {
+      remember(null);
+    }
+  } catch {
+    // Nothing pending
+  }
 })();

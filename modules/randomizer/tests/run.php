@@ -13,6 +13,7 @@ require dirname(__DIR__, 3) . '/src/bootstrap.php';
 use Core\HttpException;
 use Modules\Randomizer\EtudeClient;
 use Modules\Randomizer\EtudeException;
+use Modules\Randomizer\EtudeJobs;
 use Modules\Randomizer\EtudeLimiter;
 use Modules\Randomizer\EtudePrompt;
 use Modules\Randomizer\EtudeXml;
@@ -284,6 +285,30 @@ $now += 3601;
 check('an hour later the account is blocked only by the daily limit', $limiter->attempt(1)['scope'] === 'global');
 $limiter->deleteFor(1);
 check('account deletion removes its rows', (int) $db->query('SELECT COUNT(*) FROM etude_requests WHERE user_id = 1')->fetchColumn() === 0);
+
+echo "Etudes: kept jobs\n";
+$db->exec((string) file_get_contents(dirname(__DIR__) . '/migrations/003_etude_jobs.sql'));
+$jobs = new EtudeJobs($db, static function () use (&$now): int {
+    return $now;
+});
+$id = 'a1b2c3d4-e5f6-4711-8899-aabbccddeeff';
+check('accepts a uuid as a job id', EtudeJobs::validId($id) && !EtudeJobs::validId('short') && !EtudeJobs::validId("../x'or 1=1--aaaaaaaa"));
+check('starts a job', $jobs->start($id, 7) && $jobs->get($id, 7)['status'] === 'pending');
+check('a taken id cannot start again, even for another account', !$jobs->start($id, 8));
+check('another account cannot see the job', $jobs->get($id, 8) === null);
+$jobs->finish($id, 7, ['bass' => '<x/>', 'sections' => ['C major']]);
+check('a finished job carries its etude', $jobs->get($id, 7)['status'] === 'done' && $jobs->get($id, 7)['result']['bass'] === '<x/>');
+$jobs->start('b1b2c3d4-e5f6-4711-8899-aabbccddeeff', 7);
+$jobs->fail('b1b2c3d4-e5f6-4711-8899-aabbccddeeff', 7, 'Too long.');
+check('a failed job carries its message', $jobs->get('b1b2c3d4-e5f6-4711-8899-aabbccddeeff', 7) === ['status' => 'failed', 'result' => null, 'error' => 'Too long.']);
+$jobs->start('c1b2c3d4-e5f6-4711-8899-aabbccddeeff', 7);
+$now += EtudeJobs::STALE + 1;
+check('a job pending too long is reported as failed', $jobs->get('c1b2c3d4-e5f6-4711-8899-aabbccddeeff', 7)['status'] === 'failed');
+$now += 86400;
+$jobs->start('d1b2c3d4-e5f6-4711-8899-aabbccddeeff', 9);
+check('jobs older than a day are deleted', $jobs->get($id, 7) === null);
+$jobs->deleteFor(9);
+check('account deletion removes its jobs', $jobs->get('d1b2c3d4-e5f6-4711-8899-aabbccddeeff', 9) === null);
 
 echo "\n$passed passed, $failed failed\n";
 exit($failed === 0 ? 0 : 1);
