@@ -140,6 +140,10 @@ declare(strict_types=1);
                 </div>
             </div>
             <p class="builder-note" id="cb-etude-status" role="status" aria-live="polite"></p>
+            <div class="etude-saved" id="cb-etude-saved" data-etudes="<?= e($etudes) ?>" data-max="<?= e((string) Modules\Randomizer\EtudeLibrary::MAX) ?>" hidden>
+                <h3 class="etude-saved-title">Your saved etudes</h3>
+                <ul class="etude-saved-list" id="cb-etude-saved-list"></ul>
+            </div>
 <?php else: ?>
             <p class="etude-intro"><a href="<?= e(url(Modules\Account\Auth::loginUrl('/randomizer'))) ?>">Sign in</a> to have an AI-written etude made from this set, using all its scales, arpeggios and articulations.</p>
 <?php endif; ?>
@@ -204,6 +208,26 @@ declare(strict_types=1);
                     <label><input type="checkbox" id="count-in"> Count-in (one bar)</label>
                     <label>Sound <select id="instrument"></select></label>
                 </div>
+                <div class="sheet-tools">
+                    <div class="sheet-size" role="group" aria-label="Size of the music">
+                        <span class="sheet-size-label" aria-hidden="true">Size</span>
+                        <button type="button" class="size-btn" id="zoom-out" aria-label="Smaller">&minus;</button>
+                        <select id="sheet-zoom" aria-label="Size of the music">
+                            <option value="fit">Fit to width</option>
+<?php foreach (['0.5', '0.6', '0.7', '0.8', '0.9', '1', '1.2', '1.4'] as $zoom): ?>
+                            <option value="<?= e($zoom) ?>"><?= e((string) round((float) $zoom * 100)) ?>%</option>
+<?php endforeach; ?>
+                        </select>
+                        <button type="button" class="size-btn" id="zoom-in" aria-label="Larger">+</button>
+                    </div>
+                    <div class="etude-tools" id="etude-tools" hidden>
+                        <button type="button" class="btn btn-secondary" id="etude-pdf">Download PDF</button>
+<?php if ($state !== null): ?>
+                        <button type="button" class="btn" id="etude-save">Save to my etudes</button>
+<?php endif; ?>
+                    </div>
+                </div>
+                <p class="builder-note etude-save-status" id="etude-save-status" role="status" aria-live="polite"></p>
                 <div class="sheet-section">
                     <div class="sheet-heading">
                         <h3 id="scale-heading">Scale</h3>

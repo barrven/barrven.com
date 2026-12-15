@@ -26,6 +26,7 @@ final class StateStore
         'scale-randomizer-tempo',
         'scale-randomizer-player-options',
         'scale-randomizer-etude-variation',
+        'scale-randomizer-sheet-zoom',
     ];
 
     public const MAX_VALUE = 30000;

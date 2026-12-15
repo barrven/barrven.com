@@ -27,13 +27,15 @@ final class Controller
         // A signed-in account's saved state goes into the page (the page's scripts read it before anything else)
         $account = Auth::user();
         $state = $account === null ? null : json_encode((object) $this->states()->load((int) $account['id']), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        $etudes = $account === null ? '[]' : json_encode($this->library()->list((int) $account['id']), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
 
-        $response = View::page('randomizer', 'index', ['jazz' => $this->jazz(), 'state' => $state], [
+        $response = View::page('randomizer', 'index', ['jazz' => $this->jazz(), 'state' => $state, 'etudes' => $etudes], [
             'title' => 'Scale Randomizer: random scales with sheet music',
             'description' => 'Random scales to play from memory, with suggested articulations, arpeggios, sheet music and playback. A CF Audition layout of four scales with a progress bar, and a custom layout where you choose the scale types, including jazz scales, the keys and how many.',
             'styles' => ['randomizer/randomizer.css'],
             'scripts' => [
                 'randomizer/vendor/opensheetmusicdisplay-1.9.0.min.js',
+                'randomizer/pdf.js',
                 'randomizer/randomizer.js',
                 'randomizer/player.js',
                 'randomizer/builder.js',
@@ -48,6 +50,49 @@ final class Controller
     private function states(): StateStore
     {
         return new StateStore(Db::module('randomizer'));
+    }
+
+    private function library(): EtudeLibrary
+    {
+        return new EtudeLibrary(Db::module('randomizer'));
+    }
+
+    /**
+     * POST /randomizer/etudes {job}: saves one of the account's finished etudes to its account ("Save to my etudes").
+     * The etude is taken from the job the server kept (EtudeJobs, a day), never from MusicXML the page sends.
+     */
+    public function saveEtude(): Response
+    {
+        $account = Auth::user() ?? throw new HttpException(401, 'Sign in to save etudes to your account.');
+        $userId = (int) $account['id'];
+        $jobId = Request::json()['job'] ?? null;
+        $job = EtudeJobs::validId($jobId) ? (new EtudeJobs(Db::module('randomizer')))->get($jobId, $userId) : null;
+        if ($job === null || $job['status'] !== 'done' || $job['result'] === null) {
+            throw new HttpException(404, 'This etude can no longer be saved: an etude can be saved for a day after it is written.');
+        }
+
+        return Response::json($this->library()->save($userId, $jobId, $job['result']), 201);
+    }
+
+    /** GET /randomizer/etudes/{id}: one of the account's saved etudes, with its music. */
+    public function savedEtude(array $params): Response
+    {
+        $account = Auth::user() ?? throw new HttpException(401, 'Sign in to see your saved etudes.');
+        $etude = $this->library()->get((int) $params['id'], (int) $account['id'])
+            ?? throw new HttpException(404, 'That etude was not found. It may have been deleted.');
+
+        return Response::json($etude)->withHeader('Cache-Control', 'private, no-store');
+    }
+
+    /** POST /randomizer/etudes/{id}/delete: deletes one of the account's saved etudes. */
+    public function deleteEtude(array $params): Response
+    {
+        $account = Auth::user() ?? throw new HttpException(401, 'Sign in to change your saved etudes.');
+        if (!$this->library()->delete((int) $params['id'], (int) $account['id'])) {
+            throw new HttpException(404, 'That etude was not found. It may have been deleted already.');
+        }
+
+        return Response::json(['ok' => true]);
     }
 
     /** POST /randomizer/state {changes: {name: string|null}}: save a signed-in account's settings (see StateStore). */

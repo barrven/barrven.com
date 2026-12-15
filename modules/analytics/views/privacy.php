@@ -12,7 +12,7 @@ $retainYears = (int) round(Store::RETAIN_DAYS / 365);
 ?>
 <article class="privacy">
     <h1>Privacy policy</h1>
-    <p class="privacy-updated">Last updated December 14, 2026</p>
+    <p class="privacy-updated">Last updated December 15, 2026</p>
 
     <p>
         This is a personal website. This page explains what it collects about you, why, and what you can do about it.
@@ -91,7 +91,7 @@ $retainYears = (int) round(Store::RETAIN_DAYS / 365);
         are kept, and they're deleted soon after the code expires if you don't. Images you upload to your tier lists
         are stored on this server. Showdown voting stores the name you enter, and a one-way hash of your IP address is kept for one hour when you join a showdown, to stop room codes being guessed. If you're signed in, the Scale Randomizer
         also saves your progress, settings and presets to your account, so they follow you between devices (signed out,
-        they stay in your browser only). You can ask me to delete your account and everything in it.
+        they stay in your browser only), and keeps any etudes you choose to save until you delete them. You can ask me to delete your account and everything in it.
     </p>
 
     <h2 id="contact">Contact form</h2>
