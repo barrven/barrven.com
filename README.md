@@ -11,7 +11,7 @@ security rules for contributors live in [`CLAUDE.md`](CLAUDE.md).
 | Home | `/`, `/projects` | Homepage and an auto-generated project list built from each module's `module.php`, plus links to older practice projects (`public/assets/older/`). |
 | Tier List Maker | `/tierlist` | Upload images or video and sort them into S/A/B/C/D tiers. Needs a site account. SQLite-backed; uploads are served only to their owner. |
 | Drone + Metronome | `/drone` | Drone for long tones, scales and arpeggios. Piano or circle-of-fifths note selection, metronome, keyboard shortcuts. Old `/drone-app` redirects here. |
-| Scale Randomizer | `/randomizer` | Shows four scales at a time to play from memory, with suggested articulations and a matching arpeggio. Renders notation with a vendored copy of [OpenSheetMusicDisplay](https://opensheetmusicdisplay.org/). Progress and "problem" scales are kept in `localStorage`. |
+| Scale Randomizer | `/randomizer` | Shows four scales at a time to play from memory, with suggested articulations and a matching arpeggio. Renders notation with a vendored copy of [OpenSheetMusicDisplay](https://opensheetmusicdisplay.org/). Progress and "problem" scales are kept in `localStorage`. Signed-in accounts can have an AI etude written from a Custom set (Claude via the Anthropic API; needs `ETUDE_API_KEY`). |
 | Infini Quiz | `/quiz` | Pick a course and lesson and get generated multiple-choice questions with explanations. Questions come from an LLM (OpenAI or Anthropic) using the lesson transcript; needs `QUIZ_API_KEY` (or `QUIZ_MODE=test` for a canned question). Signed-out visitors see a note that signing in will let them make their own quizzes (not built yet). See `modules/quiz/README.md`. |
 | Accounts | `/account/login`, `/account/register` | One account for the tier list and the quiz (`modules/account`, `storage/db/account.sqlite`). Username + password, an emailed 6-digit code to confirm the address at sign-up, email password reset, and a Cloudflare Turnstile check. Sign-up codes need SMTP (`SMTP_*`); without it production refuses sign-ups and dev writes the code to `storage/logs/account.log`. Tests: `php modules/account/tests/run.php`. |
 | Resume | `/resume` | Resume page driven by JSON in `modules/resume/data/` (`experience.json`, `skills.json`), with a skills UI linking skills to jobs and duties. |
@@ -101,6 +101,10 @@ php -S localhost:8000 -t public dev-server.php
    `QUIZ_MODEL`, `QUIZ_API_KEY` and `QUIZ_LIMIT_PER_HOUR` / `QUIZ_LIMIT_PER_DAY` (rate limits, default
    30 per visitor per hour and 300 per day overall) and `QUIZ_MODE=test` (serve a
    canned question without calling an LLM).
+   The scale randomizer's etudes read `ETUDE_API_KEY` (an Anthropic API key; `ANTHROPIC_API_KEY` is used
+   if it is unset), `ETUDE_MODEL` (default `claude-opus-5-5`), `ETUDE_LIMIT_PER_HOUR` (per account, default 5)
+   and `ETUDE_LIMIT_PER_DAY` (all accounts together, default 100), and `ETUDE_MODE=test` (a canned etude,
+   no API call). Without a key the button answers "Etudes are not available yet."
    Live mode spends API credits. Load the quiz's courses once with
    `php modules/quiz/bin/import-course.php modules/quiz/data/seed/*.json`.
 

@@ -411,6 +411,7 @@ const scaleContainer = document.getElementById("osmd-scale");
 const arpeggioContainer = document.getElementById("osmd-arpeggio");
 const arpeggioHeading = document.getElementById("arpeggio-heading");
 const arpeggioSection = document.getElementById("arpeggio-section");
+const scaleHeading = document.getElementById("scale-heading");
 
 function closeModal() {
   modal.hidden = true;
@@ -428,22 +429,29 @@ document.addEventListener("keydown", (event) => {
 // The MusicXML text of each section's current file, so the player can read the notes from it
 const sheetXml = new WeakMap();
 
+// Draws MusicXML text in a container and keeps the text for the player. Extra OSMD options can be given
+// (the etude asks OSMD to beam its notes, as it carries no beams of its own).
+async function renderXml(container, xml, options) {
+  sheetXml.set(container, xml);
+  container.textContent = "";
+  const osmd = new opensheetmusicdisplay.OpenSheetMusicDisplay(container, {
+    autoResize: true,
+    drawTitle: false,
+    ...options,
+  });
+  await osmd.load(xml);
+  osmd.render();
+}
+
 async function renderSheet(container, fileName) {
   container.textContent = "Loading…";
   sheetXml.delete(container);
   try {
     const response = await fetch(`/randomizer/mxml/${encodeURIComponent(fileName)}`);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const xml = await response.text();
-    sheetXml.set(container, xml);
-    container.textContent = "";
-    const osmd = new opensheetmusicdisplay.OpenSheetMusicDisplay(container, {
-      autoResize: true,
-      drawTitle: false,
-    });
-    await osmd.load(xml);
-    osmd.render();
+    await renderXml(container, await response.text());
   } catch (err) {
+    sheetXml.delete(container);
     container.textContent = `Couldn't load ${fileName}.`;
   }
 }
@@ -459,6 +467,7 @@ function openSheets(li, title, scaleFile, arpeggio) {
   li.classList.add("expanded");
 
   modalTitle.textContent = title + (currentClef === "treble" ? " (treble clef)" : "");
+  scaleHeading.textContent = "Scale";
   // The custom layout can leave the arpeggio out; then only the scale is shown
   arpeggioSection.hidden = !arpeggio;
   if (arpeggio) arpeggioHeading.textContent = arpeggio.heading;
@@ -466,6 +475,21 @@ function openSheets(li, title, scaleFile, arpeggio) {
 
   renderSheet(scaleContainer, withClef(scaleFile));
   if (arpeggio) renderSheet(arpeggioContainer, withClef(arpeggio.file));
+}
+
+// Opens the sheet music window for an etude (see etude.js): one score, in the clef chosen now
+function openEtude(etude) {
+  document.querySelectorAll(".entry.expanded").forEach(el => el.classList.remove("expanded"));
+  const treble = currentClef === "treble";
+  modalTitle.textContent = `Etude on ${etude.sections.length} ${etude.sections.length === 1 ? "scale" : "scales"}` + (treble ? " (treble clef)" : "");
+  scaleHeading.textContent = "Etude";
+  arpeggioSection.hidden = true;
+  modal.hidden = false;
+  scaleContainer.textContent = "Loading…";
+  renderXml(scaleContainer, treble ? etude.treble : etude.bass, { autoBeam: true }).catch(() => {
+    sheetXml.delete(scaleContainer);
+    scaleContainer.textContent = "Couldn't show this etude. Try writing another one.";
+  });
 }
 
 function openSheetMusic(li, key, form, articulation, arpeggioType) {

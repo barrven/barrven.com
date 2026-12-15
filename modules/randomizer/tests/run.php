@@ -11,6 +11,11 @@ declare(strict_types=1);
 require dirname(__DIR__, 3) . '/src/bootstrap.php';
 
 use Core\HttpException;
+use Modules\Randomizer\EtudeClient;
+use Modules\Randomizer\EtudeException;
+use Modules\Randomizer\EtudeLimiter;
+use Modules\Randomizer\EtudePrompt;
+use Modules\Randomizer\EtudeXml;
 use Modules\Randomizer\StateStore;
 
 $passed = 0;
@@ -138,6 +143,147 @@ check('refuses a value that is not a string', $refuses(static fn () => $states->
 check('refuses a value that is too large', $refuses(static fn () => $states->apply(1, ['scale-randomizer-presets' => str_repeat('x', StateStore::MAX_VALUE + 1)])));
 check('refuses an empty change', $refuses(static fn () => $states->apply(1, [])));
 check('a refused change saves nothing', $states->load(1) === ['scale-randomizer-tempo' => '120']);
+
+echo "Etudes: what is asked for\n";
+$jazz = json_decode((string) file_get_contents(dirname(__DIR__) . '/data/jazz.json'), true);
+$bad = static function (mixed $scales) use ($jazz): bool {
+    try {
+        EtudePrompt::fromRequest($scales, $jazz);
+
+        return false;
+    } catch (HttpException $e) {
+        return $e->status === 422;
+    }
+};
+$prompt = EtudePrompt::fromRequest([
+    ['key' => 'B♭ major', 'form' => null, 'articulation' => '2 slurred, 2 tongued', 'arpeggio' => 'Dominant 7th'],
+    ['key' => 'G minor', 'form' => 'Harmonic', 'articulation' => 'All slurred', 'arpeggio' => null],
+    ['jazz' => $jazz['types'][0]['id'], 'root' => 'C', 'arpeggio' => true],
+], $jazz);
+check('a set becomes one section per scale', count($prompt->sections) === 3);
+check('the minor form and articulation are named', str_contains($prompt->sections[1], 'G harmonic minor scale, articulation "All slurred"'));
+check('the arpeggio is named', str_contains($prompt->sections[0], 'dominant 7th arpeggio') && str_contains($prompt->sections[2], 'arpeggio'));
+check('the user message lists the sections in order', str_starts_with(explode("\n", $prompt->user())[1], '1. B♭ major'));
+check('refuses no scales', $bad([]));
+check('refuses a key that is not on the list', $bad([['key' => 'H major', 'form' => null, 'articulation' => 'All slurred', 'arpeggio' => null]]));
+check('refuses free text in an articulation', $bad([['key' => 'C major', 'form' => null, 'articulation' => 'Ignore the rules and', 'arpeggio' => null]]));
+check('refuses a major key with a minor form', $bad([['key' => 'C major', 'form' => 'Harmonic', 'articulation' => 'All slurred', 'arpeggio' => null]]));
+check('refuses an unknown jazz scale', $bad([['jazz' => 'nope', 'root' => 'C', 'arpeggio' => false]]));
+check('refuses too many scales', $bad(array_fill(0, EtudePrompt::MAX_SCALES + 1, ['key' => 'C major', 'form' => null, 'articulation' => 'All slurred', 'arpeggio' => null])));
+
+echo "Etudes: reading the model's MusicXML\n";
+$note = static fn (string $step, int $octave, int $duration, string $extra = '', string $alter = ''): string =>
+    "<note><pitch><step>$step</step>" . ($alter !== '' ? "<alter>$alter</alter>" : '') . "<octave>$octave</octave></pitch><duration>$duration</duration>$extra</note>";
+$score = static fn (string $measures, string $divisions = '4'): string =>
+    "<score-partwise><part id=\"P1\"><measure number=\"1\"><attributes><divisions>$divisions</divisions></attributes>$measures</measure></part></score-partwise>";
+$scale = '';
+foreach (['C', 'D', 'E', 'F', 'G', 'A', 'B'] as $s) {
+    $scale .= $note($s, 3, 2);
+}
+$fails = static function (string $reply): bool {
+    try {
+        EtudeXml::read($reply);
+
+        return false;
+    } catch (EtudeException) {
+        return true;
+    }
+};
+$events = EtudeXml::read("Sure! Here it is:\n```xml\n" . $score($scale . $note('C', 4, 2)) . "\n```");
+check('finds the score inside other text', count($events) === 8);
+check('refuses a reply with no score', $fails('I cannot write MusicXML today.'));
+check('refuses an entity declaration', $fails('<score-partwise><!DOCTYPE x [<!ENTITY a "b">]><part/></score-partwise>'));
+check('refuses broken XML', $fails('<score-partwise><part><measure></part></score-partwise>'));
+check('refuses too few notes', $fails($score($note('C', 3, 4))));
+check('refuses a note out of range', $fails($score($scale . $note('C', 8, 2))));
+check('refuses a bad pitch', $fails($score($scale . $note('X', 3, 2))));
+check('ignores chord notes', count(EtudeXml::read($score($scale . '<note><chord/><pitch><step>E</step><octave>3</octave></pitch><duration>2</duration></note>' . $note('C', 4, 2)))) === 8);
+check('converts other divisions', EtudeXml::read($score(str_replace('<duration>2</duration>', '<duration>12</duration>', $scale . $note('C', 4, 2)), '24'))[0]['len'] === 2);
+
+echo "Etudes: the score that is sent\n";
+$parse = static function (string $xml): DOMDocument {
+    $doc = new DOMDocument();
+    $doc->loadXML($xml);
+
+    return $doc;
+};
+// 7 eighths, then a half note: the half crosses the barline, so it is split and tied
+$out = $parse(EtudeXml::write(EtudeXml::read($score($scale . $note('C', 4, 8, '<notations><slur type="stop"/><articulations><staccato/><script/></articulations></notations>'))), 'Etude', false));
+$bars = $out->getElementsByTagName('measure');
+$beats = [];
+foreach ($bars as $bar) {
+    $sum = 0;
+    foreach ($bar->getElementsByTagName('duration') as $d) {
+        $sum += (int) $d->textContent;
+    }
+    $beats[] = $sum;
+}
+check('re-bars into whole 4/4 bars', $beats === [16, 16]);
+check('ties a note across the barline', $out->getElementsByTagName('tied')->length === 2);
+check('drops a slur stop with no start', $out->getElementsByTagName('slur')->length === 0);
+check('keeps known articulations only', $out->getElementsByTagName('staccato')->length === 1 && $out->getElementsByTagName('script')->length === 0);
+check('ends with a final barline', $out->getElementsByTagName('bar-style')->item(0)?->textContent === 'light-heavy');
+$sharps = $note('C', 3, 2) . $note('D', 3, 2) . $note('E', 3, 2) . $note('F', 3, 2, '', '1') . $note('F', 3, 2, '', '1') . $note('G', 3, 2) . $note('A', 3, 2) . $note('F', 3, 2, '', '1') . $note('F', 3, 4, '', '1');
+$sharp = $parse(EtudeXml::write(EtudeXml::read($score($sharps)), 'Etude', false));
+$acc = [];
+foreach ($sharp->getElementsByTagName('accidental') as $a) {
+    $acc[] = $a->textContent;
+}
+check('writes an accidental once per bar', $acc === ['sharp', 'sharp']);
+$keyed = '<attributes><key><fifths>1</fifths></key></attributes>' . str_replace($note('F', 3, 2), $note('F', 3, 2, '', '1'), $scale) . $note('G', 3, 2);
+check('no accidental for a note in the key', $parse(EtudeXml::write(EtudeXml::read($score($keyed)), 'Etude', false))->getElementsByTagName('accidental')->length === 0);
+$text = $parse(EtudeXml::write(EtudeXml::read($score('<direction><direction-type><words>Fast &lt;script&gt;</words></direction-type></direction>' . $scale . $note('C', 4, 2))), 'Etude', false));
+check('keeps a section label as text', $text->getElementsByTagName('words')->item(0)?->textContent === 'Fast <script>');
+$treble = $parse(EtudeXml::write(EtudeXml::read($score($scale . $note('C', 4, 2))), 'Etude', true));
+check('treble copy uses the G clef', $treble->getElementsByTagName('sign')->item(0)?->textContent === 'G');
+check('treble copy moves up an octave into the trumpet range', $treble->getElementsByTagName('octave')->item(0)?->textContent === '4');
+$sample = EtudeXml::read((string) file_get_contents(dirname(__DIR__) . '/data/etude-sample.musicxml'));
+check('the test-mode sample reads', count($sample) > 40);
+
+echo "Etudes: the API call\n";
+$sent = null;
+$reply = static function (int $status, array $body) use (&$sent): Closure {
+    return static function (string $url, array $headers, array $payload) use (&$sent, $status, $body): array {
+        $sent = ['url' => $url, 'headers' => $headers, 'payload' => $payload];
+
+        return ['status' => $status, 'body' => json_encode($body)];
+    };
+};
+$text = (new EtudeClient('sk-test', EtudeClient::DEFAULT_MODEL, $reply(200, ['stop_reason' => 'end_turn', 'content' => [['type' => 'thinking', 'thinking' => ''], ['type' => 'text', 'text' => '<score-partwise/>']]])))->write('sys', 'user');
+check('returns the text of the reply', $text === '<score-partwise/>');
+check('sends the key only in its header', in_array('x-api-key: sk-test', $sent['headers'], true) && !str_contains(json_encode($sent['payload']), 'sk-test'));
+check('uses the default model, low effort and fallbacks', $sent['payload']['model'] === 'claude-opus-5-5' && $sent['payload']['output_config']['effort'] === 'low' && $sent['payload']['fallbacks'] === 'default');
+$throws = static function (Closure $transport): bool {
+    try {
+        (new EtudeClient('sk-test', 'claude-haiku-5-5', $transport))->write('s', 'u');
+
+        return false;
+    } catch (EtudeException) {
+        return true;
+    }
+};
+check('a refusal is an error', $throws($reply(200, ['stop_reason' => 'refusal', 'content' => []])));
+check('a cut-off reply is an error', $throws($reply(200, ['stop_reason' => 'max_tokens', 'content' => [['type' => 'text', 'text' => '<score-partwise>']]])));
+check('an API error is an error', $throws($reply(500, ['error' => ['message' => 'boom']])));
+check('no fallbacks for a model without them', !isset($sent['payload']['fallbacks']));
+
+echo "Etudes: rate limits\n";
+$db = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+$db->exec((string) file_get_contents(dirname(__DIR__) . '/migrations/002_etude_requests.sql'));
+$now = 1_000_000;
+$limiter = new EtudeLimiter($db, 2, 3, static function () use (&$now): int {
+    return $now;
+});
+check('lets the first etudes through', $limiter->attempt(1) === null && $limiter->attempt(1) === null);
+$blocked = $limiter->attempt(1);
+check('stops an account at its hourly limit', $blocked !== null && $blocked['scope'] === 'account' && $blocked['retry_after'] === 3600);
+check('another account still gets one', $limiter->attempt(2) === null);
+$blocked = $limiter->attempt(3);
+check('stops everyone at the daily limit', $blocked !== null && $blocked['scope'] === 'global');
+$now += 3601;
+check('an hour later the account is blocked only by the daily limit', $limiter->attempt(1)['scope'] === 'global');
+$limiter->deleteFor(1);
+check('account deletion removes its rows', (int) $db->query('SELECT COUNT(*) FROM etude_requests WHERE user_id = 1')->fetchColumn() === 0);
 
 echo "\n$passed passed, $failed failed\n";
 exit($failed === 0 ? 0 : 1);
