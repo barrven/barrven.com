@@ -619,3 +619,36 @@
 }
 
 .presets-row .btn { padding: 8px 16px; font-size: 0.9rem; }
+
+.etude {
+  margin: 24px 0 0;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+
+.etude-title {
+  margin: 0 0 6px;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.etude-intro {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.etude-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.etude-actions .btn { padding: 8px 16px; font-size: 0.9rem; }
+
+.etude-actions .btn[aria-busy="true"] { opacity: 0.7; cursor: progress; }
+
+#cb-etude-status.failed { color: var(--danger); }

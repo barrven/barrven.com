@@ -111,6 +111,19 @@ declare(strict_types=1);
             </div>
         </div>
         <ul id="cb-results" class="results"></ul>
+        <div class="etude" id="cb-etude" hidden>
+            <h2 class="etude-title">Etude</h2>
+<?php if ($state !== null): ?>
+            <p class="etude-intro">Have an etude written for this set: a short study that uses every scale, arpeggio and articulation in it (up to <?= e((string) Modules\Randomizer\EtudePrompt::MAX_SCALES) ?> scales). It is written by AI, so check it as you play, and it can take up to a minute.</p>
+            <div class="etude-actions">
+                <button type="button" class="btn" id="cb-etude-make">Write an etude</button>
+                <button type="button" class="btn btn-secondary" id="cb-etude-open" hidden>Open the last etude</button>
+            </div>
+            <p class="builder-note" id="cb-etude-status" role="status" aria-live="polite"></p>
+<?php else: ?>
+            <p class="etude-intro"><a href="<?= e(url(Modules\Account\Auth::loginUrl('/randomizer'))) ?>">Sign in</a> to have an AI-written etude made from this set, using all its scales, arpeggios and articulations.</p>
+<?php endif; ?>
+        </div>
     </section>
 
     <p class="feedback-row">
@@ -173,7 +186,7 @@ declare(strict_types=1);
                 </div>
                 <div class="sheet-section">
                     <div class="sheet-heading">
-                        <h3>Scale</h3>
+                        <h3 id="scale-heading">Scale</h3>
                         <button type="button" class="play-btn" data-play="osmd-scale">&#9654; Play</button>
                     </div>
                     <div id="osmd-scale" class="osmd-container"></div>

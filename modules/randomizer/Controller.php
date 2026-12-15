@@ -11,6 +11,7 @@ use Core\Response;
 use Core\Turnstile;
 use Core\View;
 use Core\Db;
+use Core\Log;
 use Modules\Account\Auth;
 use Modules\Feedback\ApiController;
 use Modules\Feedback\RateLimiter;
@@ -36,6 +37,7 @@ final class Controller
                 'randomizer/randomizer.js',
                 'randomizer/player.js',
                 'randomizer/builder.js',
+                'randomizer/etude.js',
                 'randomizer/feedback.js',
             ],
         ]);
@@ -59,6 +61,64 @@ final class Controller
         $this->states()->apply((int) $account['id'], $changes);
 
         return Response::json(['ok' => true]);
+    }
+
+    /**
+     * POST /randomizer/etude {scales: [...]}: an etude written by Claude from the scales of the Custom set,
+     * as MusicXML for both clefs. Signed-in site accounts only, rate limited per account and overall
+     * (EtudeLimiter). The request's scales are checked against fixed lists and the prompt is written from those
+     * (EtudePrompt); the model's MusicXML is never sent on as it is: EtudeXml reads the notes out of it and
+     * writes a new score. ETUDE_MODE=test answers with data/etude-sample.musicxml instead of calling the API.
+     */
+    public function etude(): Response
+    {
+        $account = Auth::user() ?? throw new HttpException(401, 'Sign in to have an etude written for you.');
+        $prompt = EtudePrompt::fromRequest(Request::json()['scales'] ?? null, json_decode($this->jazz(), true) ?: []);
+
+        $test = getenv('ETUDE_MODE') === 'test';
+        $apiKey = (string) (getenv('ETUDE_API_KEY') ?: getenv('ANTHROPIC_API_KEY'));
+        if (!$test && $apiKey === '') {
+            throw new HttpException(503, 'Etudes are not available yet.');
+        }
+
+        $blocked = (new EtudeLimiter(Db::module('randomizer'), self::limit('ETUDE_LIMIT_PER_HOUR', 5), self::limit('ETUDE_LIMIT_PER_DAY', 100)))
+            ->attempt((int) $account['id']);
+        if ($blocked !== null) {
+            return Response::json(['error' => EtudeLimiter::message($blocked), 'retry_after' => $blocked['retry_after']], 429)
+                ->withHeader('Retry-After', (string) $blocked['retry_after']);
+        }
+
+        try {
+            $reply = $test
+                ? (string) file_get_contents(__DIR__ . '/data/etude-sample.musicxml')
+                : (new EtudeClient(
+                    $apiKey,
+                    trim((string) getenv('ETUDE_MODEL')) ?: EtudeClient::DEFAULT_MODEL,
+                    null,
+                    static fn (string $line) => Log::error($line, 'randomizer'),
+                ))->write($prompt->system(), $prompt->user());
+            $events = EtudeXml::read($reply);
+        } catch (EtudeException $e) {
+            if (!$test) {
+                Log::error('Etude not made: ' . $e->getMessage(), 'randomizer');
+            }
+            throw new HttpException(500, $e->getMessage());
+        }
+
+        return Response::json([
+            'title' => 'Etude',
+            'sections' => $prompt->sections,
+            'bass' => EtudeXml::write($events, 'Etude', false),
+            'treble' => EtudeXml::write($events, 'Etude', true),
+        ])->withHeader('Cache-Control', 'no-store');
+    }
+
+    /** A whole-number limit from the environment; 0 turns it off, anything unreadable uses the default. */
+    private static function limit(string $env, int $default): int
+    {
+        $value = getenv($env);
+
+        return is_string($value) && preg_match('/^\d+$/', trim($value)) === 1 ? (int) trim($value) : $default;
     }
 
     /** The jazz scale types and the roots they are spelled on, written by bin/make-jazz.php. */

@@ -20,7 +20,7 @@ const player = (() => {
   let playing = null;                // the button that is playing
 
   // The notes of a MusicXML file: when each starts and how long it lasts, in beats (quarter notes), with
-  // whether it is joined to the note before by a slur.
+  // whether it is joined to the note before by a slur. Tied notes are played as one.
   function parse(xml) {
     const doc = new DOMParser().parseFromString(xml, "application/xml");
     if (doc.querySelector("parsererror")) return [];
@@ -37,12 +37,20 @@ const player = (() => {
         const step = pitch.querySelector("step").textContent;
         const alter = Number(pitch.querySelector("alter")?.textContent) || 0;
         const octave = Number(pitch.querySelector("octave").textContent);
-        notes.push({
-          midi: STEP[step] + alter + 12 * (octave + 1),
-          start: at,
-          beats,
-          legato: slurred && !slurStart,
-        });
+        const midi = STEP[step] + alter + 12 * (octave + 1);
+        const previous = notes[notes.length - 1];
+        // A note tied on from the one before (etudes split long notes at barlines) only lengthens it
+        if (el.querySelector('tie[type="stop"]') && previous && previous.midi === midi
+          && Math.abs(previous.start + previous.beats - at) < 1e-6) {
+          previous.beats += beats;
+        } else {
+          notes.push({
+            midi,
+            start: at,
+            beats,
+            legato: slurred && !slurStart,
+          });
+        }
       }
       if (slurStart) slurred = true;
       if (slurStop) slurred = false;
