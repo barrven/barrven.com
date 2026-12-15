@@ -80,7 +80,7 @@ const store = (() => {
   const KEYS = [
     "scale-randomizer-progress", "scale-randomizer-problems", "scale-randomizer-clef", "scale-randomizer-tab",
     "scale-randomizer-builder", "scale-randomizer-builder-set", "scale-randomizer-presets",
-    "scale-randomizer-tempo", "scale-randomizer-player-options",
+    "scale-randomizer-tempo", "scale-randomizer-player-options", "scale-randomizer-etude-variation",
   ];
   const status = document.getElementById("sync-status");
   const accountNote = status.textContent.trim();

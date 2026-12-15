@@ -115,6 +115,17 @@ declare(strict_types=1);
             <h2 class="etude-title">Etude</h2>
 <?php if ($state !== null): ?>
             <p class="etude-intro">Have an etude written for this set: a short study that uses every scale, arpeggio and articulation in it (up to <?= e((string) Modules\Randomizer\EtudePrompt::MAX_SCALES) ?> scales). It is written by AI, so check it as you play, and it can take up to a minute.</p>
+            <div class="etude-variation">
+                <div class="etude-variation-head">
+                    <label for="cb-etude-variation">How varied</label>
+                    <output for="cb-etude-variation" id="cb-etude-variation-out"><?= e(Modules\Randomizer\EtudePrompt::VARIATION_LABELS[Modules\Randomizer\EtudePrompt::DEFAULT_VARIATION]) ?></output>
+                </div>
+                <input type="range" id="cb-etude-variation" min="0" max="<?= e((string) Modules\Randomizer\EtudePrompt::MAX_VARIATION) ?>" step="1" value="<?= e((string) Modules\Randomizer\EtudePrompt::DEFAULT_VARIATION) ?>" data-labels="<?= e(json_encode(Modules\Randomizer\EtudePrompt::VARIATION_LABELS, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)) ?>">
+                <div class="etude-variation-ends" aria-hidden="true">
+                    <span>Scales and arpeggios written straight out</span>
+                    <span>New patterns from the same notes</span>
+                </div>
+            </div>
             <div class="etude-actions">
                 <button type="button" class="btn" id="cb-etude-make">Write an etude</button>
                 <button type="button" class="btn btn-secondary" id="cb-etude-open" hidden>Open the last etude</button>

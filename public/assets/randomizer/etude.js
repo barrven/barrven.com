@@ -99,6 +99,38 @@
     return;   // signed out: the box only says to sign in
   }
 
+  // How varied the etude is (0 plain to 4 highly varied), remembered with the rest of the page's settings
+  const VARIATION_KEY = "scale-randomizer-etude-variation";
+  const variation = document.getElementById("cb-etude-variation");
+  const variationOut = document.getElementById("cb-etude-variation-out");
+  const variationLabels = (() => {
+    try {
+      return JSON.parse(variation.dataset.labels);
+    } catch {
+      return [];
+    }
+  })();
+  function showVariation() {
+    const label = variationLabels[Number(variation.value)] || variation.value;
+    variationOut.textContent = label;
+    variation.setAttribute("aria-valuetext", label);
+  }
+  try {
+    const saved = store.getItem(VARIATION_KEY);
+    if (saved !== null && /^[0-9]$/.test(saved) && Number(saved) <= Number(variation.max)) variation.value = saved;
+  } catch {
+    // Storage unavailable: start in the middle
+  }
+  showVariation();
+  variation.addEventListener("input", showVariation);
+  variation.addEventListener("change", () => {
+    try {
+      store.setItem(VARIATION_KEY, variation.value);
+    } catch {
+      // Storage unavailable: the choice lasts until the page is closed
+    }
+  });
+
   try {
     const saved = JSON.parse(sessionStorage.getItem(LAST_KEY));
     if (saved && typeof saved.bass === "string" && typeof saved.treble === "string" && Array.isArray(saved.sections)) last = saved;
@@ -183,7 +215,7 @@
         etude = await collect(job);
       } else {
         // A phone can also leave the request hanging without failing it, so after 100 s ask for the job anyway
-        const posted = site.postJson("/randomizer/etude", { id: job.id, scales: job.scales }).catch((error) => {
+        const posted = site.postJson("/randomizer/etude", { id: job.id, scales: job.scales, variation: job.variation }).catch((error) => {
           if (!lostAnswer(error)) throw error;
           return collect(job);
         });
@@ -222,7 +254,7 @@
       say(`An etude can use up to ${MAX_SCALES} scales. Make a set of ${MAX_SCALES} or fewer.`, true);
       return;
     }
-    run({ id: newId(), scales: currentSet, started: Date.now() }, false);
+    run({ id: newId(), scales: currentSet, variation: Number(variation.value), started: Date.now() }, false);
   });
 
   reopen.addEventListener("click", () => {

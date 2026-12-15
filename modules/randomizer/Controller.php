@@ -64,7 +64,7 @@ final class Controller
     }
 
     /**
-     * POST /randomizer/etude {id, scales: [...]}: an etude written by Claude from the scales of the Custom set,
+     * POST /randomizer/etude {id, scales: [...], variation: 0-4}: an etude written by Claude from the scales of the Custom set,
      * as MusicXML for both clefs. Signed-in site accounts only, rate limited per account and overall
      * (EtudeLimiter). The request's scales are checked against fixed lists and the prompt is written from those
      * (EtudePrompt); the model's MusicXML is never sent on as it is: EtudeXml reads the notes out of it and
@@ -83,7 +83,7 @@ final class Controller
         if (!EtudeJobs::validId($id)) {
             throw new HttpException(422, 'Please reload the page and try again.');
         }
-        $prompt = EtudePrompt::fromRequest($data['scales'] ?? null, json_decode($this->jazz(), true) ?: []);
+        $prompt = EtudePrompt::fromRequest($data['scales'] ?? null, json_decode($this->jazz(), true) ?: [], $data['variation'] ?? null);
 
         $test = getenv('ETUDE_MODE') === 'test';
         $apiKey = (string) (getenv('ETUDE_API_KEY') ?: getenv('ANTHROPIC_API_KEY'));
