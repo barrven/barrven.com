@@ -10,6 +10,7 @@ const sheetPdf = (() => {
   const SCALE = 2.5;                           // canvas pixels per page pixel: 240 dpi
   const ZOOM = 0.85;
   const FONT = '"Times New Roman", Times, serif';
+  const SOURCE = `${location.host.replace(/^www\./, "")}/randomizer`;   // barrven.com/randomizer on the live site
 
   // --- Drawing the pages ---
 
@@ -86,11 +87,16 @@ const sheetPdf = (() => {
       ctx.font = `italic 12px ${FONT}`;
       ctx.fillText(title, 60, 40, PAGE.width - 200);
     }
+    // Where the PDF came from, at the foot of every page
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#555";
+    ctx.font = `12px ${FONT}`;
+    ctx.fillText(`Downloaded from ${SOURCE}`, 60, PAGE.height - 26);
     if (count > 1) {
       ctx.textAlign = "right";
       ctx.fillStyle = "#555";
       ctx.font = `12px ${FONT}`;
-      ctx.fillText(`Page ${number} of ${count}`, PAGE.width - 60, number === 1 ? PAGE.height - 30 : 40);
+      ctx.fillText(`Page ${number} of ${count}`, PAGE.width - 60, number === 1 ? PAGE.height - 26 : 40);
     }
     return { bytes: await jpeg(canvas), width: canvas.width, height: canvas.height };
   }
@@ -120,7 +126,7 @@ const sheetPdf = (() => {
       const unit = 10 * ZOOM;
       osmd.EngravingRules.PageTopMargin = head.height / unit;
       osmd.EngravingRules.PageTopMarginNarrow = head.height / unit;   // the one used when no title is drawn
-      osmd.EngravingRules.PageBottomMargin = 60 / unit;
+      osmd.EngravingRules.PageBottomMargin = 90 / unit;   // room for the footer and for a slur below the last line
       osmd.EngravingRules.PageLeftMargin = 60 / unit;
       osmd.EngravingRules.PageRightMargin = 60 / unit;
       await osmd.load(xml);
