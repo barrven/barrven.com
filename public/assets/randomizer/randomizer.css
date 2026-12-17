@@ -813,3 +813,21 @@
   flex-basis: auto;
   color: var(--danger);
 }
+
+/* One key: the note name box under its radio button */
+.one-key { align-items: center; }
+
+.one-key input {
+  width: 6rem;
+  font: inherit;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 6px 10px;
+}
+
+.one-key-hint {
+  color: var(--muted);
+  font-size: 0.9rem;
+}

@@ -80,6 +80,16 @@ declare(strict_types=1);
                 <label><input type="radio" name="keys" value="all"> All keys</label>
                 <label><input type="radio" name="keys" value="sharps"> Natural and sharp keys</label>
                 <label><input type="radio" name="keys" value="flats"> Natural and flat keys</label>
+                <label><input type="radio" name="keys" value="one"> One key:</label>
+                <div class="sub-options one-key">
+                    <input type="text" id="cb-note-name" name="note" list="cb-note-names" maxlength="12" placeholder="e.g. C#" aria-label="Key note name" autocomplete="off" spellcheck="false">
+                    <datalist id="cb-note-names">
+<?php foreach (['C', 'C♯', 'D♭', 'D', 'D♯', 'E♭', 'E', 'F', 'F♯', 'G♭', 'G', 'G♯', 'A♭', 'A', 'A♯', 'B♭', 'B', 'C♭'] as $name): ?>
+                        <option value="<?= e($name) ?>"></option>
+<?php endforeach; ?>
+                    </datalist>
+                    <span class="one-key-hint" id="cb-note-hint" aria-live="polite"></span>
+                </div>
             </fieldset>
             <fieldset id="cb-articulations">
                 <legend>Articulations</legend>
