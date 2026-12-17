@@ -48,6 +48,7 @@ const MAX_SCALES = 30;
 const DEFAULTS = {
   types: ["major", "harmonic", "melodic"],
   keys: "all",
+  note: "",
   articulations: [...lists.articulations],
   arpeggioMode: "some",
   arpeggios: ["Arpeggio"],
@@ -70,6 +71,8 @@ const builderNote = document.getElementById("cb-note");
 const builderError = document.getElementById("cb-error");
 const countInput = document.getElementById("cb-count");
 const progressBox = document.getElementById("cb-progress");
+const noteInput = document.getElementById("cb-note-name");
+const noteHint = document.getElementById("cb-note-hint");
 
 // The set on screen and which of its scales are done, kept so a reload doesn't lose it
 const SET_KEY = "scale-randomizer-builder-set";
@@ -154,6 +157,7 @@ function readSettings() {
   return {
     types: checked("types"),
     keys: checked("keys")[0] || "all",
+    note: noteInput.value.trim(),
     articulations: checked("articulations"),
     arpeggioMode: checked("arpeggioMode")[0] || "some",
     arpeggios: checked("arpeggios"),
@@ -170,6 +174,8 @@ function applySettings(s) {
   });
   syncArpeggioBoxes();
   syncJazzButton();
+  noteInput.value = typeof s.note === "string" ? s.note : "";
+  syncNoteHint();
   countInput.value = s.count;
 }
 
@@ -199,9 +205,55 @@ function saveSettings(s) {
   }
 }
 
+// --- One key: a note name typed as C#, Db, c♯, B flat... ---
+
+const LETTER_PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+
+// {name: "C♯", pc: 1}, or null when the text is not a note name
+function parseNote(text) {
+  const m = String(text || "").trim().match(/^([a-g])\s*(#|♯|b|♭|sharp|flat)?$/i);
+  if (!m) return null;
+  const acc = (m[2] || "").toLowerCase();
+  const sign = acc === "#" || acc === "♯" || acc === "sharp" ? "♯" : acc === "" ? "" : "♭";
+  const letter = m[1].toUpperCase();
+  return { name: letter + sign, pc: (LETTER_PC[letter] + (sign === "♯" ? 1 : sign === "♭" ? -1 : 0) + 12) % 12 };
+}
+
+const tonicPc = (key) => parseNote(key.split(" ")[0]).pc;
+
+// The major and minor key on that note, spelled as typed. A key that isn't written that way
+// (D♯ major, D♭ minor) is played as the one that is (E♭ major, C♯ minor).
+function keysForNote(note) {
+  return ["major", "minor"].flatMap((mode) => {
+    const same = lists.keys.filter((key) => key.endsWith(mode) && tonicPc(key) === note.pc);
+    const exact = same.find((key) => key === `${note.name} ${mode}`);
+    return exact ? [exact] : same;
+  });
+}
+
+function syncNoteHint() {
+  if (noteInput.value.trim() === "") {
+    noteHint.textContent = "";
+    return;
+  }
+  const note = parseNote(noteInput.value);
+  noteHint.textContent = note
+    ? `Plays ${keysForNote(note).join(" and ")}`
+    : "Type a note from A to G, with # or b if needed.";
+}
+
+// Typing a note picks the One key option
+noteInput.addEventListener("input", () => {
+  const one = builder.querySelector('input[name="keys"][value="one"]');
+  if (one) one.checked = true;
+  syncNoteHint();
+});
+
 // Natural keys (A minor, C major) belong to both the sharp and the flat group
 function keysFor(s) {
-  return lists.keys.filter((key) => {
+  const note = s.keys === "one" ? parseNote(s.note) : null;
+  const allowed = note ? keysForNote(note) : lists.keys;
+  return allowed.filter((key) => {
     const isMinor = key.endsWith("minor");
     if (isMinor && !s.types.some((t) => t === "harmonic" || t === "melodic")) return false;
     if (!isMinor && !s.types.includes("major")) return false;
@@ -217,7 +269,9 @@ function jazzPool(s) {
   s.types.filter((t) => t.startsWith("jazz:")).forEach((t) => {
     const type = jazzType(t.slice(5));
     if (!type) return;
+    const note = s.keys === "one" ? parseNote(s.note) : null;
     type.roots.forEach((root) => {
+      if (note && root.pc !== note.pc) return;
       if (s.keys === "sharps" && root.name.includes("♭")) return;
       if (s.keys === "flats" && root.name.includes("♯")) return;
       pool.push({ jazz: type.id, root: root.slug });
@@ -230,6 +284,7 @@ const usesStandard = (s) => s.types.some((t) => !t.startsWith("jazz:"));
 
 function problemWith(s) {
   if (s.types.length === 0) return "Choose at least one scale type.";
+  if (s.keys === "one" && !parseNote(s.note)) return "Type the key's note name, such as C, F# or Bb.";
   if (usesStandard(s) && s.articulations.length === 0) return "Choose at least one articulation.";
   if (s.arpeggioMode === "some" && s.arpeggios.length === 0) return "Choose at least one arpeggio, or pick No arpeggios.";
   if (!Number.isInteger(s.count) || s.count < 1 || s.count > MAX_SCALES) {
@@ -238,13 +293,20 @@ function problemWith(s) {
   return "";
 }
 
-// Every scale that could be in the set: a key (with a minor form chosen when it is made) or a jazz scale on a root
+const minorFormsFor = (s) => s.types.filter((t) => t === "harmonic" || t === "melodic").map((t) => (t === "harmonic" ? "Harmonic" : "Melodic"));
+
+// Every scale that could be in the set: a key (with a minor form chosen when it is made) or a jazz
+// scale on a root. With one key, each minor form counts as its own scale, so C gives C major,
+// C harmonic minor and C melodic minor rather than two.
 function pool(s) {
-  return [...keysFor(s).map((key) => ({ key })), ...jazzPool(s)];
+  const keys = keysFor(s).flatMap((key) => (s.keys === "one" && key.endsWith("minor")
+    ? minorFormsFor(s).map((form) => ({ key, form }))
+    : [{ key }]));
+  return [...keys, ...jazzPool(s)];
 }
 
 function buildSet(s) {
-  const minorForms = s.types.filter((t) => t === "harmonic" || t === "melodic").map((t) => (t === "harmonic" ? "Harmonic" : "Melodic"));
+  const minorForms = minorFormsFor(s);
   return sample(pool(s), s.count).map((entry) => {
     if (entry.jazz) {
       // A jazz scale's arpeggio is the 7th chord it is built on (not every scale has one)
@@ -253,7 +315,7 @@ function buildSet(s) {
     }
     return {
       key: entry.key,
-      form: entry.key.endsWith("minor") ? pick(minorForms) : null,
+      form: entry.key.endsWith("minor") ? entry.form || pick(minorForms) : null,
       articulation: pick(s.articulations),
       arpeggio: s.arpeggioMode === "none" ? null : pick(s.arpeggios),
     };
