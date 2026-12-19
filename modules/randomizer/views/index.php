@@ -51,6 +51,11 @@ declare(strict_types=1);
 
     <section id="panel-custom" role="tabpanel" aria-labelledby="tab-custom" hidden>
         <p class="panel-intro">Choose what to practise and how many scales you want, then make a set.</p>
+        <div class="settings-bar" id="cb-settings-bar" hidden>
+            <p class="settings-summary" id="cb-summary"></p>
+            <button type="button" class="btn btn-secondary" id="cb-settings-toggle" aria-controls="cb-settings" aria-expanded="true">Hide settings</button>
+        </div>
+        <div class="settings" id="cb-settings">
         <div class="presets" id="presets">
             <h2 class="presets-title">Presets</h2>
             <div class="presets-row">
@@ -65,15 +70,12 @@ declare(strict_types=1);
             <p class="builder-note" id="preset-note" aria-live="polite"></p>
         </div>
         <form class="builder" id="builder" novalidate>
-            <fieldset>
+            <fieldset id="cb-types">
                 <legend>Scale types</legend>
                 <label><input type="checkbox" name="types" value="major"> Major</label>
                 <label><input type="checkbox" name="types" value="harmonic"> Harmonic minor</label>
                 <label><input type="checkbox" name="types" value="melodic"> Melodic minor</label>
-            </fieldset>
-            <fieldset id="cb-jazz">
-                <legend>Jazz scales (one octave, up and down)</legend>
-                <button type="button" class="link-btn" id="cb-jazz-all">Select all</button>
+                <button type="button" class="link-btn" id="cb-types-all">Select all</button>
             </fieldset>
             <fieldset>
                 <legend>Keys</legend>
@@ -107,20 +109,13 @@ declare(strict_types=1);
             <label class="count-field">Number of scales
                 <input type="number" id="cb-count" name="count" min="1" max="30" inputmode="numeric">
             </label>
-            <p class="builder-error" id="cb-error" role="alert" hidden></p>
-            <button id="cb-generate" type="submit">Make a set</button>
         </form>
-        <p class="builder-note" id="cb-note" aria-live="polite"></p>
-        <div class="progress" id="cb-progress" hidden>
-            <div class="progress-label">
-                <span id="cb-progress-text"></span>
-                <button id="cb-reset" type="button">Reset</button>
-            </div>
-            <div class="progress-track">
-                <div class="progress-fill" id="cb-progress-fill"></div>
-            </div>
         </div>
-        <ul id="cb-results" class="results"></ul>
+        <p class="builder-error" id="cb-error" role="alert" hidden></p>
+        <div class="set-actions">
+            <button id="cb-generate" type="submit" form="builder">Make a set</button>
+            <button id="cb-show-set" type="button" class="btn btn-secondary" hidden>Show the set</button>
+        </div>
         <div class="etude" id="cb-etude" hidden>
             <h2 class="etude-title">Etude</h2>
 <?php if ($state !== null): ?>
@@ -198,6 +193,28 @@ declare(strict_types=1);
                 <p class="alert alert-success" data-form-success hidden>Thanks! Your feedback has been sent.</p>
                 <button type="submit" class="btn btn-block">Send feedback</button>
             </form>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="set-modal" hidden>
+        <div class="modal set-modal" role="dialog" aria-modal="true" aria-labelledby="set-modal-title">
+            <div class="modal-header">
+                <h2 id="set-modal-title">Your set</h2>
+                <button class="modal-close" id="set-modal-close" type="button" aria-label="Close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p class="builder-note" id="cb-note" aria-live="polite"></p>
+                <div class="progress" id="cb-progress" hidden>
+                    <div class="progress-label">
+                        <span id="cb-progress-text"></span>
+                        <button id="cb-reset" type="button">Reset</button>
+                    </div>
+                    <div class="progress-track">
+                        <div class="progress-fill" id="cb-progress-fill"></div>
+                    </div>
+                </div>
+                <ul id="cb-results" class="results"></ul>
+            </div>
         </div>
     </div>
 

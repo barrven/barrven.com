@@ -265,6 +265,7 @@
       say(`An etude can use up to ${MAX_SCALES} scales. Make a set of ${MAX_SCALES} or fewer.`, true);
       return;
     }
+    foldSettings(true);
     run({ id: newId(), scales: currentSet, variation: Number(variation.value), started: Date.now() }, false);
   });
 
