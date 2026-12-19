@@ -436,7 +436,7 @@ document.getElementById("cb-reset").addEventListener("click", () => {
 });
 
 // --- Settings, folded away once there is a set ---
-// Making a set (or writing an etude) folds the presets and choices into one line that says what they are;
+// Making a set (or writing an etude) folds the choices (not the presets above them) into one line that says what they are;
 // "Edit settings" opens them again. Without a set they are always open.
 
 const settingsBox = document.getElementById("cb-settings");
