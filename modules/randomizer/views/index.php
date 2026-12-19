@@ -51,11 +51,6 @@ declare(strict_types=1);
 
     <section id="panel-custom" role="tabpanel" aria-labelledby="tab-custom" hidden>
         <p class="panel-intro">Choose what to practise and how many scales you want, then make a set.</p>
-        <div class="settings-bar" id="cb-settings-bar" hidden>
-            <p class="settings-summary" id="cb-summary"></p>
-            <button type="button" class="btn btn-secondary" id="cb-settings-toggle" aria-controls="cb-settings" aria-expanded="true">Hide settings</button>
-        </div>
-        <div class="settings" id="cb-settings">
         <div class="presets" id="presets">
             <h2 class="presets-title">Presets</h2>
             <div class="presets-row">
@@ -69,6 +64,11 @@ declare(strict_types=1);
             </div>
             <p class="builder-note" id="preset-note" aria-live="polite"></p>
         </div>
+        <div class="settings-bar" id="cb-settings-bar" hidden>
+            <p class="settings-summary" id="cb-summary"></p>
+            <button type="button" class="btn btn-secondary" id="cb-settings-toggle" aria-controls="cb-settings" aria-expanded="true">Hide settings</button>
+        </div>
+        <div class="settings" id="cb-settings">
         <form class="builder" id="builder" novalidate>
             <fieldset id="cb-types">
                 <legend>Scale types</legend>
