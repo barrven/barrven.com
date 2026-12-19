@@ -2,6 +2,35 @@
 // how many scales, and gets a random set to match. Loaded after randomizer.js, whose helpers
 // (lists, pick, sample, openSheetMusic) it shares.
 
+// --- The set's window ---
+// The set opens in a window of its own (above the sheet music window's place in the page, so a scale's
+// sheet music opens on top of it). Closing it keeps the set: "Show the set" opens it again.
+
+const setModal = document.getElementById("set-modal");
+const showSetButton = document.getElementById("cb-show-set");
+
+function openSetModal() {
+  setModal.hidden = false;
+  document.getElementById("set-modal-close").focus();
+}
+
+function closeSetModal() {
+  if (setModal.hidden) return;
+  setModal.hidden = true;
+  if (!showSetButton.hidden) showSetButton.focus();
+}
+
+document.getElementById("set-modal-close").addEventListener("click", closeSetModal);
+setModal.addEventListener("click", (event) => {
+  if (event.target === setModal) closeSetModal();
+});
+// Escape closes the top window only: the sheet music window first when it is open over the set.
+// This runs before randomizer.js's listener, which closes the sheet music window.
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !setModal.hidden && document.getElementById("sheet-modal").hidden) closeSetModal();
+}, true);
+showSetButton.addEventListener("click", openSetModal);
+
 // --- Tabs ---
 
 const TAB_KEY = "scale-randomizer-tab";
@@ -15,6 +44,7 @@ function showTab(tab) {
     document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
   });
   closeModal();
+  closeSetModal();
   try {
     store.setItem(TAB_KEY, tab.id);
   } catch {
@@ -104,12 +134,17 @@ function loadSet() {
 
 function updateBuilderProgress() {
   progressBox.hidden = currentSet.length === 0;
+  showSetButton.hidden = currentSet.length === 0;
+  showSetButton.textContent = `Show the set (${doneSet.size} / ${currentSet.length} done)`;
+  document.getElementById("set-modal-title").textContent = `Your set: ${currentSet.length} ${currentSet.length === 1 ? "scale" : "scales"}`;
+  syncSettingsBar();
   document.getElementById("cb-progress-text").textContent = `${doneSet.size} / ${currentSet.length} completed`;
   document.getElementById("cb-progress-fill").style.width = `${currentSet.length ? (doneSet.size / currentSet.length) * 100 : 0}%`;
 }
 
-// The jazz scale checkboxes, after the heading and the select-all button
-const jazzBox = document.getElementById("cb-jazz");
+// The jazz scale types join the major and minor ones in the Scale types box (the select-all button stays last)
+const typesBox = document.getElementById("cb-types");
+const typesAll = document.getElementById("cb-types-all");
 JAZZ.forEach((type) => {
   const label = document.createElement("label");
   const box = document.createElement("input");
@@ -117,25 +152,24 @@ JAZZ.forEach((type) => {
   box.name = "types";
   box.value = `jazz:${type.id}`;
   label.append(box, ` ${type.label}`);
-  jazzBox.appendChild(label);
+  typesBox.insertBefore(label, typesAll);
 });
-if (JAZZ.length === 0) jazzBox.hidden = true;
 
 // The button says what it will do next: select all, or (when all are ticked) select none
-function syncJazzButton() {
-  const boxes = [...jazzBox.querySelectorAll('input[type="checkbox"]')];
-  document.getElementById("cb-jazz-all").textContent = boxes.length > 0 && boxes.every((b) => b.checked) ? "Select none" : "Select all";
+function syncTypesButton() {
+  const boxes = [...typesBox.querySelectorAll('input[type="checkbox"]')];
+  typesAll.textContent = boxes.length > 0 && boxes.every((b) => b.checked) ? "Select none" : "Select all";
 }
 
-document.getElementById("cb-jazz-all").addEventListener("click", () => {
-  const boxes = [...jazzBox.querySelectorAll('input[type="checkbox"]')];
+typesAll.addEventListener("click", () => {
+  const boxes = [...typesBox.querySelectorAll('input[type="checkbox"]')];
   const all = boxes.every((b) => b.checked);
   boxes.forEach((b) => {
     b.checked = !all;
   });
-  syncJazzButton();
+  syncTypesButton();
 });
-jazzBox.addEventListener("change", syncJazzButton);
+typesBox.addEventListener("change", syncTypesButton);
 
 // The articulation checkboxes come from the same list the CF Audition tab uses
 const articulationBox = document.getElementById("cb-articulations");
@@ -173,7 +207,7 @@ function applySettings(s) {
     el.checked = el.value === (el.name === "keys" ? s.keys : s.arpeggioMode);
   });
   syncArpeggioBoxes();
-  syncJazzButton();
+  syncTypesButton();
   noteInput.value = typeof s.note === "string" ? s.note : "";
   syncNoteHint();
   countInput.value = s.count;
@@ -401,20 +435,70 @@ document.getElementById("cb-reset").addEventListener("click", () => {
   saveSet();
 });
 
+// --- Settings, folded away once there is a set ---
+// Making a set (or writing an etude) folds the presets and choices into one line that says what they are;
+// "Edit settings" opens them again. Without a set they are always open.
+
+const settingsBox = document.getElementById("cb-settings");
+const settingsBar = document.getElementById("cb-settings-bar");
+const settingsToggle = document.getElementById("cb-settings-toggle");
+const summaryLine = document.getElementById("cb-summary");
+let settingsFolded = false;
+
+const KEY_CHOICES = { all: "All keys", sharps: "Natural and sharp keys", flats: "Natural and flat keys" };
+
+// "Major, Harmonic minor, Dorian · All keys · 6 scales"
+function summarize(s) {
+  const names = s.types.map((t) => {
+    if (t.startsWith("jazz:")) return jazzType(t.slice(5))?.label;
+    return { major: "Major", harmonic: "Harmonic minor", melodic: "Melodic minor" }[t];
+  }).filter(Boolean);
+  const types = names.length > 4 ? `${names.slice(0, 3).join(", ")} and ${names.length - 3} more` : names.join(", ");
+  const note = s.keys === "one" ? parseNote(s.note) : null;
+  const keys = note ? `Key of ${note.name}` : KEY_CHOICES[s.keys] || KEY_CHOICES.all;
+  const count = Number.isInteger(s.count) ? `${s.count} ${s.count === 1 ? "scale" : "scales"}` : "";
+  return [types, keys, count].filter(Boolean).join(" · ");
+}
+
+function syncSettingsBar() {
+  const hasSet = currentSet.length > 0;
+  if (!hasSet) settingsFolded = false;
+  settingsBox.hidden = settingsFolded;
+  settingsBar.hidden = !hasSet;
+  settingsBar.classList.toggle("folded", settingsFolded);
+  summaryLine.hidden = !settingsFolded;
+  settingsToggle.textContent = settingsFolded ? "Edit settings" : "Hide settings";
+  settingsToggle.setAttribute("aria-expanded", settingsFolded ? "false" : "true");
+}
+
+// The summary describes the settings the set on screen was made with, not later edits
+function foldSettings(fold) {
+  settingsFolded = fold && currentSet.length > 0;
+  syncSettingsBar();
+}
+
+settingsToggle.addEventListener("click", () => foldSettings(!settingsFolded));
+
 builder.addEventListener("submit", (event) => {
   event.preventDefault();
   const s = readSettings();
   const problem = problemWith(s);
   builderError.hidden = !problem;
   builderError.textContent = problem;
-  if (problem) return;
+  if (problem) {
+    foldSettings(false);
+    return;
+  }
 
   saveSettings(s);
   const available = pool(s).length;
   showSet(buildSet(s), []);
+  summaryLine.textContent = summarize(s);
   builderNote.textContent = s.count > available
     ? `Only ${available} scales match these choices, so the set has ${available}.`
     : "";
+  foldSettings(true);
+  openSetModal();
 });
 
 // The arpeggio types only matter when arpeggios are wanted
@@ -537,4 +621,8 @@ document.getElementById("preset-save").addEventListener("click", () => {
 renderPresets("");
 
 const savedSet = loadSet();
-if (savedSet) showSet(savedSet.set, savedSet.done);
+if (savedSet) {
+  showSet(savedSet.set, savedSet.done);
+  summaryLine.textContent = summarize(loadSettings());
+  foldSettings(true);
+}

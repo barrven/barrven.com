@@ -416,7 +416,7 @@
 .builder-note:empty { display: none; }
 
 #cb-generate {
-  width: 100%;
+  flex: 1 1 200px;
   padding: 14px;
   font-size: 1rem;
   font-weight: 600;
@@ -428,6 +428,54 @@
 }
 
 #cb-generate:hover { filter: brightness(1.08); }
+
+/* Make a set and Show the set, under the settings */
+.set-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.set-actions .btn { flex: 1 1 200px; padding: 14px; font-size: 1rem; }
+
+#cb-error { margin: 0 0 12px; }
+
+/* Once there is a set the settings fold into one line; "Edit settings" opens them again */
+.settings-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 0 0 16px;
+}
+
+.settings-bar[hidden] { display: none; }
+
+.settings-bar.folded {
+  justify-content: space-between;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.settings-summary {
+  flex: 1 1 220px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.settings-summary[hidden] { display: none; }
+
+.settings-bar .btn { padding: 8px 16px; font-size: 0.9rem; }
+
+/* The set's window is narrower than the sheet music window: it holds the cards of the page's width */
+.set-modal { max-width: 600px; }
+
+.set-modal .builder-note { margin-bottom: 16px; }
+
+.set-modal .results { margin-bottom: 0; }
 
 .title-row {
   display: flex;
