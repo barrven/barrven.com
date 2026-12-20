@@ -24,6 +24,13 @@
 .quiz-owned { margin-bottom: 28px; }
 .quiz-errors { margin: 0; padding-left: 1.2em; }
 .quiz-new-text { font-family: var(--font-mono, monospace); min-height: 16em; }
+.quiz-prompt { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 16px; margin-bottom: 16px; }
+.quiz-prompt summary { cursor: pointer; font-weight: 600; }
+.quiz-prompt[open] summary { margin-bottom: 8px; }
+.quiz-prompt .hint { color: var(--text-dim); font-size: 0.85rem; }
+.quiz-prompt label { display: block; font-weight: 600; font-size: 0.95rem; margin-bottom: 6px; }
+.quiz-prompt-text { min-height: 12em; font-size: 0.85rem; }
+.quiz-prompt-actions { display: flex; align-items: center; gap: 12px; margin: 8px 0 0; }
 .quiz-visibility { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px 16px; }
 .quiz-visibility label { display: block; font-weight: 400; margin: 6px 0; }
 .quiz-badge {

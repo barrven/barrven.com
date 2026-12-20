@@ -6,6 +6,7 @@ declare(strict_types=1);
  * @var list<string> $errors
  * @var string|null $editing the slug of the course being edited, or null for a new one
  * @var array{lesson:int,total:int,lessons:int} $limits
+ * @var array{template:string,text:string}|null $prompt the AI prompt box, on a new course only
  */
 ?>
 <div class="quiz" id="quiz-new">
@@ -40,6 +41,22 @@ declare(strict_types=1);
             <label for="description">Description <span class="hint">(optional)</span></label>
             <textarea class="input" id="description" name="description" rows="2" maxlength="2000"><?= e($values['description']) ?></textarea>
         </div>
+<?php if ($prompt !== null): ?>
+        <details class="quiz-prompt" data-course-prompt data-template="<?= e($prompt['template']) ?>">
+            <summary>No text yet? Have an AI write it</summary>
+            <p class="hint">
+                This prompt asks an AI chat (Claude, ChatGPT, Gemini, ...) to write a whole course from the
+                title and description above, in the format this page reads. Copy it, paste it into the chat,
+                then paste the reply into <strong>Text</strong> below. Check what it wrote: questions come only from the text.
+            </p>
+            <label for="course-prompt">Prompt</label>
+            <textarea class="input quiz-new-text quiz-prompt-text" id="course-prompt" rows="12" readonly><?= e($prompt['text']) ?></textarea>
+            <p class="quiz-prompt-actions">
+                <button type="button" class="btn btn-secondary btn-sm" data-course-prompt-copy hidden>Copy prompt</button>
+                <span class="hint" data-course-prompt-status role="status"></span>
+            </p>
+        </details>
+<?php endif; ?>
         <div class="field">
             <label for="text">Text</label>
             <textarea class="input quiz-new-text" id="text" name="text" rows="16" required><?= e($values['text']) ?></textarea>

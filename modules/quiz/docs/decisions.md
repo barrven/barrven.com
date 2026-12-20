@@ -565,3 +565,20 @@ and the quiz signs in with them.
 - **Moderation:** D21 skipped it because nothing was discoverable. Now anyone's public course is on the front
   page, so the open question is admin approval or a report/take-down path (D17 step 8). Until then the owner
   or the site owner (database) removes a course. Privacy policy updated.
+
+## D24. A prompt for an AI chat to write a course's text
+
+**Status: built.** Builds on D21.
+
+- `/quiz/new` has a "No text yet? Have an AI write it" box under the title and description. It shows a
+  Markdown prompt with the title and description filled in (live as they are typed, `course-prompt.js`) and a
+  Copy button. The author pastes it into an AI chat of their own and pastes the reply into **Text**.
+- **Nothing is sent to a model by the site.** This keeps D21's rule that the model never writes lesson text
+  *through the site*: the author chooses the chat, reads the reply and submits it as their own text, which then
+  goes through the same `CourseBuilder` checks as any pasted text. No API cost, no rate limit, no new data.
+- The text is `data/coursePrompt.md`. `CoursePrompt::template()` fills the limits from `CourseBuilder`, so the
+  prompt never asks for more than the builder accepts, and leaves `{{title}}` / `{{description}}` for the page.
+  `CoursePrompt::fill()` and the script fill them the same way (one pass, whitespace collapsed to one line).
+  A test checks that the example in the prompt builds as a course.
+- Only on a new course, not on the edit page.
+
