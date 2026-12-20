@@ -36,7 +36,7 @@ final class CourseBuilder
             $problems[] = 'Give the course a title.';
         }
         if (trim($text) === '') {
-            $problems[] = 'Paste the text to make lessons from.';
+            $problems[] = 'Paste the text to make lessons from, or attach a file.';
         }
         if ($problems !== []) {
             throw new \InvalidArgumentException(implode("\n", $problems));

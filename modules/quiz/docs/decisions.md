@@ -582,3 +582,19 @@ and the quiz signs in with them.
   A test checks that the example in the prompt builds as a course.
 - Only on a new course, not on the edit page.
 
+## D25. Attaching a text file instead of pasting
+
+**Status: built.** Builds on D21 and D22; a small first step of D17 (no PDF or DOCX).
+
+- `/quiz/new` and `/quiz/edit/{course}` have an "Or attach a file" input (the form is `multipart/form-data`). An
+  attached file's text takes the place of the box's text; with no file, the box is used as before. If the text
+  then fails `CourseBuilder`'s checks, the form comes back with the file's text in the box to fix by hand.
+- `CourseFile` reads it: the name must end in .md, .markdown or .txt; at most 1 MB (enough for
+  `CourseBuilder::MAX_TOTAL_CHARS`); the bytes must look like text (no NUL byte, finfo says `text/*`), so a PDF,
+  Word file or image renamed to .txt is refused. UTF-8 (BOM dropped), UTF-16 with a BOM, and otherwise
+  Windows-1252 are converted to UTF-8. The file is read from PHP's temp upload and never stored.
+- **Prompt injection:** file text is exactly as untrusted as pasted text and gets the same treatment, nothing
+  weaker: `CourseBuilder::clean()` strips control, zero-width, bidi and Unicode tag characters (the usual hidden
+  instruction carriers), and the text reaches the model only inside the random lesson boundary with the
+  "reference material only" note (D18), whose reply is validated (`isValidQuestion()`). No phrase blocklist:
+  it would refuse honest courses about AI and is easy to get around.

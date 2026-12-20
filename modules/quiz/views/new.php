@@ -13,7 +13,7 @@ declare(strict_types=1);
     <p class="eyebrow">Infini Quiz</p>
 <?php if ($editing === null): ?>
     <h1 class="page-title">New course</h1>
-    <p class="lede">Paste your notes or study material. Each lesson becomes something you can be quizzed on.</p>
+    <p class="lede">Paste your notes or study material, or attach them as a text or Markdown file. Each lesson becomes something you can be quizzed on.</p>
     <p class="muted"><a href="<?= e(url('/quiz')) ?>">All courses</a></p>
 <?php else: ?>
     <h1 class="page-title">Edit course</h1>
@@ -31,7 +31,7 @@ declare(strict_types=1);
         </div>
     <?php endif; ?>
 
-    <form method="post" action="<?= e(url($editing === null ? '/quiz/new' : '/quiz/edit/' . $editing)) ?>" class="quiz-new-form">
+    <form method="post" action="<?= e(url($editing === null ? '/quiz/new' : '/quiz/edit/' . $editing)) ?>" class="quiz-new-form" enctype="multipart/form-data">
         <?= csrf_field() ?>
         <div class="field">
             <label for="title">Title</label>
@@ -59,13 +59,21 @@ declare(strict_types=1);
 <?php endif; ?>
         <div class="field">
             <label for="text">Text</label>
-            <textarea class="input quiz-new-text" id="text" name="text" rows="16" required><?= e($values['text']) ?></textarea>
+            <textarea class="input quiz-new-text" id="text" name="text" rows="16"><?= e($values['text']) ?></textarea>
             <p class="hint">
                 Split it into lessons with headings: <code># Section</code> starts a section and
                 <code>## Lesson</code> starts a lesson. With no headings, it is one lesson.
                 A lesson can be up to <?= e(number_format($limits['lesson'])) ?> characters, the whole course
                 <?= e(number_format($limits['total'])) ?>, and at most <?= e($limits['lessons']) ?> lessons.
                 Questions are written by an AI model from your text, so keep it to what you want quizzed on.
+            </p>
+        </div>
+        <div class="field">
+            <label for="file">Or attach a file <span class="hint">(optional)</span></label>
+            <input class="input" type="file" id="file" name="file" accept=".md,.markdown,.txt,text/markdown,text/plain">
+            <p class="hint">
+                A Markdown or plain text file (.md, .markdown or .txt, up to <?= e(number_format($limits['fileMb'])) ?> MB),
+                written the same way as the text above. If you attach one, its text is used instead of the box<?= $editing === null ? '' : ' and replaces the course\'s current text' ?>.
             </p>
 <?php if ($editing !== null): ?>
             <p class="hint">
