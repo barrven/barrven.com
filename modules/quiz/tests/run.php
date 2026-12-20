@@ -15,6 +15,7 @@ use Core\HttpException;
 use Core\Router;
 use Modules\Quiz\Controller;
 use Modules\Quiz\CourseBuilder;
+use Modules\Quiz\CourseFile;
 use Modules\Quiz\CourseImport;
 use Modules\Quiz\CoursePrompt;
 use Modules\Quiz\CourseStore;
@@ -767,6 +768,46 @@ check('a seed import can not overwrite a user course', (function () use ($course
     }
     return false;
 })());
+
+echo "Course text from an attached file (D25)\n";
+$fileError = static function (string $bytes, string $name): string {
+    try {
+        CourseFile::decode($bytes, $name);
+        return '';
+    } catch (\InvalidArgumentException $e) {
+        return $e->getMessage();
+    }
+};
+check('a Markdown file is read as is', CourseFile::decode("# Basics\n## CPU\nIt computes.\n", 'notes.MD') === "# Basics\n## CPU\nIt computes.\n");
+check('a UTF-8 BOM is dropped', CourseFile::decode("\xEF\xBB\xBFcaf\xC3\xA9 notes", 'a.txt') === 'café notes');
+check('UTF-16 with a BOM is converted', CourseFile::decode("\xFF\xFE" . mb_convert_encoding('café notes', 'UTF-16LE', 'UTF-8'), 'a.txt') === 'café notes');
+check('Windows-1252 text is converted', CourseFile::decode("caf\xE9 \x93quoted\x94", 'a.txt') === "café \u{201C}quoted\u{201D}");
+check('other extensions are refused', str_contains($fileError('text', 'notes.pdf'), '.md') && str_contains($fileError('text', 'notes'), '.md'));
+check('binary renamed to .txt is refused', str_contains($fileError("%PDF-1.7\n\0\0\x01binary", 'x.txt'), 'not a text file')
+    && str_contains($fileError("\x89PNG\r\n\x1a\n\0\0\0\rIHDR", 'x.md'), 'not a text file')
+    && str_contains($fileError("PK\x03\x04\x14\0\x06\0", 'x.md'), 'not a text file'));
+check('an empty file is refused', str_contains($fileError(" \n", 'x.md'), 'empty'));
+check('a file over the cap is refused', str_contains($fileError(str_repeat('a', CourseFile::MAX_BYTES + 1), 'x.md'), 'too large'));
+check('no attached file means the pasted text is used',
+    CourseFile::fromUpload(null) === null && CourseFile::fromUpload(['error' => UPLOAD_ERR_NO_FILE, 'tmp_name' => '']) === null);
+check('a file that did not come from an upload is refused', str_contains((static function (): string {
+    try {
+        CourseFile::fromUpload(['error' => UPLOAD_ERR_OK, 'tmp_name' => __FILE__, 'name' => 'x.md', 'size' => 10]);
+        return '';
+    } catch (\InvalidArgumentException $e) {
+        return $e->getMessage();
+    }
+})(), 'could not be uploaded'));
+check('an upload over PHP\'s limit says too large', str_contains((static function (): string {
+    try {
+        CourseFile::fromUpload(['error' => UPLOAD_ERR_INI_SIZE, 'tmp_name' => '']);
+        return '';
+    } catch (\InvalidArgumentException $e) {
+        return $e->getMessage();
+    }
+})(), 'too large'));
+check('file text goes through the same cleaning as pasted text',
+    CourseBuilder::build('F', '', CourseFile::decode("## A\nx\u{200B}y\u{E0041}z", 'a.md'))['sections'][0]['lessons'][0]['content'] === 'xyz');
 
 echo "Course ownership and sharing\n";
 check('a private course is visible to its owner only',

@@ -128,6 +128,8 @@ final class Controller
         ];
 
         try {
+            // An attached file (D25) takes the place of the pasted text.
+            $values['text'] = CourseFile::fromUpload($_FILES['file'] ?? null) ?? $values['text'];
             $course = CourseBuilder::build($values['title'], $values['description'], $values['text']);
             $made = (new CourseImport($this->db()))->create($account['id'], $values['visibility'], $course);
         } catch (\InvalidArgumentException $e) {
@@ -180,6 +182,8 @@ final class Controller
         ];
 
         try {
+            // An attached file (D25) takes the place of the pasted text.
+            $values['text'] = CourseFile::fromUpload($_FILES['file'] ?? null) ?? $values['text'];
             $course = CourseBuilder::build($values['title'], $values['description'], $values['text']);
             $result = (new CourseImport($this->db()))->update($account['id'], $slug, $course);
         } catch (\InvalidArgumentException $e) {
@@ -321,6 +325,7 @@ final class Controller
             'lesson' => CourseBuilder::MAX_LESSON_CHARS,
             'total' => CourseBuilder::MAX_TOTAL_CHARS,
             'lessons' => CourseBuilder::MAX_LESSONS,
+            'fileMb' => CourseFile::MAX_BYTES / 1_000_000,
         ], 'prompt' => $editing === null ? [
             // The "Have an AI write the text" box (D24): filled here for no-JS, refilled live by course-prompt.js.
             'template' => CoursePrompt::template(),

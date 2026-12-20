@@ -28,6 +28,9 @@ for the spec, plan and decisions.
   lesson with an unchanged title keeps its slug.
 - `CourseBuilder.php`: pasted text to a seed-format course, by `#` / `##` headings (D21). No model.
   `toText()` is its inverse, used to fill the edit form.
+- `CourseFile.php`: the text of a file attached on the new/edit form instead of pasting (D25): .md, .markdown or
+  .txt, at most `MAX_BYTES`, sniffed as text (no NUL bytes, finfo `text/*`), decoded to UTF-8 (BOMs, UTF-16,
+  Windows-1252). Never stored; the text then goes through `CourseBuilder` like pasted text.
 - `CoursePrompt.php`: the copyable "have an AI write it" prompt on `/quiz/new` (`data/coursePrompt.md`, D24); the
   page's `course-prompt.js` fills in the title and description. Nothing is sent to a model.
 - `RateLimiter.php`: per-visitor hourly and global daily caps on live calls (SQLite,
@@ -121,7 +124,7 @@ A signed-in user pastes text at `/quiz/new`; `CourseBuilder` splits it by headin
 `CourseImport::create()` stores it as theirs. Limits: `CourseBuilder::MAX_*` (lesson, total,
 lessons) and `CourseStore::MAX_OWNED` courses per account. With no text yet, the form's "Have an AI write it" box
 gives a prompt to paste into any AI chat (D24); its reply is pasted back as the text. Public means anyone can open it, and
-it is on the public list (D23). PDF/DOCX upload and model-proposed structure (D17) are not built.
+it is on the public list (D23). Instead of pasting, the text can come from an attached .md or .txt file (`CourseFile`, D25). PDF/DOCX upload and model-proposed structure (D17) are not built.
 
 ## Editing a course (as a user)
 
