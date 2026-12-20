@@ -28,6 +28,8 @@ for the spec, plan and decisions.
   lesson with an unchanged title keeps its slug.
 - `CourseBuilder.php`: pasted text to a seed-format course, by `#` / `##` headings (D21). No model.
   `toText()` is its inverse, used to fill the edit form.
+- `CoursePrompt.php`: the copyable "have an AI write it" prompt on `/quiz/new` (`data/coursePrompt.md`, D24); the
+  page's `course-prompt.js` fills in the title and description. Nothing is sent to a model.
 - `RateLimiter.php`: per-visitor hourly and global daily caps on live calls (SQLite,
   `migrations/001_rate_limit.sql`). `ClientIp.php`: the visitor's IP, Cloudflare-aware.
 - `QuizGenerator.php`: builds the prompt from a `CourseStore::lesson()` record, calls the
@@ -44,7 +46,7 @@ for the spec, plan and decisions.
 - `data/`: `seed/<slug>.json` built-in courses (format in `docs/decisions.md` D14),
   `quizPrompt.txt`, `responseSchema.json`, `exampleRes.json`.
 - `bin/import-course.php`, `tests/run.php`, `docs/`.
-- Assets: `public/assets/quiz/`: `quiz.css`, `quiz.js` (lesson page), `stats.js`
+- Assets: `public/assets/quiz/`: `quiz.css`, `quiz.js` (lesson page), `course-prompt.js` (new course page), `stats.js`
   (localStorage stats, no DOM), `stats-panel.js` (course page stats and review list, for
   that course only).
 
@@ -117,7 +119,8 @@ for the spec, plan and decisions.
 
 A signed-in user pastes text at `/quiz/new`; `CourseBuilder` splits it by headings and
 `CourseImport::create()` stores it as theirs. Limits: `CourseBuilder::MAX_*` (lesson, total,
-lessons) and `CourseStore::MAX_OWNED` courses per account. Public means anyone can open it, and
+lessons) and `CourseStore::MAX_OWNED` courses per account. With no text yet, the form's "Have an AI write it" box
+gives a prompt to paste into any AI chat (D24); its reply is pasted back as the text. Public means anyone can open it, and
 it is on the public list (D23). PDF/DOCX upload and model-proposed structure (D17) are not built.
 
 ## Editing a course (as a user)

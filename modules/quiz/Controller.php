@@ -321,10 +321,15 @@ final class Controller
             'lesson' => CourseBuilder::MAX_LESSON_CHARS,
             'total' => CourseBuilder::MAX_TOTAL_CHARS,
             'lessons' => CourseBuilder::MAX_LESSONS,
-        ]], [
+        ], 'prompt' => $editing === null ? [
+            // The "Have an AI write the text" box (D24): filled here for no-JS, refilled live by course-prompt.js.
+            'template' => CoursePrompt::template(),
+            'text' => CoursePrompt::render($values['title'], $values['description']),
+        ] : null], [
             'title' => ($editing === null ? 'New course' : 'Edit course') . ' · Infini Quiz',
             'robots' => 'noindex, nofollow',
             'styles' => ['quiz/quiz.css'],
+            'scripts' => $editing === null ? ['quiz/course-prompt.js'] : [],
         ]);
         $response->status = $status;
 

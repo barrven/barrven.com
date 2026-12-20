@@ -16,6 +16,7 @@ use Core\Router;
 use Modules\Quiz\Controller;
 use Modules\Quiz\CourseBuilder;
 use Modules\Quiz\CourseImport;
+use Modules\Quiz\CoursePrompt;
 use Modules\Quiz\CourseStore;
 use Modules\Quiz\History;
 use Modules\Quiz\Llm\Anthropic;
@@ -838,6 +839,27 @@ check('signed out, /quiz/new goes to the log-in page and a POST creates nothing'
     $as(null)->newCourse()->status === 302 && str_starts_with($as(null)->newCourse()->headers['Location'] ?? '', '/account/login')
     && $as(null)->create()->status === 302);
 check('signed in, /quiz/new shows the form', $as($mine)->newCourse()->status === 200);
+$newPage = $as($mine)->newCourse()->body;
+check('the new course form has the AI prompt box and its script',
+    str_contains($newPage, 'data-course-prompt') && str_contains($newPage, 'quiz/course-prompt.js'));
+
+echo "\nCourse prompt (D24)\n";
+$template = CoursePrompt::template();
+check('the prompt template keeps the title and description placeholders for the page script',
+    str_contains($template, '{{title}}') && str_contains($template, '{{description}}'));
+check('the prompt states the CourseBuilder limits and leaves no other placeholder',
+    str_contains($template, number_format(CourseBuilder::MAX_LESSON_CHARS)) && str_contains($template, number_format(CourseBuilder::MAX_TOTAL_CHARS))
+    && str_contains($template, 'at most ' . CourseBuilder::MAX_LESSONS . ' lessons')
+    && preg_match('/\{\{(?!title\}\}|description\}\})/', $template) !== 1);
+check('the prompt explains the heading format CourseBuilder reads',
+    str_contains($template, '`# Section title`') && str_contains($template, '`## Lesson title`'));
+$filled = CoursePrompt::render("  Intro to\n  Networking ", 'Ports, {{title}} and protocols');
+check('render() fills the title and description on one line each, in one pass',
+    str_contains($filled, '**Title:** Intro to Networking') && str_contains($filled, '**Description:** Ports, {{title}} and protocols')
+    && !str_contains($filled, '{{description}}'));
+check('a blank description says to work from the title', str_contains(CoursePrompt::render('T', '  '), CoursePrompt::NO_DESCRIPTION));
+$example = CourseBuilder::build('Prompt example', '', (string) preg_replace('/^.*```\n(.*?)```.*$/s', '$1', $template));
+check('the example in the prompt builds as a course', count($example['sections']) === 2 && count($example['sections'][0]['lessons']) === 2);
 
 $before = (int) $courseDb->query('SELECT COUNT(*) FROM courses')->fetchColumn();
 $_POST = ['title' => 'From the form', 'description' => '', 'visibility' => 'public', 'text' => "## One\nbody"];
