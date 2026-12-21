@@ -20,6 +20,9 @@ use PDO;
  *  - Bounce: a visit with one page view.
  *  - Time on page: time the tab was visible and in use (see visit.js), averaged
  *    over the views that reported it.
+ *
+ * Every count reads counted_views, which leaves out stored views from IP
+ * addresses the owner excluded (IpLabels).
  */
 final class Report
 {
@@ -98,14 +101,14 @@ final class Report
         $extra = $until === null ? [] : [':until' => $until];
         $views = $this->row(
             "SELECT COUNT(*) AS views, COUNT(DISTINCT visitor) AS visitors, AVG(NULLIF(engaged_ms, 0)) AS avg_ms
-             FROM views WHERE day BETWEEN :from AND :to$cut",
+             FROM counted_views WHERE day BETWEEN :from AND :to$cut",
             $from, $to, $extra
         );
         $visits = $this->row(
             "SELECT COUNT(*) AS visits, COALESCE(SUM(n = 1), 0) AS bounces, AVG(NULLIF(total_ms, 0)) AS avg_visit_ms,
                     COALESCE(SUM(consented), 0) AS consented
              FROM (SELECT COUNT(*) AS n, SUM(engaged_ms) AS total_ms, MAX(consent) AS consented
-                   FROM views WHERE day BETWEEN :from AND :to$cut GROUP BY visit_id)",
+                   FROM counted_views WHERE day BETWEEN :from AND :to$cut GROUP BY visit_id)",
             $from, $to, $extra
         );
         $count = (int) $visits['visits'];
@@ -134,8 +137,8 @@ final class Report
     {
         $row = $this->row(
             'SELECT COUNT(*) AS visitors, COALESCE(SUM(visits > 1), 0) AS returners FROM (
-                SELECT v.visitor, (SELECT COUNT(DISTINCT f.visit_id) FROM views f WHERE f.visitor = v.visitor AND f.day <= :to) AS visits
-                FROM views v WHERE v.day BETWEEN :from AND :to AND v.consent = 1 GROUP BY v.visitor
+                SELECT v.visitor, (SELECT COUNT(DISTINCT f.visit_id) FROM counted_views f WHERE f.visitor = v.visitor AND f.day <= :to) AS visits
+                FROM counted_views v WHERE v.day BETWEEN :from AND :to AND v.consent = 1 GROUP BY v.visitor
             )',
             $from, $to
         );
@@ -148,16 +151,16 @@ final class Report
      * The latest visits, newest first, with who (IP and returning status when
      * the visitor accepted cookies), where from, on what, and the pages viewed.
      *
-     * @return list<array{ts: int, consent: bool, returning: bool, ip: ?string, country: string, device: string,
+     * @return list<array{ts: int, consent: bool, returning: bool, ip: ?string, ip_label: ?string, country: string, device: string,
      *                    browser: string, os: string, referrer: string, channel: string, utm_source: string,
      *                    duration_ms: int, pages: list<array{path: string, title: ?string, engaged_ms: int}>}>
      */
     public function recentVisits(int $limit = 25): array
     {
         $visits = $this->rows(
-            'SELECT e.id, e.ts, e.visitor, e.consent, e.ip, e.country, e.device, e.browser, e.os, e.referrer, e.channel, e.utm_source,
-                    (SELECT COUNT(*) FROM views p WHERE p.visitor = e.visitor AND p.ts < e.ts AND p.visit_id <> e.id) > 0 AS seen_before
-             FROM views e
+            'SELECT e.id, e.ts, e.visitor, e.consent, e.ip, l.label AS ip_label, e.country, e.device, e.browser, e.os, e.referrer, e.channel, e.utm_source,
+                    (SELECT COUNT(*) FROM counted_views p WHERE p.visitor = e.visitor AND p.ts < e.ts AND p.visit_id <> e.id) > 0 AS seen_before
+             FROM counted_views e LEFT JOIN ip_labels l ON l.ip = e.ip
              WHERE e.day BETWEEN :from AND :to AND e.id = e.visit_id
              ORDER BY e.ts DESC, e.id DESC LIMIT :limit',
             $limit
@@ -169,7 +172,7 @@ final class Report
         $ids = array_map(static fn (array $v): int => (int) $v['id'], $visits);
         $pages = [];
         $query = $this->db->query(
-            'SELECT v.visit_id, v.path, t.title, v.engaged_ms FROM views v LEFT JOIN titles t ON t.path = v.path
+            'SELECT v.visit_id, v.path, t.title, v.engaged_ms FROM counted_views v LEFT JOIN titles t ON t.path = v.path
              WHERE v.visit_id IN (' . implode(',', $ids) . ') ORDER BY v.ts, v.id'
         );
         foreach ($query->fetchAll(PDO::FETCH_ASSOC) as $page) {
@@ -188,6 +191,7 @@ final class Report
                 'consent' => (bool) $v['consent'],
                 'returning' => (bool) $v['consent'] && (bool) $v['seen_before'],
                 'ip' => $v['ip'] === null ? null : (string) $v['ip'],
+                'ip_label' => $v['ip_label'] === null || $v['ip_label'] === '' ? null : (string) $v['ip_label'],
                 'country' => (string) $v['country'],
                 'device' => (string) $v['device'],
                 'browser' => (string) $v['browser'],
@@ -213,8 +217,8 @@ final class Report
         $hourly = $this->from === $this->to;
         $rows = $this->rows(
             $hourly
-                ? 'SELECT hour AS k, COUNT(DISTINCT visitor) AS visitors, COUNT(*) AS views FROM views WHERE day BETWEEN :from AND :to GROUP BY hour'
-                : 'SELECT day AS k, COUNT(DISTINCT visitor) AS visitors, COUNT(*) AS views FROM views WHERE day BETWEEN :from AND :to GROUP BY day'
+                ? 'SELECT hour AS k, COUNT(DISTINCT visitor) AS visitors, COUNT(*) AS views FROM counted_views WHERE day BETWEEN :from AND :to GROUP BY hour'
+                : 'SELECT day AS k, COUNT(DISTINCT visitor) AS visitors, COUNT(*) AS views FROM counted_views WHERE day BETWEEN :from AND :to GROUP BY day'
         );
         $found = [];
         foreach ($rows as $row) {
@@ -242,7 +246,7 @@ final class Report
     public function hours(): array
     {
         $hours = array_fill(0, 24, 0);
-        foreach ($this->rows('SELECT hour, COUNT(*) AS views FROM views WHERE day BETWEEN :from AND :to GROUP BY hour') as $row) {
+        foreach ($this->rows('SELECT hour, COUNT(*) AS views FROM counted_views WHERE day BETWEEN :from AND :to GROUP BY hour') as $row) {
             $hours[(int) $row['hour']] = (int) $row['views'];
         }
 
@@ -255,7 +259,7 @@ final class Report
         $rows = $this->rows(
             'SELECT v.path, t.title, COUNT(*) AS views, COUNT(DISTINCT v.visitor) AS visitors,
                     AVG(NULLIF(v.engaged_ms, 0)) AS avg_ms, AVG(NULLIF(v.scroll, 0)) AS avg_scroll
-             FROM views v LEFT JOIN titles t ON t.path = v.path
+             FROM counted_views v LEFT JOIN titles t ON t.path = v.path
              WHERE v.day BETWEEN :from AND :to
              GROUP BY v.path ORDER BY views DESC, v.path LIMIT :limit',
             $limit
@@ -276,8 +280,8 @@ final class Report
     {
         $rows = $this->rows(
             'SELECT e.path, t.title, COUNT(*) AS visits, SUM(c.n = 1) AS bounces
-             FROM views e
-             JOIN (SELECT visit_id, COUNT(*) AS n FROM views WHERE day BETWEEN :from AND :to GROUP BY visit_id) c ON c.visit_id = e.id
+             FROM counted_views e
+             JOIN (SELECT visit_id, COUNT(*) AS n FROM counted_views WHERE day BETWEEN :from AND :to GROUP BY visit_id) c ON c.visit_id = e.id
              LEFT JOIN titles t ON t.path = e.path
              WHERE e.day BETWEEN :from AND :to
              GROUP BY e.path ORDER BY visits DESC, e.path LIMIT :limit',
@@ -296,7 +300,7 @@ final class Report
     public function channels(): array
     {
         return $this->pairs(
-            'SELECT channel AS label, COUNT(*) AS value FROM views
+            'SELECT channel AS label, COUNT(*) AS value FROM counted_views
              WHERE day BETWEEN :from AND :to AND id = visit_id GROUP BY channel ORDER BY value DESC, channel'
         );
     }
@@ -306,7 +310,7 @@ final class Report
     {
         $merged = [];
         $rows = $this->pairs(
-            "SELECT referrer AS label, COUNT(*) AS value FROM views
+            "SELECT referrer AS label, COUNT(*) AS value FROM counted_views
              WHERE day BETWEEN :from AND :to AND id = visit_id AND referrer <> ''
              GROUP BY referrer ORDER BY value DESC LIMIT 500"
         );
@@ -323,7 +327,7 @@ final class Report
     public function campaigns(int $limit = 10): array
     {
         $rows = $this->rows(
-            "SELECT utm_source, utm_medium, utm_campaign, COUNT(*) AS visits FROM views
+            "SELECT utm_source, utm_medium, utm_campaign, COUNT(*) AS visits FROM counted_views
              WHERE day BETWEEN :from AND :to AND id = visit_id AND channel = 'campaign'
              GROUP BY utm_source, utm_medium, utm_campaign ORDER BY visits DESC LIMIT :limit",
             $limit
@@ -345,7 +349,7 @@ final class Report
         }
 
         return $this->pairs(
-            "SELECT $column AS label, COUNT(DISTINCT visitor) AS value FROM views
+            "SELECT $column AS label, COUNT(DISTINCT visitor) AS value FROM counted_views
              WHERE day BETWEEN :from AND :to GROUP BY $column ORDER BY value DESC, $column LIMIT :limit",
             $limit
         );
@@ -391,7 +395,7 @@ final class Report
     /** Visitors with a view or beacon in the last five minutes. */
     public function activeNow(int $now): int
     {
-        $query = $this->db->prepare('SELECT COUNT(DISTINCT visitor) FROM views WHERE updated_at >= :since');
+        $query = $this->db->prepare('SELECT COUNT(DISTINCT visitor) FROM counted_views WHERE updated_at >= :since');
         $query->bindValue(':since', $now - self::ACTIVE_SECONDS, PDO::PARAM_INT);
         $query->execute();
 

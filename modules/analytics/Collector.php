@@ -17,7 +17,8 @@ use Core\Response;
  *   t=leave  id, e (engaged milliseconds), s (max scroll percent)
  *
  * Always answers 204: a beacon reads nothing back, and refusing quietly tells a
- * spammer nothing. New views are skipped for bots and for a signed-in admin.
+ * spammer nothing. New views are skipped for bots, for a signed-in admin and
+ * for IP addresses the owner excluded at /admin/ips (IpLabels).
  *
  * With consent (Core\Consent) a view is tied to the visitor id cookie and keeps
  * the IP address and user agent; without it, only the anonymous daily hash.
@@ -64,6 +65,9 @@ final class Collector
 
         $day = date('Y-m-d', $now);
         $ip = ClientIp::resolve($_SERVER);
+        if ((new IpLabels())->isExcluded($ip)) {
+            return;
+        }
         $who = $store->visitorFor($ip, $userAgent, $now);
 
         $utm = [self::clean(Request::post('us'), 100), self::clean(Request::post('um'), 100), self::clean(Request::post('uc'), 100)];
