@@ -11,6 +11,7 @@ require dirname(__DIR__, 3) . '/src/bootstrap.php';
 
 use Modules\Analytics\Collector;
 use Modules\Analytics\Countries;
+use Modules\Analytics\IpLabels;
 use Modules\Analytics\Report;
 use Modules\Analytics\Source;
 use Modules\Analytics\Store;
@@ -344,6 +345,38 @@ check('anonymous visits show no IP and are never "returning"', $anonVisit['ip'] 
 $dash = $week->dashboard($now);
 check('dashboard bundles every section', array_diff(['totals', 'previous', 'returning', 'previous_returning', 'recent', 'series', 'pages', 'entries', 'channels', 'referrers', 'countries', 'devices', 'browsers', 'systems', 'languages', 'hours', 'campaigns', 'ratings'], array_keys($dash)) === []);
 check('previous period totals for comparison', $dash['previous']['views'] === 1);
+
+echo "IP labels and exclusions\n";
+check('IP addresses are validated and put in canonical form',
+    IpLabels::normalize(' 198.51.100.20 ') === '198.51.100.20' && IpLabels::normalize('2001:DB8:0:0::1') === '2001:db8::1'
+    && IpLabels::normalize('198.51.100.300') === null && IpLabels::normalize('not an ip') === null && IpLabels::normalize('') === null);
+check('labels lose control characters and are capped', IpLabels::cleanLabel(" Home\nlaptop ") === 'Home laptop' && mb_strlen(IpLabels::cleanLabel(str_repeat('x', 200))) === IpLabels::MAX_LABEL);
+$labels = new IpLabels($db);
+$before = $today->totals('2026-12-05', '2026-12-05');
+$labels->save('198.51.100.20', 'Home', false, $now);
+$labelled = array_values(array_filter($today->recentVisits(), static fn (array $v): bool => $v['ip'] === '198.51.100.20'))[0];
+check('a label shows on recent visits and changes no count', $labelled['ip_label'] === 'Home' && $today->totals('2026-12-05', '2026-12-05') === $before);
+check('unlabelled visits have no label', $sVisit['ip_label'] === null && $anonVisit['ip_label'] === null);
+$labels->save('198.51.100.21', '', true, $now);
+$hidden = $today->totals('2026-12-05', '2026-12-05');
+check('an excluded IP is left out of the totals', $hidden['views'] === $before['views'] - 2 && $hidden['visitors'] === $before['visitors'] - 1 && $hidden['visits'] === $before['visits'] - 1);
+check('and out of recent visits, pages and breakdowns',
+    array_filter($today->recentVisits(), static fn (array $v): bool => $v['ip'] === '198.51.100.21') === []
+    && array_filter($today->pages(), static fn (array $p): bool => $p['path'] === '/drone') === []
+    && $today->returning('2026-12-05', '2026-12-05')['visitors'] === 1);
+check('the list shows labels first, with stored views', array_map(static fn (array $e): array => [$e['ip'], $e['label'], $e['excluded'], $e['views']], $labels->all())
+    === [['198.51.100.20', 'Home', false, 2], ['198.51.100.21', '', true, 2]]);
+check('isExcluded matches any spelling of the address', $labels->isExcluded('198.51.100.21') && !$labels->isExcluded('198.51.100.20') && !$labels->isExcluded('bogus'));
+$labels->save('198.51.100.21', '', false, $now);
+check('no label and no exclusion removes the entry, and the views count again',
+    $labels->find('198.51.100.21') === null && $today->totals('2026-12-05', '2026-12-05') === $before);
+check('delete removes a label', $labels->delete('198.51.100.20') && !$labels->delete('198.51.100.20') && $labels->all() === []);
+try {
+    $labels->save('nope', 'x', true, $now);
+    check('saving something that is not an IP is refused', false);
+} catch (InvalidArgumentException) {
+    check('saving something that is not an IP is refused', true);
+}
 
 echo "\n$passed passed, $failed failed\n";
 exit($failed === 0 ? 0 : 1);

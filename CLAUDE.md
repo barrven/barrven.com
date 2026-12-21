@@ -122,6 +122,9 @@ with switchable colour themes and site accounts shared by the tier list and quiz
   (`quiz_ratings`, one row per visitor and question, same visitor key via
   `Store::visitorFor()`), posted by the quiz's `.../rating` endpoint after it checks
   the question was served, and shown on the dashboard as "Quiz ratings".
+  `/admin/ips` (owner only, `Admin\IpLabelsController`) labels IP addresses and can exclude them
+  (`Analytics\IpLabels`, `ip_labels`): an excluded IP's new views are not recorded (`Collector`),
+  and `Report` reads the `counted_views` view, which hides views already stored with it.
   Tests: `php modules/analytics/tests/run.php`.
 - Donations (`modules/donate`, `/donate`): one-time or monthly gifts through Stripe-hosted Checkout, no
   SDK and no Stripe script on our pages (`StripeApi` is a small curl client; `STRIPE_SECRET_KEY`,

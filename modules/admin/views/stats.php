@@ -168,7 +168,7 @@ $when = static function (int $ts): string {
 
     <div class="card stats-card">
         <h3>Recent visits</h3>
-        <p class="muted">The latest <?= count($s['recent']) ?> visits in this range. IP addresses are kept only for visitors who accepted cookies.</p>
+        <p class="muted">The latest <?= count($s['recent']) ?> visits in this range. IP addresses are kept only for visitors who accepted cookies. <a href="<?= e(url('/admin/ips')) ?>">Label or exclude IPs</a></p>
         <?php if ($s['recent'] === []): ?>
             <p class="muted">No visits in this range.</p>
         <?php else: ?>
@@ -182,7 +182,13 @@ $when = static function (int $ts): string {
                                 <td>
                                     <?php if ($visit['consent']): ?>
                                         <span class="visit-badge <?= $visit['returning'] ? 'is-returning' : 'is-new' ?>"><?= $visit['returning'] ? 'Returning' : 'New' ?></span>
-                                        <small class="stats-ip"><?= e($visit['ip'] ?? 'IP cleared') ?></small>
+                                        <?php if ($visit['ip_label'] !== null): ?><small class="stats-ip-label"><?= e($visit['ip_label']) ?></small><?php endif; ?>
+                                        <?php if ($visit['ip'] === null): ?>
+                                            <small class="stats-ip">IP cleared</small>
+                                        <?php else: ?>
+                                            <small class="stats-ip"><?= e($visit['ip']) ?>
+                                                <a href="<?= e(url('/admin/ips?ip=' . rawurlencode($visit['ip']))) ?>" title="Label or exclude this IP"><?= $visit['ip_label'] === null ? 'Label' : 'Edit' ?></a></small>
+                                        <?php endif; ?>
                                     <?php else: ?>
                                         <span class="visit-badge is-anonymous">No cookies</span>
                                     <?php endif; ?>
@@ -327,7 +333,7 @@ $when = static function (int $ts): string {
             <li><strong>A visit</strong> is a run of pageviews with no gap over 30 minutes. A bounce is a visit with one pageview.</li>
             <li><strong>Time on page</strong> counts while the tab is visible, pausing after 2 minutes without a scroll, click, key press or touch.</li>
             <li><strong>Quiz ratings</strong> keep each visitor's latest thumbs up or down per question (removing a rating removes it), and only for questions the quiz actually served that visitor. Visitors without cookies count once per day, as above.</li>
-            <li><strong>Not counted:</strong> bots and crawlers, browsers with JavaScript off or a blocker that blocks the script, error pages, admin pages, and you while you're signed in here.</li>
+            <li><strong>Not counted:</strong> bots and crawlers, browsers with JavaScript off or a blocker that blocks the script, error pages, admin pages, you while you're signed in here, and <a href="<?= e(url('/admin/ips')) ?>">IP addresses you exclude</a>.</li>
             <li>Countries come from Cloudflare. Raw data is kept for <?= e((string) Modules\Analytics\Store::RETAIN_DAYS) ?> days.</li>
         </ul>
         <p class="stats-exclude">
