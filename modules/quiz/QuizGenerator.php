@@ -55,7 +55,31 @@ final class QuizGenerator
         if (!self::isValidQuestion($question)) {
             return [502, ['error' => 'The model returned an invalid question.']];
         }
-        return [200, $question];
+        return [200, self::shuffleOptions($question)];
+    }
+
+    /**
+     * The question with its options in a random order, renumbered 1..n, and
+     * correct_answer following its option (decisions.md D26). Models asked for
+     * a random order still favour some positions, so the order is set here.
+     *
+     * @param array<string,mixed> $question one that passed isValidQuestion()
+     * @param \Random\Randomizer|null $random null uses the secure default (tests pass a seeded one)
+     * @return array<string,mixed>
+     */
+    public static function shuffleOptions(array $question, ?\Random\Randomizer $random = null): array
+    {
+        $random ??= new \Random\Randomizer();
+        $correct = (float) $question['correct_answer'];
+        $options = [];
+        foreach ($random->shuffleArray($question['options']) as $i => $option) {
+            if ((float) $option['id'] === $correct) {
+                $question['correct_answer'] = $i + 1;
+            }
+            $options[] = ['id' => $i + 1, 'optionText' => $option['optionText']];
+        }
+        $question['options'] = $options;
+        return $question;
     }
 
     /**
