@@ -81,6 +81,11 @@ check('create returns an id', $id > 0);
 check('username lookup is case-insensitive', ($store->findByUsername('boss')['admin_id'] ?? null) == $id);
 check('unknown username returns null', $store->findByUsername('nobody') === null);
 
+$store->setRole($id, 'editor');
+check('setRole demotes to editor', ($store->findById($id)['role'] ?? null) === 'editor');
+$store->setRole($id, 'owner');
+check('setRole promotes to owner', ($store->findById($id)['role'] ?? null) === 'owner');
+
 try {
     $store->create('BOSS', 'x@example.com', 'hash', 'S', 'owner');
     check('duplicate username is refused', false);
