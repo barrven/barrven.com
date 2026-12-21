@@ -89,7 +89,7 @@ with switchable colour themes and site accounts shared by the tier list and quiz
 - Admin (`modules/admin`, `/admin`): separate from site accounts (own
   `admin.sqlite`, own session keys). No public registration: create or reset an
   admin with `php modules/admin/bin/create-admin.php <username> <email>` (or
-  `<username> --reset`), which prints a random password and TOTP key once. Sign-in
+  `<username> --reset`; `<username> --set-role=owner|editor` changes an existing admin's role), which prints a random password and TOTP key once. Sign-in
   is password then 6-digit authenticator code, with lockout and replay protection.
   Every admin action starts with `Guard::require($role)` (fails closed) and
   writes `Audit::record()`. "Remember this device" at sign-in (`Admin\Devices`,

@@ -74,6 +74,15 @@ final class Store
         return (int) ($this->findById($id)['session_version'] ?? 0);
     }
 
+    /** Sets an admin's role ('owner' or 'editor'; the CLI checks it with Guard::roleAtLeast()). */
+    public function setRole(int $id, string $role): void
+    {
+        $stmt = $this->db->prepare('UPDATE admins SET role = :r WHERE admin_id = :id');
+        $stmt->bindValue(':r', $role);
+        $stmt->bindValue(':id', $id, PDO::PARAM_INT);
+        $stmt->execute();
+    }
+
     public function updatePasswordHash(int $id, string $hash): void
     {
         $this->db->prepare('UPDATE admins SET password_hash = :p WHERE admin_id = :id')->execute([':p' => $hash, ':id' => $id]);

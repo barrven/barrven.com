@@ -117,7 +117,11 @@ from the command line, with two-factor authentication from the start.
 ```
 php modules/admin/bin/create-admin.php <username> <email> [--role=owner|editor]
 php modules/admin/bin/create-admin.php <username> --reset
+php modules/admin/bin/create-admin.php <username> --set-role=owner|editor
 ```
+
+`--set-role` promotes or demotes an existing admin (recorded in the audit log); the
+password and 2FA key are unchanged, and the new role applies from their next page.
 
 The first form creates an admin. `--reset` issues a new password and 2FA key for
 an existing one, and is also the way back in if you lose your authenticator or get
