@@ -99,6 +99,9 @@ re-checked server-side:
 option 300, explanation 3000 (`QuizGenerator::MAX_*`). The prompt asks for 300 / 150 /
 1000. **(changed: new checks; the caps are from D18.)** Anything else is a 502.
 
+The server then shuffles the options, renumbers them 1..n and updates `correct_answer` to match, so the
+correct answer is equally likely in every position **(changed, D26: the order used to be the model's)**.
+
 ## Prompt
 
 - System: `data/quizPrompt.txt` plus one line naming the boundary tag and saying the

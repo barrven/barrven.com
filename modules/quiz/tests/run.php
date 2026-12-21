@@ -358,6 +358,27 @@ check('rejects correct_answer not among option ids', !QuizGenerator::isValidQues
 check('rejects a missing field', !QuizGenerator::isValidQuestion($variant(static function (&$q) { unset($q['questionText']); })));
 check('rejects empty options', !QuizGenerator::isValidQuestion($variant(static function (&$q) { $q['options'] = []; })));
 check('rejects non-arrays', !QuizGenerator::isValidQuestion('nope'));
+
+echo "Option order\n";
+$first = $variant(static function (&$q) {
+    $q['options'] = [['id' => 10, 'optionText' => 'right'], ['id' => 7, 'optionText' => 'b'], ['id' => 3, 'optionText' => 'c'], ['id' => 1, 'optionText' => 'd']];
+    $q['correct_answer'] = 10;
+});
+$random = new Random\Randomizer(new Random\Engine\Mt19937(1));
+$counts = [1 => 0, 2 => 0, 3 => 0, 4 => 0];
+$intact = true;
+for ($i = 0; $i < 4000; $i++) {
+    $shuffled = QuizGenerator::shuffleOptions($first, $random);
+    $texts = array_column($shuffled['options'], 'optionText', 'id');
+    $intact = $intact && array_keys($texts) === [1, 2, 3, 4] && ($texts[$shuffled['correct_answer']] ?? '') === 'right';
+    $counts[$shuffled['correct_answer']]++;
+    sort($texts);
+    $intact = $intact && $texts === ['b', 'c', 'd', 'right'];
+}
+check('shuffling keeps every option, numbers them 1..n and follows the correct answer', $intact);
+check('a correct answer the model always puts first lands evenly on every position', min($counts) > 900 && max($counts) < 1100);
+check('shuffling leaves the question and explanation alone',
+    $shuffled['questionText'] === $first['questionText'] && $shuffled['answerExplanationText'] === $first['answerExplanationText']);
 check('rejects a blank question', !QuizGenerator::isValidQuestion($variant(static function (&$q) { $q['questionText'] = '  '; })));
 check('rejects a question over the cap',
     !QuizGenerator::isValidQuestion($variant(static function (&$q) { $q['questionText'] = str_repeat('é', QuizGenerator::MAX_QUESTION + 1); }))
@@ -593,6 +614,15 @@ check('generator end to end through a provider returns the question',
     && str_contains($seen['payload']['messages'][0]['content'], '<q>earlier question</q>')
     && str_contains($seen['payload']['messages'][0]['content'], 'Central Processing Unit')
     && !str_contains($seen['payload']['system'], 'Central Processing Unit'));
+$rightText = array_column($canned['options'], 'optionText', 'id')[$canned['correct_answer']];
+$positions = [];
+$followed = true;
+for ($i = 0; $i < 100; $i++) {
+    [, $body] = $gen2->generate($lesson, []);
+    $positions[$body['correct_answer']] = true;
+    $followed = $followed && array_column($body['options'], 'optionText', 'id')[$body['correct_answer']] === $rightText;
+}
+check('generate() shuffles the options of a provider question', $followed && count($positions) > 1);
 $badAnswer = $canned;
 $badAnswer['correct_answer'] = 99;
 $gen3 = new QuizGenerator(Factory::create('anthropic', 'k', '', $fake(200, json_encode(['content' => [['type' => 'tool_use', 'name' => 'quiz_response', 'input' => $badAnswer]]]), $seen)), false);

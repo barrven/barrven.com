@@ -36,7 +36,7 @@ for the spec, plan and decisions.
 - `RateLimiter.php`: per-visitor hourly and global daily caps on live calls (SQLite,
   `migrations/001_rate_limit.sql`). `ClientIp.php`: the visitor's IP, Cloudflare-aware.
 - `QuizGenerator.php`: builds the prompt from a `CourseStore::lesson()` record, calls the
-  model (or the canned response when `QUIZ_MODE=test`), validates the reply.
+  model (or the canned response when `QUIZ_MODE=test`), validates the reply, shuffles its options (D26).
 - `History.php`: the questions already asked, per lesson, in the session
   (`$_SESSION['quiz_history']`, keyed `<course>/<lesson>`), capped. The controller reads
   it before a call and adds the returned question after.

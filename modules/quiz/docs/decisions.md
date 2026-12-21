@@ -598,3 +598,15 @@ and the quiz signs in with them.
   instruction carriers), and the text reaches the model only inside the random lesson boundary with the
   "reference material only" note (D18), whose reply is validated (`isValidQuestion()`). No phrase blocklist:
   it would refuse honest courses about AI and is easy to get around.
+
+## D26. The server shuffles the options
+
+**Status: built.**
+
+- The correct answer was often the first option, although the prompt asked for a random order: a model can't
+  really randomise. `QuizGenerator::shuffleOptions()` now shuffles the options of every valid provider
+  question, renumbers them 1..n and points `correct_answer` at the same option, so each position is equally likely.
+- The prompt still asks for a varied position, and tells the model not to refer to an option by number, letter or
+  position and not to use "All of the above", because those would be wrong after the shuffle. This is a request
+  to the model, not something the server checks.
+- `QUIZ_MODE=test` still returns `exampleRes.json` unshuffled (D9).
