@@ -61,6 +61,12 @@ final class Store
         return $stmt->rowCount() === 1;
     }
 
+    /** Whether a stored file is a video, by the extension Upload::store() gave it. */
+    public static function isVideo(string $fileName): bool
+    {
+        return in_array(strtolower(pathinfo($fileName, PATHINFO_EXTENSION)), ['mp4', 'webm', 'ogv', 'ogg', 'mov'], true);
+    }
+
     public static function uploadDir(int $userId): string
     {
         return STORAGE_ROOT . '/uploads/tierlist/' . $userId;
@@ -295,23 +301,29 @@ final class Store
         return $updated;
     }
 
-    // ---- Final Showdown lock ----
+    // ---- Room lock ----
 
-    /** Room code of the list's open Final Showdown, or null. */
-    public function openShowdownCode(int $listId): ?string
+    /** The list's open room (Final Showdown or group vote) and its host page, or null. @return array{code: string, kind: string, path: string}|null */
+    public function openRoom(int $listId): ?array
     {
-        $stmt = $this->db->prepare("SELECT room_code FROM showdowns WHERE list_id = ? AND status = 'open'");
+        $stmt = $this->db->prepare("SELECT room_code, kind FROM showdowns WHERE list_id = ? AND status = 'open'");
         $stmt->execute([$listId]);
-        $code = $stmt->fetchColumn();
+        $room = $stmt->fetch();
 
-        return $code === false ? null : (string) $code;
+        return $room === false ? null : [
+            'code' => (string) $room['room_code'],
+            'kind' => (string) $room['kind'],
+            'path' => "/tierlist/lists/$listId/" . ($room['kind'] === TierVoteStore::KIND ? 'vote' : 'showdown'),
+        ];
     }
 
-    /** Lists can't be changed while a Final Showdown is running over them. */
+    /** Lists can't be changed while a Final Showdown or group vote is running over them. */
     public function assertUnlocked(int $listId): void
     {
-        if ($this->openShowdownCode($listId) !== null) {
-            throw new HttpException(409, 'A Final Showdown is in progress. The list cannot be edited until it ends.');
+        $room = $this->openRoom($listId);
+        if ($room !== null) {
+            throw new HttpException(409, ($room['kind'] === TierVoteStore::KIND ? 'A group vote' : 'A Final Showdown')
+                . ' is in progress. The list cannot be edited until it ends.');
         }
     }
 
@@ -330,8 +342,8 @@ final class Store
         );
         $stmt->execute([$listId]);
 
-        // The showdown code is included so editors notice one starting or ending
-        return md5(json_encode([$stmt->fetchAll(PDO::FETCH_NUM), $this->openShowdownCode($listId)]));
+        // The open room is included so editors notice one starting or ending
+        return md5(json_encode([$stmt->fetchAll(PDO::FETCH_NUM), $this->openRoom($listId)]));
     }
 
     /** Fingerprint of a user's set of lists (ids and names), for the dashboard. */

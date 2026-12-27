@@ -268,8 +268,9 @@ with switchable colour themes and site accounts shared by the tier list and quiz
   check is a 403 (Apache turns an unknown 419 into 500).
 - Cookies take `'secure' => Request::secureCookies()` (always true in production on an
   https `APP_URL`), never `Request::isHttps()` alone.
-- Final Showdown room codes are 6 characters so people can type them; `POST /tierlist/join`
-  is throttled per IP (`ShowdownStore::reserveJoin`), and every other showdown route answers a
+- Tier list rooms are Final Showdowns or group votes (`showdowns.kind`, `'final'` or `'tiers'`): both share codes, voters, the join form and throttle, the list lock and one open room per list (`RoomController`, `ShowdownStore`), so any query on `showdowns` that is about one kind must filter on `kind`. Group votes (`TierVoteController`, `TierVoteStore`, `tier_votes`, `public/assets/tierlist/vote.js`) have no lobby: people join and vote until the owner finishes, then each item moves to its most-voted tier. Tests: `php modules/tierlist/tests/run.php`.
+- Room codes are 6 characters so people can type them; `POST /tierlist/join`
+  is throttled per IP (`ShowdownStore::reserveJoin`), and every other room route answers a
   non-member exactly as it answers an unknown code. Keep it that way if you add routes.
 - Handlers throw `HttpException($status, $safeMessage)` for expected errors.
   Anything else is logged and shown as a generic error, with details only when

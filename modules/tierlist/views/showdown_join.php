@@ -9,8 +9,8 @@ declare(strict_types=1);
 ?>
 <section class="tierlist-login card">
     <p class="eyebrow">Tier List Maker</p>
-    <h1 class="page-title">Join a Final Showdown</h1>
-    <p class="muted">Enter the room code you were given and the name to show next to your vote.</p>
+    <h1 class="page-title">Join a room</h1>
+    <p class="muted">Enter the room code you were given and the name to show to the group. You don't need an account.</p>
 
     <?php if ($error): ?>
         <div class="alert alert-error" role="alert"><?= e($error) ?></div>

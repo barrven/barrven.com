@@ -6,8 +6,6 @@
 
     var root = document.getElementById('showdown');
     var mode = root.dataset.mode;
-    var VIDEO_EXTS = ['mp4', 'webm', 'ogv', 'ogg', 'mov'];
-    var POLL_MS = 2500;
 
     var voterList = document.getElementById('voterList');
 
@@ -29,25 +27,8 @@
         });
     }
 
-    // Polls the room's status. onState gets the status payload; onGone runs if
-    // the showdown no longer exists (cancelled) or access was lost.
     function poll(onState, onGone) {
-        var busy = false;
-        async function tick() {
-            if (busy || document.hidden) return;
-            busy = true;
-            try {
-                var response = await site.fetch(root.dataset.statusUrl);
-                onState(await response.json());
-            } catch (error) {
-                if (error.status === 404 || error.status === 403) onGone();
-            } finally {
-                busy = false;
-            }
-        }
-        tick();
-        setInterval(tick, POLL_MS);
-        document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); });
+        TierRoom.poll(root.dataset.statusUrl, onState, onGone);
     }
 
     // ---------------------------------------------------------------------
@@ -59,17 +40,7 @@
         var listUrl = api.replace('/api/lists/', '/lists/');    // /tierlist/lists/3
         var errorEl = document.getElementById('hostError');
 
-        // Show the full join link rather than just the path
-        var link = document.getElementById('joinLink');
-        var fullUrl = window.location.origin + link.getAttribute('href');
-        link.textContent = fullUrl;
-
-        var qrBox = document.getElementById('joinQr');
-        try {
-            window.QR.render(qrBox, fullUrl);
-        } catch (error) {
-            qrBox.hidden = true;   // the link and code still work without it
-        }
+        TierRoom.initCodeCard();
 
         function fail(message) {
             errorEl.textContent = message;
@@ -152,9 +123,8 @@
 
     function mediaElement(name) {
         var src = root.dataset.fileBase + '/' + name;
-        var ext = name.split('.').pop().toLowerCase();
         var el;
-        if (VIDEO_EXTS.indexOf(ext) !== -1) {
+        if (TierRoom.isVideo(name)) {
             el = document.createElement('video');
             el.src = src;
             el.muted = true;

@@ -21,6 +21,7 @@ declare(strict_types=1);
 
     <div class="btn-row">
         <button type="button" class="btn" id="newListBtn">New list</button>
+        <a class="btn btn-secondary" href="<?= e(url('/tierlist/join')) ?>">Join a room</a>
     </div>
 
     <div class="lists-panel card">

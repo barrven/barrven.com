@@ -92,7 +92,7 @@
 
     function show() {
         var source = items[index];
-        var src = source.currentSrc || source.src;
+        var src = source.dataset.full || source.currentSrc || source.src;   // data-full: the element shows a preview
 
         stage.innerHTML = '';
         var media;
