@@ -47,8 +47,8 @@ declare(strict_types=1);
     <section class="quiz-stats-panel" id="quizStats" aria-label="Your stats for this course" hidden>
         <div class="quiz-stats" id="statsGrid"></div>
         <p class="muted quiz-stats-note">
-            Saved in this browser only. Thumbs up and down are also counted in the site's
-            <a href="<?= e(url('/privacy#quiz')) ?>">visitor stats</a>.
+            Saved in this browser only, except thumbs and review flags, which are also
+            <a href="<?= e(url('/privacy#quiz')) ?>">counted with the question</a>.
             <button class="quiz-link-button" id="statsReset" type="button">Reset stats</button>
         </p>
     </section>

@@ -211,3 +211,14 @@
 .admin-search .input { flex: 1 1 200px; max-width: 320px; }
 .admin-actions form, .admin-actions > a { display: inline-block; margin-right: 8px; }
 .admin-forget-all { margin-top: 16px; }
+
+/* Quiz questions (/admin/questions) */
+.admin-question { margin-bottom: 16px; }
+.admin-question h2 { margin-top: 0; }
+.admin-question > p { margin: 12px 0 0; }
+.admin-pages { margin: 12px 0 0; }
+.admin-options { padding-left: 1.4em; }
+.admin-options .is-correct { color: var(--success); font-weight: 600; }
+.admin-comment { margin-top: 16px; }
+.admin-comment p { margin: 0 0 6px; }
+.admin-comment-text { white-space: pre-wrap; overflow-wrap: anywhere; }

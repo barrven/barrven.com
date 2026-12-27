@@ -23,8 +23,12 @@ use Modules\Quiz\History;
 use Modules\Quiz\Llm\Anthropic;
 use Modules\Quiz\Llm\Factory;
 use Modules\Quiz\Llm\OpenAi;
+use Modules\Quiz\QuestionLinker;
+use Modules\Quiz\QuestionStore;
 use Modules\Quiz\QuizGenerator;
 use Modules\Quiz\RateLimiter;
+use Modules\Quiz\Served;
+use Modules\Quiz\Similarity;
 
 $passed = 0;
 $failed = 0;
@@ -408,7 +412,7 @@ echo "Question endpoint\n";
 $savedMode = getenv('QUIZ_MODE');
 putenv('QUIZ_MODE=test');
 $_SESSION = [];
-$controller = new Controller($store);
+$controller = new Controller($store, null, static fn (): ?array => null, $db);   // questions are saved to the test database
 $response = $controller->question(['course' => $C, 'lesson' => $L]);
 check('returns the question with 200', $response->status === 200
     && (json_decode($response->body, true)['questionText'] ?? '') === $canned['questionText']);
@@ -427,7 +431,7 @@ $db->exec("UPDATE courses SET status = 'published' WHERE slug = '$C'");
 echo "Ratings reported to analytics\n";
 $adb = analyticsDb();
 $analytics = new Modules\Analytics\Store($adb);
-$rc = new Controller($store, $analytics);
+$rc = new Controller($store, $analytics, static fn (): ?array => null, $db);
 $savedServer = $_SERVER;
 $chrome = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 $_SERVER['HTTP_USER_AGENT'] = $chrome;
@@ -1085,6 +1089,170 @@ check('a title that is a reserved word (New, API) can still be made into a cours
 check('routes: the edit URLs come before the slug routes, and a lesson may still be called "edit"',
     $hit('GET', '/quiz/edit/study-guide')['h'] === 'edit' && $hit('POST', '/quiz/edit/study-guide')['h'] === 'update'
     && $hit('GET', '/quiz/study-guide/edit')['h'] === 'lesson');
+
+echo "Similarity by words\n";
+$pair = static fn (string $t1, string $a1, string $t2, string $a2): array => Similarity::compare(['text' => $t1, 'answer' => $a1], ['text' => $t2, 'answer' => $a2]);
+check('a light rewording with the same answer is the same question',
+    $pair('Which component executes program instructions?', 'The CPU', 'What component is executing the instructions of a program?', 'CPU')['kind'] === 'same');
+check('nearly the same wording with a different answer is only related',
+    $pair('What is the default port for HTTP?', '80', 'What is the default port for HTTPS?', '443')['kind'] === 'related'
+    && $pair('Which port does it use?', '80', 'Which port does it use?', '443')['kind'] === 'related');
+check('unrelated questions are not linked', $pair('What does a CPU do?', 'Executes instructions', 'How many pins does DDR5 have?', '288')['kind'] === null);
+check('singular and plural, and text with only stop words, still compare',
+    Similarity::terms('memories memory') === ['memory'] && Similarity::terms('Processes process') === ['process'] && Similarity::terms('Which is it?') !== []);
+
+echo "Question bank\n";
+$qdb = quizDb();
+(new CourseImport($qdb))->import(json_decode((string) file_get_contents(dirname(__DIR__) . '/data/seed/comptia-a-plus-core1.json'), true));
+$bank = new QuestionStore($qdb);
+$cstore = new CourseStore($qdb);
+$cpuLesson = $cstore->lesson($C, $L);
+$make = static fn (string $text, string $right, array $wrong = ['wrong one', 'wrong two', 'wrong three']): array => [
+    'questionText' => $text, 'answerExplanationText' => 'Because.', 'correct_answer' => 1,
+    'options' => array_map(static fn (int $i, string $t): array => ['id' => $i + 1, 'optionText' => $t], array_keys([$right, ...$wrong]), [$right, ...$wrong]),
+];
+$t0 = 1_800_000_000;
+$q1 = $bank->save($cpuLesson, $make('Which component executes program instructions?', 'The CPU'), $t0);
+$found = $bank->find($q1);
+check('the full question is saved', $found['text'] === 'Which component executes program instructions?' && $found['answer'] === 'The CPU'
+    && count($found['options']) === 4 && $found['explanation'] === 'Because.' && $found['course'] === $C && $found['lesson'] === $L && $found['times_served'] === 1);
+$again = QuizGenerator::shuffleOptions($make(' which component  executes program instructions', 'The CPU'));
+check('the same question with shuffled options, other spacing and case is counted, not stored twice',
+    $bank->save($cpuLesson, $again, $t0 + 5) === $q1 && $bank->find($q1)['times_served'] === 2 && $bank->find($q1)['last_served_at'] === $t0 + 5);
+$q2 = $bank->save($cpuLesson, $make('What component is executing the instructions of a program?', 'CPU'), $t0 + 10);
+$q3 = $bank->save($cpuLesson, $make('Which component executes program instructions?', 'The CPU', ['other a', 'other b', 'other c']), $t0 + 20);
+check('a rewording, and the same wording with other options, are stored as their own rows', count(array_unique([$q1, $q2, $q3])) === 3);
+check('the rewordings are one group', $bank->group($q1) === [$q1, $q2, $q3] && $bank->group($q3) === [$q1, $q2, $q3]);
+$q4 = $bank->save($cpuLesson, $make('How many pins does a DDR5 module have?', '288'), $t0 + 30);
+check('an unrelated question is linked to nothing', $bank->neighbours($q4) === [] && $bank->group($q4) === [$q4]);
+check('question text full of search syntax is saved safely', $bank->save($cpuLesson, $make('"NOT" (a OR b)* NEAR/2 -- ;\' ?', 'body: "x'), $t0 + 40) > 0
+    && $bank->save($cpuLesson, $make('??? !!!', '...'), $t0 + 41) > 0);
+
+echo "Question graph by meaning\n";
+$seen = [];
+$transport = static function (array $matches) use (&$seen): Closure {
+    return static function (string $url, array $headers, array $payload) use ($matches, &$seen): array {
+        $seen[] = $payload;
+        return ['status' => 200, 'body' => json_encode(['content' => [['type' => 'tool_use', 'input' => ['matches' => $matches]]]])];
+    };
+};
+$linker = static fn (array $matches): QuestionLinker => new QuestionLinker($bank, new Anthropic('k', 'm', $transport($matches)));
+$q5 = $bank->save($cpuLesson, $make('What part of the machine carries out the instructions software gives it?', 'The processor'), $t0 + 50);
+check('words alone miss a rewording that shares few words', !in_array($q5, $bank->group($q1), true));
+$linker([['id' => $q1, 'relation' => 'same'], ['id' => 99999, 'relation' => 'same'], ['id' => $q2, 'relation' => 'nonsense'], 'junk'])->compare($q5, $t0 + 60);
+check('the model links it by meaning, and that joins the whole group', $bank->group($q5) === [$q1, $q2, $q3, $q5] && $bank->find($q5)['compared']);
+check('made-up ids and relations from the model are ignored', QuestionLinker::verdicts([['id' => 7, 'relation' => 'same'], ['id' => 8, 'relation' => 'x'], 3, ['relation' => 'same']], [8]) === []);
+$system = $seen[0]['system'];
+$sent = $seen[0]['messages'][0]['content'];
+check('the question texts go inside a random boundary, never into the system prompt',
+    preg_match('/^<(lesson-[0-9a-f]{6})>/', $sent, $m) === 1 && str_contains($system, $m[1]) && !str_contains($system, 'machine carries') && str_contains($sent, 'machine carries'));
+$linker([])->compare($q3, $t0 + 70);
+check('the model can also undo a link the words made', !in_array($q3, $bank->group($q1), true) && $bank->neighbours($q3) === []);
+$q6 = $bank->save($cpuLesson, $make('Which component stores program instructions while they run?', 'RAM'), $t0 + 75);
+$broken = new QuestionLinker($bank, new Anthropic('k', 'm', static fn (): array => ['status' => 500, 'body' => '{}']));
+$waiting = static fn (): int => (int) $qdb->query('SELECT COUNT(*) FROM questions WHERE compared = 0')->fetchColumn();
+$before = $waiting();
+check('a failed call changes no links and leaves the question for later', !$broken->compare($q6, $t0 + 80) && $waiting() === $before && $bank->group($q1) === [$q1, $q2, $q5]);
+check('a question being compared is not taken twice; a leftover is taken instead', ($bank->claimForCompare($q6, $t0 + 81)['id'] ?? $q6) !== $q6);
+foreach (range(1, 20) as $i) {
+    $broken->compare($q6, $t0 + 80 + $i * 1000);
+}
+check('tries are limited, so repeated requests cannot run up a bill',
+    $bank->claimForCompare($q6, $t0 + 900000) === null && (int) $qdb->query('SELECT MAX(compare_tries) FROM questions')->fetchColumn() === QuestionStore::COMPARE_TRIES);
+$otherCourse = (new CourseImport($qdb))->create(7, 'private', CourseBuilder::build('Mine', '', "## CPU\nThe CPU executes instructions."));
+$mine = $cstore->lesson($otherCourse['slug'], 'cpu', 7);
+$p1 = $bank->save($mine, $make('Which component executes program instructions?', 'The CPU'), $t0 + 90);
+check('links never cross courses', $p1 !== $q1 && $bank->group($p1) === [$p1] && $bank->candidates($bank->find($p1)) === []);
+
+echo "Votes and comments in the bank\n";
+$bank->rate($q1, 'a', 'up', $t0);
+$bank->rate($q1, 'b', 'up', $t0);
+$bank->rate($q1, 'b', 'down', $t0);
+$bank->flag($q1, 'b', true, $t0);
+$bank->rate($q2, 'a', 'up', $t0);
+check('one rating per voter, kept with the flag', $bank->votes([$q1]) === ['up' => 1, 'down' => 1, 'flagged' => 1]);
+check('a group adds up its members', $bank->votes($bank->group($q1)) === ['up' => 2, 'down' => 1, 'flagged' => 1]);
+$bank->rate($q1, 'b', null, $t0);
+check('clearing a rating keeps the flag', $bank->votes([$q1]) === ['up' => 1, 'down' => 0, 'flagged' => 1]);
+$bank->flag($q1, 'b', false, $t0);
+check('clearing both removes the row', (int) $qdb->query("SELECT COUNT(*) FROM question_votes WHERE voter = 'b'")->fetchColumn() === 0);
+check('a blank or too long comment is refused', $bank->comment($q1, 5, 'ann', " \n ", $t0) !== null && $bank->comment($q1, 5, 'ann', str_repeat('x', QuestionStore::MAX_COMMENT + 1), $t0) !== null);
+check('a comment is stored, without control or direction-override characters',
+    $bank->comment($q1, 5, 'ann', "One\r\ntwo\u{202E}\x07 ok", $t0) === null && $bank->comments([$q1])[0]['body'] === "One\ntwo ok");
+foreach (range(2, QuestionStore::COMMENTS_PER_HOUR) as $i) {
+    $bank->comment($q2, 5, 'ann', "c$i", $t0 + $i);
+}
+check('comments are limited per account and hour', $bank->comment($q2, 5, 'ann', 'more', $t0 + 60) !== null
+    && $bank->comment($q2, 6, 'bob', 'mine', $t0 + 60) === null && $bank->comment($q2, 5, 'ann', 'later', $t0 + 3700) === null);
+$annComment = $bank->comments([$q1])[0]['id'];
+check('only the author can delete a comment; the admin can delete any', !$bank->deleteComment($annComment, 6) && $bank->deleteComment($annComment, 5)
+    && $bank->deleteComment($bank->comments([$q2])[0]['id'], null));
+$bank->deleteCommentsBy(5);
+check('deleting an account deletes its comments only', array_unique(array_column($bank->comments([$q1, $q2]), 'username')) === ['bob']);
+$filter = ['show' => 'rated', 'sort' => 'votes', 'course' => '', 'q' => ''];
+$bank->rate($q4, 'a', 'down', $t0);
+$ids = static fn (array $f): array => array_column($bank->list($f + $filter, 50, 0)['items'], 'id');
+check('the admin list shows rated questions, filtered and sorted', count($ids([])) === 3 && $ids(['show' => 'down']) === [$q4] && $ids(['sort' => 'worst'])[0] === $q4
+    && $ids(['show' => 'commented']) === [$q2] && $ids(['show' => 'all', 'course' => $otherCourse['slug']]) === [$p1] && $ids(['q' => '288']) === [$q4] && $ids(['q' => '%']) === []);
+check('the list counts matches beyond the page and falls back on unknown filters', $bank->list(['show' => 'all'] + $filter, 1, 1)['matches'] > 5
+    && count($bank->list(['show' => 'all'] + $filter, 1, 1)['items']) === 1 && $ids(['show' => 'x;', 'sort' => 'y--']) === $ids([]));
+$bank->rate($p1, 'a', 'up', $t0);
+$bank->comment($p1, 6, 'bob', 'private', $t0);
+$cstore->delete(7, $otherCourse['slug']);
+check('deleting a course deletes its questions, votes, comments and search text', $bank->find($p1) === null && $bank->votes([$p1])['up'] === 0 && $bank->comments([$p1]) === []
+    && (int) $qdb->query('SELECT COUNT(*) FROM question_search')->fetchColumn() === (int) $qdb->query('SELECT COUNT(*) FROM questions')->fetchColumn());
+
+echo "Votes and comments over HTTP\n";
+$savedMode = getenv('QUIZ_MODE');
+putenv('QUIZ_MODE=test');
+$savedServer = $_SERVER;
+$_SERVER['HTTP_USER_AGENT'] = $chrome;
+$_SERVER['REMOTE_ADDR'] = '203.0.113.9';
+$_SESSION = [];
+$hdb = quizDb();
+(new CourseImport($hdb))->import(json_decode((string) file_get_contents(dirname(__DIR__) . '/data/seed/comptia-a-plus-core1.json'), true));
+$hbank = new QuestionStore($hdb);
+$hadb = analyticsDb();
+$user = static fn (?int $id): Controller => new Controller(new CourseStore($hdb), new Modules\Analytics\Store($hadb), static fn (): ?array => $id === null ? null : ['id' => $id, 'username' => "u$id"], $hdb);
+$hid = json_decode($user(null)->question($params)->body, true)['id'] ?? null;
+check('a served question comes with its saved id', is_int($hid) && $hbank->find($hid)['text'] === $canned['questionText'] && Served::has($_SESSION, $hid));
+$counted = static fn (): int => (int) $hadb->query('SELECT COUNT(*) FROM quiz_ratings')->fetchColumn();
+$user(null)->rating($params, ['id' => $hid, 'stats' => false] + $up);
+check('a browser excluded from the stats still rates the question itself', $hbank->votes([$hid])['up'] === 1 && $counted() === 0);
+$_SESSION['admin'] = ['id' => 1];
+$user(null)->rating($params, ['id' => $hid, 'rating' => 'down'] + $up);
+check('so does a signed-in admin', $hbank->votes([$hid]) === ['up' => 0, 'down' => 1, 'flagged' => 0] && $counted() === 0);
+unset($_SESSION['admin']);
+$user(null)->flag($params, ['id' => $hid, 'flagged' => true]);
+$user(null)->flag($params, ['id' => $hid, 'flagged' => 'yes']);
+check('a review flag is stored', $hbank->votes([$hid])['flagged'] === 1);
+$onQ = $params + ['question' => (string) $hid];
+check('comments start empty and can be read signed out', json_decode($user(null)->comments($onQ)->body, true) === ['comments' => []]);
+check('commenting needs an account', httpStatus(static fn () => $user(null)->addComment($onQ, ['text' => 'hi'])) === 401);
+$list = json_decode($user(3)->addComment($onQ, ['text' => '<b>hi</b>'])->body, true)['comments'];
+check('a comment comes back marked as mine', count($list) === 1 && $list[0]['author'] === 'u3' && $list[0]['text'] === '<b>hi</b>' && $list[0]['mine'] && !$list[0]['reworded']);
+check('and not as anyone else\'s, who cannot delete it', json_decode($user(4)->comments($onQ)->body, true)['comments'][0]['mine'] === false
+    && httpStatus(static fn () => $user(4)->deleteComment($onQ + ['comment' => (string) $list[0]['id']])) === 404);
+check('an empty comment is a 422', $user(3)->addComment($onQ, ['text' => ' '])->status === 422 && $user(3)->addComment($onQ, [])->status === 422);
+$twin = $hbank->save((new CourseStore($hdb))->lesson($C, $L), ['answerExplanationText' => 'Reworded.'] + ['questionText' => 'In the CompTIA A+ certification, what is the Core 1 exam known as'] + $canned, time());
+Served::add($_SESSION, $twin);
+$list = json_decode($user(3)->comments(['question' => (string) $twin] + $onQ)->body, true)['comments'];
+check('a comment shows on a rewording of the question too, and says so', count($list) === 1 && $list[0]['reworded'] === true);
+check('the author deletes it', json_decode($user(3)->deleteComment($onQ + ['comment' => (string) $list[0]['id']])->body, true) === ['comments' => []]);
+check('the comparison does nothing in test mode, and answers 204', $user(null)->compare($onQ)->status === 204 && !$hbank->find($hid)['compared']);
+check('a question is not reachable under another lesson', httpStatus(static fn () => $user(3)->comments(['lesson' => 'modern-cpus'] + $onQ)) === 404);
+$votes = $hbank->votes([$hid]);
+$_SESSION = [];
+$user(null)->flag($params, ['id' => $hid, 'flagged' => false]);
+$user(null)->rating($params, ['id' => $hid] + $up);
+check('a session that was never served the question can neither rate, read nor comment', $hbank->votes([$hid]) === $votes
+    && httpStatus(static fn () => $user(3)->comments($onQ)) === 404 && httpStatus(static fn () => $user(3)->addComment($onQ, ['text' => 'hi'])) === 404);
+$hdb->exec('DROP TABLE question_search');
+$body = json_decode($user(null)->question(['lesson' => 'modern-cpus'] + $params)->body, true);
+check('a question that cannot be saved is still served, without an id', ($body['questionText'] ?? '') === $canned['questionText'] && !isset($body['id']));
+$_SERVER = $savedServer;
+$_SESSION = [];
+putenv($savedMode === false ? 'QUIZ_MODE' : 'QUIZ_MODE=' . $savedMode);
 
 echo "Module definition\n";
 check('is listed on the projects page', $def['project'] === true && $def['url'] === '/quiz');

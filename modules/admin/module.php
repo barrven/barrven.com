@@ -8,6 +8,7 @@ use Modules\Admin\DevicesController;
 use Modules\Admin\DonationsController;
 use Modules\Admin\FeedbackController;
 use Modules\Admin\IpLabelsController;
+use Modules\Admin\QuestionsController;
 use Modules\Admin\UsersController;
 
 return [
@@ -33,6 +34,9 @@ return [
         ['GET', '/admin/ips', [IpLabelsController::class, 'index']],
         ['POST', '/admin/ips', [IpLabelsController::class, 'save']],
         ['POST', '/admin/ips/delete', [IpLabelsController::class, 'delete']],
+        ['GET', '/admin/questions', [QuestionsController::class, 'index']],
+        ['GET', '/admin/questions/{id:\d+}', [QuestionsController::class, 'show']],
+        ['POST', '/admin/questions/{id:\d+}/comments/{comment:\d+}/delete', [QuestionsController::class, 'deleteComment']],
         ['GET', '/admin/donations', [DonationsController::class, 'index']],
         ['GET', '/admin/feedback', [FeedbackController::class, 'index']],
         ['POST', '/admin/feedback/mark-all-read', [FeedbackController::class, 'markAllRead']],

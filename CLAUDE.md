@@ -122,6 +122,8 @@ with switchable colour themes and site accounts shared by the tier list and quiz
   (`quiz_ratings`, one row per visitor and question, same visitor key via
   `Store::visitorFor()`), posted by the quiz's `.../rating` endpoint after it checks
   the question was served, and shown on the dashboard as "Quiz ratings".
+  The quiz's own question bank (`Modules\Quiz\QuestionStore`, quiz `docs/decisions.md` D27) keeps every generated question with its
+  ratings, review flags, comments and links to similar questions, at `/admin/questions` (owner only, `Admin\QuestionsController`).
   `/admin/ips` (owner only, `Admin\IpLabelsController`) labels IP addresses and can exclude them
   (`Analytics\IpLabels`, `ip_labels`): an excluded IP's new views are not recorded (`Collector`),
   and `Report` reads the `counted_views` view, which hides views already stored with it.

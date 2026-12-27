@@ -1,4 +1,5 @@
-// Quiz stats kept in the browser's localStorage. Nothing is sent to the server.
+// Quiz stats kept in the browser's localStorage. Nothing here is sent to the server
+// (quiz.js reports thumbs and flags itself).
 //
 // What is tracked:
 //   quizzes   a "quiz" is one visit to a lesson page in which at least one

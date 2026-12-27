@@ -242,6 +242,18 @@ a.quiz-stat .quiz-stat-label { color: var(--accent); }
 .review-correct { color: var(--success); font-weight: 600; }
 .review-explanation { margin: 0 0 12px; color: var(--text-dim); font-size: .95rem; }
 
+/* ---------- comments on a question (D27) ---------- */
+
+.quiz-comments { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--border); }
+.quiz-comments-title { margin: 0 0 12px; font-size: 1.1rem; }
+.quiz-comment { margin-bottom: 14px; }
+.quiz-comment-meta { margin: 0 0 2px; font-size: .85rem; }
+.quiz-comment-meta strong { color: var(--text); }
+.quiz-comment-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.quiz-comment-form label { display: block; margin-bottom: 6px; font-weight: 600; font-size: .95rem; }
+.quiz-comment-form .input { width: 100%; }
+.quiz-comment-hint { margin: 4px 0 10px; font-size: .85rem; }
+
 /* ---------- searching the public course list (D23) ---------- */
 
 .quiz-public .visually-hidden {

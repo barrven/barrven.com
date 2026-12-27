@@ -12,7 +12,8 @@ for the spec, plan and decisions.
   your own course, D22), `GET /quiz/{course}`,
   `POST /quiz/{course}/visibility` and `.../delete` (owner only), `GET /quiz/{course}/{lesson}`,
   `POST /quiz/{course}/{lesson}/question`, `POST /quiz/{course}/{lesson}/rating` (slugs,
-  `CourseStore::SLUG`). Fixed routes come before the slug routes.
+  `CourseStore::SLUG`), `POST .../flag`, and under `.../questions/{id}/`: `POST compare`, `GET`/`POST comments`,
+  `POST comments/{id}/delete` (D27). Fixed routes come before the slug routes.
 - `Controller.php`: thin; renders views, returns the generator's JSON, and passes checked
   thumbs up/down to `Modules\Analytics\Store::recordRating()` (D19).
 - `CourseStore.php`: the only class that reads courses (`courses`, `sections`, `lessons`
@@ -40,6 +41,14 @@ for the spec, plan and decisions.
 - `History.php`: the questions already asked, per lesson, in the session
   (`$_SESSION['quiz_history']`, keyed `<course>/<lesson>`), capped. The controller reads
   it before a call and adds the returned question after.
+- `QuestionStore.php`: the question bank (D27, `migrations/003_questions.sql`): every served question with its options,
+  answer and explanation, ratings and flags (`question_votes`), comments, and the graph of similar questions
+  (`question_links`, kind `same` or `related`; `group()` follows `same` links). Rows go with their course
+  (foreign keys). The admin reads it at `/admin/questions` (`Modules\Admin\QuestionsController`).
+- `Similarity.php`: word-only comparison, run when a question is saved. `QuestionLinker.php`: has the quiz's model
+  compare a saved question's meaning with the 12 most alike in its course (`data/relatePrompt.txt`,
+  `relateSchema.json`); its verdicts replace the word-only links.
+- `Served.php`: the saved-question ids this session was given, and the random session value votes are stored under.
 - `Llm/`: provider layer. `Client.php` (abstract: HTTP + the `generateJson()`
   contract), `OpenAi.php`, `Anthropic.php`, `Factory.php` (picks one from
   `QUIZ_MODEL_PROVIDER`).
@@ -94,9 +103,9 @@ for the spec, plan and decisions.
   before the call. Never read `HTTP_CF_CONNECTING_IP` directly; go through
   `ClientIp::resolve()`, which ignores it unless the connection is from Cloudflare.
 - Stats are browser-only (`localStorage` key `quiz.stats.v2`, keyed by course and lesson
-  slugs), except thumbs up/down, which `quiz.js` also posts to `.../rating` for the visitor
-  stats. That endpoint records only questions found in the session's `History` for that
-  lesson, and always answers 204. Go through `window.quizStats`; don't read or write the key from the pages. A change
+  slugs), except thumbs and review flags, which `quiz.js` also posts to `.../rating` and `.../flag`. The question bank
+  (D27) keeps both; the visitor stats keep thumbs (D19). Those endpoints record only questions this session was served
+  (`Served`, `History`), and always answer 204. Go through `window.quizStats`; don't read or write the key from the pages. A change
   to the stored shape needs a new key version and a migration in `stats.js` (v1 to v2 was a
   one-time exception with no migration, D16). Build review/stats DOM with `textContent`.
 - Model output is untrusted. It goes through `QuizGenerator::isValidQuestion()` (fields,
@@ -104,6 +113,10 @@ for the spec, plan and decisions.
 - Lesson text and titles go in the user message inside a random `<lesson-xxxxxx>` boundary,
   never in the system prompt (D18). The system prompt is only `quizPrompt.txt` plus the
   boundary note.
+- Anything that takes a saved question's id must go through `Controller::servedQuestion()`: ids are guessable, and a
+  question may come from a private course. Saving or comparing a question must never cost the visitor their question.
+- A comment is shown on every rewording of its question, never across courses. Erase an account's comments in
+  `QuestionStore::deleteCommentsBy()` (called by `Modules\Account\AccountDeleter`).
 - Nothing from the request goes into the prompt; the route's slugs only select a lesson. The
   do-not-repeat history comes from `History` (the session), never from the browser.
 - Build DOM in JS with `textContent`, never `innerHTML` with model or course text.

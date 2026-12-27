@@ -3,11 +3,15 @@ declare(strict_types=1);
 
 /** @var array{course:string,courseTitle:string,section:string,sectionPosition:int,lesson:string,title:string,position:int,content:string} $lesson */
 /** @var bool $testMode */
+/** @var string|null $loginUrl null when signed in to a site account */
 $courseUrl = url('/quiz/' . $lesson['course']);
 $section = 'Section ' . $lesson['sectionPosition'] . ': ' . $lesson['section'];
 ?>
 <div class="quiz quiz-lesson" id="quiz-lesson" data-api="<?= e($courseUrl . '/' . $lesson['lesson'] . '/question') ?>"
      data-rating="<?= e($courseUrl . '/' . $lesson['lesson'] . '/rating') ?>"
+     data-flag="<?= e($courseUrl . '/' . $lesson['lesson'] . '/flag') ?>"
+     data-questions="<?= e($courseUrl . '/' . $lesson['lesson'] . '/questions/') ?>"
+     data-login="<?= e($loginUrl === null ? '' : url($loginUrl)) ?>" data-max-comment="<?= Modules\Quiz\QuestionStore::MAX_COMMENT ?>"
      data-course="<?= e($lesson['course']) ?>" data-lesson="<?= e($lesson['lesson']) ?>"
      data-title="<?= e($lesson['title']) ?>" data-section="<?= e($section) ?>">
     <p class="eyebrow">Infini Quiz</p>
@@ -25,4 +29,5 @@ $section = 'Section ' . $lesson['sectionPosition'] . ': ' . $lesson['section'];
         <button id="btnSubmit" class="btn" type="button">Submit</button>
         <button id="btnNext" class="btn btn-secondary" type="button">Next</button>
     </div>
+    <div id="comments"></div>
 </div>

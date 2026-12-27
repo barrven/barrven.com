@@ -12,7 +12,7 @@ $retainYears = (int) round(Store::RETAIN_DAYS / 365);
 ?>
 <article class="privacy">
     <h1>Privacy policy</h1>
-    <p class="privacy-updated">Last updated December 15, 2026</p>
+    <p class="privacy-updated">Last updated December 27, 2026</p>
 
     <p>
         This is a personal website. This page explains what it collects about you, why, and what you can do about it.
@@ -111,8 +111,19 @@ $retainYears = (int) round(Store::RETAIN_DAYS / 365);
     <p>
         If you rate a question with a thumbs up or down, the rating, the question and its lesson are added to the
         <a href="#stats">visitor stats</a>, under the same visitor ID or daily key as your page views, so your cookie
-        choice applies to them too. They are kept for the same time. Removing a rating removes it. Your other quiz
-        stats (answers, scores and flagged questions) stay in your browser and are never sent to this site.
+        choice applies to them too. They are kept for the same time. Removing a rating removes it.
+    </p>
+    <p>
+        Every question the generator writes is saved on this server with its answer, including questions from private
+        courses, which I can read, and its text is sent to the AI provider again to find questions that ask the same thing. How many
+        people gave it a thumbs up, a thumbs down or a review flag is saved with it, for as long as the question is kept. Those are
+        stored under a random value that lasts only for your session, not under your account, visitor ID or IP address.
+        Your answers and scores stay in your browser and are never sent to this site.
+    </p>
+    <p>
+        If you're signed in, you can comment on a question. Your comment is shown with your username and the date to
+        anyone who answers that question or another wording of it. You can delete it when you see it under a question, or ask me to; deleting
+        your account deletes all your comments. Deleting a course deletes its questions and everything saved with them.
     </p>
     <p>
         If you're signed in, you can make your own quiz courses by pasting text. The course (its title, description and
