@@ -1,17 +1,23 @@
 // Quiz page: fetch a question, let the user answer, show the explanation, repeat.
 // Answers, thumbs up/down and review flags are recorded with stats.js (localStorage).
-// Thumbs up/down are also reported to the site's visitor stats (POST .../rating).
+// Thumbs and flags are also sent to the site (POST .../rating, .../flag), which keeps them with
+// the saved question. Comments on the question load once it has been answered.
 (function () {
     'use strict';
 
     var main = document.getElementById('quiz-lesson');
     var apiUrl = main.dataset.api;
     var ratingUrl = main.dataset.rating;
+    var flagUrl = main.dataset.flag;
+    var questionsUrl = main.dataset.questions;   // + "<id>/comments", "<id>/compare"
+    var loginUrl = main.dataset.login;           // '' when signed in
+    var maxComment = Number(main.dataset.maxComment);
     var course = main.dataset.course;   // slugs
     var lesson = main.dataset.lesson;
     var title = main.dataset.title;     // display text
     var section = main.dataset.section;
     var inputGroup = document.getElementById('inputGroup');
+    var commentsBox = document.getElementById('comments');   // below Next, so a long thread never pushes it away
     var btnGroup = document.getElementById('btnGroup');
     var btnSubmit = document.getElementById('btnSubmit');
     var btnNext = document.getElementById('btnNext');
@@ -62,19 +68,25 @@
 
     // ---- thumbs and flag ----
 
-    // Tell the visitor stats about a rating change (null = removed). Best effort:
-    // the server answers 204 whatever happens. Skipped, like visit.js, for
-    // automated browsers and for a browser excluded with the button on /admin.
-    function reportRating(text, rating) {
+    // Best effort: the server answers 204 whatever happens. Skipped, like
+    // visit.js, for automated browsers.
+    function report(url, data) {
         if (navigator.webdriver) { return; }
-        try {
-            if (localStorage.getItem('barrven:exclude-stats') === '1') { return; }
-        } catch (e) { /* storage blocked: report as normal */ }
-        site.fetch(ratingUrl, {
+        site.fetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ question: text, rating: rating })
-        }).catch(function () { /* never bother the reader about stats */ });
+            body: JSON.stringify(data)
+        }).catch(function () { /* never bother the reader about this */ });
+    }
+
+    // A rating change (null = removed). It is always kept with the question; the
+    // visitor stats leave out a browser excluded with the button on /admin.
+    function reportRating(rating) {
+        var counted = true;
+        try {
+            counted = localStorage.getItem('barrven:exclude-stats') !== '1';
+        } catch (e) { /* storage blocked: report as normal */ }
+        report(ratingUrl, { id: question.id, question: question.questionText, rating: rating, stats: counted });
     }
 
     function snapshot() {
@@ -119,7 +131,7 @@
             var saved = stats.getQuestion(course, lesson, question.questionText);
             var rating = saved && saved.rating === value ? null : value;   // click again to clear
             stats.setRating(snapshot(), rating);
-            reportRating(question.questionText, rating);
+            reportRating(rating);
             refresh();
         }
 
@@ -127,7 +139,9 @@
         down.addEventListener('click', function () { rate('down'); });
         flag.addEventListener('click', function () {
             var saved = stats.getQuestion(course, lesson, question.questionText);
-            stats.setFlag(snapshot(), !(saved && saved.flagged));
+            var flagged = !(saved && saved.flagged);
+            stats.setFlag(snapshot(), flagged);
+            report(flagUrl, { id: question.id, flagged: flagged });
             refresh();
         });
 
@@ -136,6 +150,90 @@
         row.appendChild(flag);
         refresh();
         return row;
+    }
+
+    // ---- comments (after answering) ----
+
+    function renderComments() {
+        if (!question.id) { return; }   // it couldn't be saved, so there is nothing to comment on
+        var url = questionsUrl + question.id + '/comments';
+        var box = el('section', 'quiz-comments');
+        var heading = el('h2', 'quiz-comments-title', 'Comments');
+        var list = el('div', 'quiz-comments-list');
+        var status = el('p', 'error-msg');
+        status.setAttribute('role', 'alert');
+        status.hidden = true;
+        box.appendChild(heading);
+        box.appendChild(list);
+
+        function fail(err) {
+            status.textContent = err.message || 'Something went wrong. Try again.';
+            status.hidden = false;
+        }
+
+        function show(body) {
+            status.hidden = true;
+            list.textContent = '';
+            heading.textContent = body.comments.length ? 'Comments (' + body.comments.length + ')' : 'Comments';
+            if (!body.comments.length) { list.appendChild(el('p', 'muted', 'No comments on this question yet.')); }
+            body.comments.forEach(function (c) {
+                var item = el('article', 'quiz-comment');
+                var meta = el('p', 'muted quiz-comment-meta');
+                meta.appendChild(el('strong', '', c.author));
+                meta.appendChild(document.createTextNode(' · ' + c.date + (c.reworded ? ' · on another wording of this question' : '')));
+                if (c.mine) {
+                    var remove = el('button', 'quiz-link-button', 'Delete');
+                    remove.type = 'button';
+                    remove.addEventListener('click', function () {
+                        remove.disabled = true;
+                        site.postJson(url + '/' + c.id + '/delete', {}).then(show, function (err) {
+                            remove.disabled = false;
+                            fail(err);
+                        });
+                    });
+                    meta.appendChild(document.createTextNode(' · '));
+                    meta.appendChild(remove);
+                }
+                item.appendChild(meta);
+                item.appendChild(el('p', 'quiz-comment-text', c.text));
+                list.appendChild(item);
+            });
+        }
+
+        if (loginUrl) {
+            var note = el('p', 'muted');
+            var link = el('a', '', 'Log in');
+            link.href = loginUrl;
+            note.appendChild(link);
+            note.appendChild(document.createTextNode(' to leave a comment.'));
+            box.appendChild(note);
+        } else {
+            var form = el('form', 'quiz-comment-form');
+            var label = el('label', '', 'Add a comment');
+            var input = el('textarea', 'input');
+            input.id = 'quizComment';
+            label.htmlFor = input.id;
+            input.rows = 3;
+            input.maxLength = maxComment;
+            input.required = true;
+            var hint = el('p', 'muted quiz-comment-hint', 'Public, with your username.');
+            var post = el('button', 'btn btn-secondary btn-sm', 'Post comment');
+            post.type = 'submit';
+            form.addEventListener('submit', function (event) {
+                event.preventDefault();
+                post.disabled = true;
+                site.postJson(url, { text: input.value }).then(function (body) {
+                    input.value = '';
+                    show(body);
+                }).catch(fail).then(function () { post.disabled = false; });
+            });
+            [label, input, hint, post].forEach(function (node) { form.appendChild(node); });
+            box.appendChild(form);
+        }
+        box.appendChild(status);
+        commentsBox.appendChild(box);
+
+        site.fetch(url).then(function (response) { return response.json(); }).then(show).catch(fail);
     }
 
     // ---- question flow ----
@@ -169,6 +267,7 @@
     async function loadQuestion() {
         question = null;
         result = null;
+        commentsBox.textContent = '';
         showLoading();
         try {
             // site.postJson adds the CSRF token and throws Error(server message) on non-2xx.
@@ -180,6 +279,8 @@
             }
             question = body;
             renderQuestion();
+            // Have the server compare it with earlier questions while the visitor reads.
+            if (question.id) { report(questionsUrl + question.id + '/compare', {}); }
         } catch (err) {
             console.error(err);
             showError(err.message || 'Could not load a question. Try again.');
@@ -206,6 +307,7 @@
         inputGroup.appendChild(el('p', 'result-text mt-3 text-center ' + (correct ? 'text-success' : 'text-danger'),
             correct ? 'Correct!' : 'Incorrect.'));
         inputGroup.appendChild(el('p', 'mt-3', question.answerExplanationText));
+        renderComments();
         btnSubmit.hidden = true;
     }
 

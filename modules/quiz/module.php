@@ -37,5 +37,10 @@ return [
         ['POST', '/quiz/{course:' . CourseStore::SLUG . '}/delete', [Controller::class, 'delete']],
         ['POST', '/quiz/{course:' . CourseStore::SLUG . '}/{lesson:' . CourseStore::SLUG . '}/question', [Controller::class, 'question']],
         ['POST', '/quiz/{course:' . CourseStore::SLUG . '}/{lesson:' . CourseStore::SLUG . '}/rating', [Controller::class, 'rating']],
+        ['POST', '/quiz/{course:' . CourseStore::SLUG . '}/{lesson:' . CourseStore::SLUG . '}/flag', [Controller::class, 'flag']],
+        ['POST', '/quiz/{course:' . CourseStore::SLUG . '}/{lesson:' . CourseStore::SLUG . '}/questions/{question:\d+}/compare', [Controller::class, 'compare']],
+        ['GET', '/quiz/{course:' . CourseStore::SLUG . '}/{lesson:' . CourseStore::SLUG . '}/questions/{question:\d+}/comments', [Controller::class, 'comments']],
+        ['POST', '/quiz/{course:' . CourseStore::SLUG . '}/{lesson:' . CourseStore::SLUG . '}/questions/{question:\d+}/comments', [Controller::class, 'addComment']],
+        ['POST', '/quiz/{course:' . CourseStore::SLUG . '}/{lesson:' . CourseStore::SLUG . '}/questions/{question:\d+}/comments/{comment:\d+}/delete', [Controller::class, 'deleteComment']],
     ],
 ];

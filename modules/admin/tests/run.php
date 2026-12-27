@@ -197,5 +197,13 @@ check('no donations route changes anything (read-only page)', array_filter($path
 $src = (string) file_get_contents(dirname(__DIR__) . '/DonationsController.php');
 check('the controller requires the owner role first', preg_match("/function index\\(\\): Response\\s*\\{\\s*Guard::require\\('owner'\\);/", $src) === 1);
 
+echo "Quiz questions page\n";
+foreach (['GET /admin/questions', 'GET /admin/questions/{id:\d+}', 'POST /admin/questions/{id:\d+}/comments/{comment:\d+}/delete'] as $route) {
+    check("$route is routed", in_array($route, $paths, true));
+}
+$src = (string) file_get_contents(dirname(__DIR__) . '/QuestionsController.php');
+check('every action requires the owner role first', preg_match_all('/public function \w+\([^)]*\): Response\s*\{\s*(?:\$admin = )?Guard::require\(\'owner\'\);/', $src) === substr_count($src, 'public function'));
+check('deleting a comment is audited', str_contains($src, "Audit::record('quiz.comment-deleted'"));
+
 echo "\n$passed passed, $failed failed\n";
 exit($failed === 0 ? 0 : 1);

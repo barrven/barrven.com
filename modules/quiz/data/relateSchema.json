@@ -1,0 +1,23 @@
+{
+    "name": "question_links",
+    "strict": true,
+    "schema": {
+        "type": "object",
+        "properties": {
+            "matches": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "id": { "type": "number" },
+                        "relation": { "type": "string", "enum": ["same", "related"] }
+                    },
+                    "required": ["id", "relation"],
+                    "additionalProperties": false
+                }
+            }
+        },
+        "required": ["matches"],
+        "additionalProperties": false
+    }
+}

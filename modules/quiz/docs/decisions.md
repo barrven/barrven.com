@@ -610,3 +610,35 @@ and the quiz signs in with them.
   position and not to use "All of the above", because those would be wrong after the shuffle. This is a request
   to the model, not something the server checks.
 - `QUIZ_MODE=test` still returns `exampleRes.json` unshuffled (D9).
+
+## D27. A question bank: every question kept, with ratings, comments and a graph
+
+**Status: built.** Extends D19 (which stays: thumbs still go to the visitor stats and its dashboard).
+
+- **Everything served is saved** (`questions`): wording, options, answer, explanation, lesson, times served. A repeat
+  with the same wording, options and answer in the same lesson (ignoring case, spacing, end punctuation and option
+  order) is counted on its row. Anything else gets its own row. A save that fails is logged and the visitor still gets
+  the question, without an id (so without comments).
+- **Rewordings are linked, not merged.** `question_links` is an undirected graph with two kinds of edge: `same` (one
+  fact, other words) and `related` (another fact on the same topic). Merging would lose text and couldn't be undone when
+  a match is wrong. A question's *group* is everything reachable over `same` edges; ratings can be added up over it.
+- **Two passes.** On save, `Similarity` compares words (question 60%, right answer 40%; different answers are never
+  `same`) with candidates from an FTS5 index. Then the page calls `.../compare`, and `QuestionLinker` asks the quiz's own
+  model to judge up to 12 candidates; its verdict replaces the word-only links. Embeddings were the alternative, but
+  Anthropic has no embeddings API, so they would need a second provider and key.
+- **Cost:** one small extra model call per *new* question, after the visitor already has theirs. It is not separately
+  rate limited: each question gets at most 3 tries, and new questions are limited (D12). A question whose try
+  failed, or whose page closed too early, is picked up by a later one in the same course.
+- **Links stay inside a course**, so nothing of a private course shows up elsewhere.
+- **Votes** (`question_votes`) are one row per question and browser session, under a random value from the session. A
+  question can only be rated by the session that was served it, so nothing longer lived is needed, and no consent
+  question arises. The bank also keeps ratings from a signed-in admin and from a browser excluded from the stats:
+  those are the owner's own judgements of the questions. Unflagging from the course page's review list (as opposed to the lesson page) does
+  not lower the count: it means "reviewed", not "flagged by mistake".
+- **Comments** need a site account (so there is a name, a limit of 10 an hour and a way to erase them), and appear once
+  the question is answered. As the same wording rarely comes up twice, a comment shows on the whole group, marked as
+  left on another wording. They are public at once; the author or the admin can delete them.
+- **Deleting a course deletes its questions** and all that hangs on them: its slug can be reused, and they were made from
+  the owner's text.
+- Ratings from before this exist only in the visitor stats (question text only, up to 300 characters); not imported.
+- Privacy policy updated.

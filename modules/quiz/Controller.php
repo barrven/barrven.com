@@ -19,6 +19,8 @@ use Modules\Quiz\Llm\Factory;
 
 final class Controller
 {
+    private const NOT_SERVED = 'That question is no longer open. Load a new one and try again.';
+
     private ?CourseStore $store;
     private ?Analytics $analytics;
     /** @var \Closure(): ?array{id:int,username:string} */
@@ -31,7 +33,7 @@ final class Controller
     /**
      * Tests pass stores over in-memory databases, and a closure that returns
      * the signed-in account (default: Modules\Account\Auth::user()). `$db` is
-     * the database behind `$store`, for creating courses.
+     * the database behind `$store`, for creating courses and saving questions.
      */
     public function __construct(?CourseStore $store = null, ?Analytics $analytics = null, ?\Closure $account = null, ?\PDO $db = null)
     {
@@ -90,6 +92,7 @@ final class Controller
         return View::page('quiz', 'lesson', [
             'lesson' => $lesson,
             'testMode' => getenv('QUIZ_MODE') === 'test',
+            'loginUrl' => $this->account() === null ? Auth::loginUrl('/quiz/' . $lesson['course'] . '/' . $lesson['lesson']) : null,
         ], [
             'title' => $lesson['title'] . ' · Infini Quiz',
             // A generated-question page with little text of its own; the course page is the one to find.
@@ -260,17 +263,26 @@ final class Controller
 
         if ($status === 200 && is_string($payload['questionText'] ?? null)) {
             History::add($_SESSION, $key, $payload['questionText']);
+            // The question bank (D27) must never cost a visitor their question.
+            try {
+                $payload['id'] = $this->questions()->save($lesson, $payload, time());
+                Served::add($_SESSION, $payload['id']);
+            } catch (\Throwable $e) {
+                Log::error('Question not saved: ' . $e->getMessage(), 'quiz');
+            }
         }
 
         return Response::json($payload, $status);
     }
 
     /**
-     * POST /quiz/{course}/{lesson}/rating  body {"question": "...", "rating": "up" | "down" | null}
-     * Reports a thumbs up or down, or its removal (null), to the visitor stats
-     * (modules/analytics). Counted only for a question that this session was
-     * actually served for this lesson (History), so nobody can post made-up
-     * questions. Bots and a signed-in admin are skipped, as for page views.
+     * POST /quiz/{course}/{lesson}/rating  body {"id": 12, "question": "...", "rating": "up" | "down" | null, "stats": true}
+     * Stores a thumbs up or down, or its removal (null), with the saved question
+     * (D27) and reports it to the visitor stats (modules/analytics). Counted only
+     * for a question that this session was actually served for this lesson, so
+     * nobody can post made-up questions. The visitor stats skip a signed-in admin
+     * and a browser that opted out ("stats": false); the question bank keeps
+     * their ratings. Both skip bots.
      * Always 204: the page reads nothing back, and a refusal tells a spammer nothing.
      *
      * @param array<mixed>|null $body the decoded request body (tests pass it; otherwise read from the request)
@@ -279,12 +291,147 @@ final class Controller
     {
         try {
             $body ??= json_decode((string) file_get_contents('php://input'), true);
-            $this->recordRating($params, is_array($body) ? $body : [], time());
+            $body = is_array($body) ? $body : [];
+            $this->storeVote($params, $body, 'rating');
+            if (($body['stats'] ?? true) !== false) {
+                $this->recordRating($params, $body, time());
+            }
         } catch (\Throwable $e) {
             Log::error('Rating not recorded: ' . $e->getMessage(), 'quiz');
         }
 
         return new Response('', 204, ['Cache-Control' => 'no-store']);
+    }
+
+    /**
+     * POST /quiz/{course}/{lesson}/flag  body {"id": 12, "flagged": true | false}
+     * Stores "flag for review" with the saved question. Always 204, like rating().
+     *
+     * @param array<mixed>|null $body as for rating()
+     */
+    public function flag(array $params, ?array $body = null): Response
+    {
+        try {
+            $body ??= json_decode((string) file_get_contents('php://input'), true);
+            $this->storeVote($params, is_array($body) ? $body : [], 'flagged');
+        } catch (\Throwable $e) {
+            Log::error('Flag not recorded: ' . $e->getMessage(), 'quiz');
+        }
+
+        return new Response('', 204, ['Cache-Control' => 'no-store']);
+    }
+
+    /**
+     * @param array<mixed> $body
+     * @param 'rating'|'flagged' $field
+     */
+    private function storeVote(array $params, array $body, string $field): void
+    {
+        $value = $body[$field] ?? null;
+        $valid = array_key_exists($field, $body)
+            && ($field === 'rating' ? in_array($value, [...QuestionStore::RATINGS, null], true) : is_bool($value));
+        if (!$valid || !is_int($body['id'] ?? null) || UserAgent::isBot((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''))) {
+            return;
+        }
+        $question = $this->servedQuestion(['question' => $body['id']] + $params);
+        if ($question === null) {
+            return;
+        }
+        $voter = Served::voter($_SESSION);
+        $field === 'rating'
+            ? $this->questions()->rate($question['id'], $voter, $value, time())
+            : $this->questions()->flag($question['id'], $voter, $value, time());
+    }
+
+    /**
+     * POST /quiz/{course}/{lesson}/questions/{question}/compare
+     * Has the model compare the saved question's meaning with older ones
+     * (QuestionLinker). The page calls it once the question is on screen, so
+     * nobody waits for it. Always 204.
+     */
+    public function compare(array $params): Response
+    {
+        try {
+            $llm = getenv('QUIZ_MODE') === 'test' || $this->servedQuestion($params) === null ? null : $this->client();
+            if ($llm !== null) {
+                ignore_user_abort(true);
+                // The session file is locked while open: holding it would make "Next" wait for the model.
+                if (session_status() === PHP_SESSION_ACTIVE) {
+                    session_write_close();
+                }
+                (new QuestionLinker($this->questions(), $llm))->compare((int) $params['question'], time());
+            }
+        } catch (\Throwable $e) {
+            Log::error('Question not compared: ' . $e->getMessage(), 'quiz');
+        }
+
+        return new Response('', 204, ['Cache-Control' => 'no-store']);
+    }
+
+    /** GET /quiz/{course}/{lesson}/questions/{question}/comments: comments on the question and its rewordings. */
+    public function comments(array $params): Response
+    {
+        return $this->commentList($this->servedQuestion($params) ?? throw new HttpException(404, self::NOT_SERVED));
+    }
+
+    /**
+     * POST /quiz/{course}/{lesson}/questions/{question}/comments  body {"text": "..."}
+     * Needs a site account. Answers with the new list.
+     *
+     * @param array<mixed>|null $body as for rating()
+     */
+    public function addComment(array $params, ?array $body = null): Response
+    {
+        $account = $this->account() ?? throw new HttpException(401, 'Log in to leave a comment.');
+        $question = $this->servedQuestion($params) ?? throw new HttpException(404, self::NOT_SERVED);
+        $body ??= json_decode((string) file_get_contents('php://input'), true);
+        $text = is_array($body) && is_string($body['text'] ?? null) ? $body['text'] : '';
+        $error = $this->questions()->comment($question['id'], $account['id'], $account['username'], $text, time());
+
+        return $error === null ? $this->commentList($question) : Response::json(['error' => $error], 422);
+    }
+
+    /** POST /quiz/{course}/{lesson}/questions/{question}/comments/{comment}/delete: the author deletes a comment. */
+    public function deleteComment(array $params): Response
+    {
+        $account = $this->account() ?? throw new HttpException(401, 'Log in to delete your comment.');
+        $question = $this->servedQuestion($params) ?? throw new HttpException(404, self::NOT_SERVED);
+        if (!$this->questions()->deleteComment((int) ($params['comment'] ?? 0), $account['id'])) {
+            throw new HttpException(404, 'That comment does not exist.');
+        }
+
+        return $this->commentList($question);
+    }
+
+    /** @param array<string,mixed> $question */
+    private function commentList(array $question): Response
+    {
+        $viewer = $this->viewerId();
+        $comments = $this->questions()->comments($this->questions()->group($question['id']));
+
+        return Response::json(['comments' => array_map(static fn (array $c): array => [
+            'id' => $c['id'],
+            'author' => $c['username'],
+            'text' => $c['body'],
+            'date' => date('M j, Y', $c['created_at']),
+            'mine' => $c['user_id'] === $viewer,
+            'reworded' => $c['question_id'] !== $question['id'],   // left on another wording of this question
+        ], $comments)])->withHeader('Cache-Control', 'no-store');
+    }
+
+    /**
+     * The saved question named by the route, if this session was served it, the
+     * viewer may still open its lesson, and it belongs there.
+     *
+     * @return array<string,mixed>|null
+     */
+    private function servedQuestion(array $params): ?array
+    {
+        $id = (int) ($params['question'] ?? 0);
+        $lesson = Served::has($_SESSION, $id) ? $this->findLesson($params) : null;
+        $question = $lesson === null ? null : $this->questions()->find($id);
+
+        return $question !== null && $question['course'] === $lesson['course'] && $question['lesson'] === $lesson['lesson'] ? $question : null;
     }
 
     /** @param array<mixed> $body */
@@ -360,6 +507,11 @@ final class Controller
     private function db(): \PDO
     {
         return $this->db ?? Db::module('quiz');
+    }
+
+    private function questions(): QuestionStore
+    {
+        return new QuestionStore($this->db());
     }
 
     private function store(): CourseStore

@@ -296,7 +296,7 @@ $when = static function (int $ts): string {
     <div class="card stats-card">
         <h3>Quiz ratings</h3>
         <p class="muted">
-            Thumbs up and down on <a href="<?= e(url('/quiz')) ?>" target="_blank" rel="noopener">quiz</a> questions whose latest change is in this range.
+            Thumbs up and down on <a href="<?= e(url('/quiz')) ?>" target="_blank" rel="noopener">quiz</a> questions whose latest change is in this range. The full questions are under <a href="<?= e(url('/admin/questions')) ?>">Quiz questions</a>.
             <?php if ($qr['up'] + $qr['down'] > 0): ?>
                 <?= e(V::count($qr['up'])) ?> up, <?= e(V::count($qr['down'])) ?> down, from <?= e(V::count($qr['raters'])) ?> <?= $qr['raters'] === 1 ? 'visitor' : 'visitors' ?>.
             <?php endif; ?>
