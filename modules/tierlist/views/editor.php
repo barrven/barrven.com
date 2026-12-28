@@ -5,6 +5,7 @@ declare(strict_types=1);
  * @var array{id: int, username: string} $user
  * @var array{list_id: int, list_name: string} $list
  * @var array{top: list<array>, others: list<array>}|null $results  latest Final Showdown results
+ * @var string|null $voteCode  room code of the latest finished group vote
  */
 $listId = (int) $list['list_id'];
 ?>
@@ -29,6 +30,10 @@ $listId = (int) $list['list_id'];
     <div class="tierlist-toolbar">
         <h2 class="tiers-title">Tiers</h2>
         <div class="btn-row">
+            <?php if ($voteCode !== null): ?>
+                <a class="btn btn-secondary btn-sm" href="<?= e(url('/tierlist/vote/' . $voteCode)) ?>">Last vote results</a>
+            <?php endif; ?>
+            <button type="button" id="groupVoteBtn" class="btn btn-sm">Group vote</button>
             <button type="button" id="showdownBtn" class="btn btn-sm silver-shimmer">Final Showdown</button>
             <button type="button" id="resetBtn" class="btn btn-secondary btn-sm">Reset tiers</button>
         </div>
@@ -87,6 +92,26 @@ $listId = (int) $list['list_id'];
             <?php endforeach; ?>
             <button type="button" class="tier-btn tier-l" data-tier="L">None</button>
         </div>
+    </div>
+</div>
+
+<!-- Group vote dialog -->
+<div class="dialog-overlay" id="groupVoteDialog" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="groupVoteTitle">
+        <div class="dialog-header">
+            <h2 id="groupVoteTitle">Start a group vote</h2>
+            <button type="button" class="dialog-close" data-close-dialog aria-label="Close">&times;</button>
+        </div>
+        <form id="groupVoteForm">
+            <p class="muted">You get a room code to share. Everyone who joins votes on the tier for each item, and when you finish the vote, the items move to the tiers the group chose. The list is locked from editing until then.</p>
+            <fieldset class="vote-scope">
+                <legend>What to vote on</legend>
+                <label><input type="radio" name="scope" value="unranked"> <span id="scopeUnranked">Unranked items</span></label>
+                <label><input type="radio" name="scope" value="all"> <span id="scopeAll">Every item</span></label>
+            </fieldset>
+            <p class="alert alert-error" data-form-error hidden></p>
+            <button type="submit" class="btn btn-block">Open the room</button>
+        </form>
     </div>
 </div>
 

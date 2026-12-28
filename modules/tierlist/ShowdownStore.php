@@ -19,6 +19,9 @@ final class ShowdownStore
     private const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // no 0/O/1/I
     public const MIN_ITEMS = 2;
 
+    /** showdowns.kind: a Final Showdown, as opposed to a group vote (TierVoteStore::KIND), which uses the same rooms. */
+    public const KIND = 'final';
+
     /** Failed joins allowed per client in any rolling hour. 32^6 codes make guessing hopeless at this rate. */
     public const JOIN_ATTEMPTS_PER_HOUR = 20;
     public const JOIN_WINDOW = 3600;
@@ -78,11 +81,11 @@ final class ShowdownStore
 
     // ---- Rooms ----
 
-    /** @return array{showdown_id: int, list_id: int, room_code: string, status: string, voting_started: int, user_id: int, list_name: string}|null */
+    /** A room of either kind. @return array{showdown_id: int, list_id: int, room_code: string, kind: string, status: string, voting_started: int, user_id: int, list_name: string}|null */
     public function byCode(string $code): ?array
     {
         $stmt = $this->db->prepare(
-            'SELECT s.showdown_id, s.list_id, s.room_code, s.status, s.voting_started, l.user_id, l.list_name
+            'SELECT s.showdown_id, s.list_id, s.room_code, s.kind, s.status, s.voting_started, l.user_id, l.list_name
              FROM showdowns s JOIN lists l ON l.list_id = s.list_id WHERE s.room_code = ?'
         );
         $stmt->execute([$code]);
@@ -90,11 +93,11 @@ final class ShowdownStore
         return $stmt->fetch() ?: null;
     }
 
-    /** The list's open showdown, if any. */
-    public function openForList(int $listId): ?array
+    /** The list's open room of this kind, if any. */
+    public function openForList(int $listId, string $kind = self::KIND): ?array
     {
-        $stmt = $this->db->prepare("SELECT showdown_id, room_code, voting_started FROM showdowns WHERE list_id = ? AND status = 'open'");
-        $stmt->execute([$listId]);
+        $stmt = $this->db->prepare("SELECT showdown_id, room_code, voting_started FROM showdowns WHERE list_id = ? AND kind = ? AND status = 'open'");
+        $stmt->execute([$listId, $kind]);
 
         return $stmt->fetch() ?: null;
     }
@@ -102,23 +105,34 @@ final class ShowdownStore
     /** Opens a showdown over the list's current S tier (or returns the one already open). */
     public function start(int $listId): array
     {
-        $existing = $this->openForList($listId);
+        $stmt = $this->db->prepare("SELECT file_name FROM list_files WHERE list_id = ? AND file_tier = 'S' ORDER BY file_id");
+        $stmt->execute([$listId]);
+
+        return $this->open($listId, self::KIND, $stmt->fetchAll(PDO::FETCH_COLUMN), self::MIN_ITEMS,
+            'Put at least ' . self::MIN_ITEMS . ' items in the S tier to start a Final Showdown.');
+    }
+
+    /**
+     * Opens a room of the given kind over $files, or returns the list's open one of that kind.
+     * A list has one open room at a time (one_open_showdown_per_list), so a room of the other
+     * kind is a 409.
+     *
+     * @param list<string> $files
+     */
+    public function open(int $listId, string $kind, array $files, int $minItems, string $tooFew): array
+    {
+        $existing = $this->existingRoom($listId, $kind);
         if ($existing !== null) {
             return $existing;
         }
-
-        $stmt = $this->db->prepare("SELECT file_name FROM list_files WHERE list_id = ? AND file_tier = 'S' ORDER BY file_id");
-        $stmt->execute([$listId]);
-        $files = $stmt->fetchAll(PDO::FETCH_COLUMN);
-
-        if (count($files) < self::MIN_ITEMS) {
-            throw new HttpException(400, 'Put at least ' . self::MIN_ITEMS . ' items in the S tier to start a Final Showdown.');
+        if (count($files) < $minItems) {
+            throw new HttpException(400, $tooFew);
         }
 
         $this->db->beginTransaction();
         try {
             $code = $this->newCode();
-            $this->db->prepare('INSERT INTO showdowns (list_id, room_code) VALUES (?, ?)')->execute([$listId, $code]);
+            $this->db->prepare('INSERT INTO showdowns (list_id, room_code, kind) VALUES (?, ?, ?)')->execute([$listId, $code, $kind]);
             $id = (int) $this->db->lastInsertId();
 
             $insert = $this->db->prepare('INSERT INTO showdown_items (showdown_id, file_name, position) VALUES (?, ?, ?)');
@@ -129,14 +143,21 @@ final class ShowdownStore
         } catch (\Throwable $e) {
             $this->db->rollBack();
             // Lost a race with another tab starting one: use theirs
-            $existing = $this->openForList($listId);
-            if ($existing !== null) {
-                return $existing;
-            }
-            throw $e;
+            return $this->existingRoom($listId, $kind) ?? throw $e;
         }
 
         return ['showdown_id' => $id, 'room_code' => $code];
+    }
+
+    /** The list's open room of this kind, null if it has none, a 409 if the other kind is open. */
+    private function existingRoom(int $listId, string $kind): ?array
+    {
+        $open = $this->openForList($listId, $kind);
+        if ($open === null && $this->openForList($listId, $kind === self::KIND ? TierVoteStore::KIND : self::KIND) !== null) {
+            throw new HttpException(409, ($kind === self::KIND ? 'A group vote' : 'A Final Showdown') . ' is already in progress for this list.');
+        }
+
+        return $open;
     }
 
     public function cancel(int $showdownId): void
@@ -144,7 +165,7 @@ final class ShowdownStore
         $this->db->prepare("DELETE FROM showdowns WHERE showdown_id = ? AND status = 'open'")->execute([$showdownId]);
     }
 
-    /** @return list<string> file names in their original S-tier order */
+    /** @return list<string> file names in their original order */
     public function itemNames(int $showdownId): array
     {
         $stmt = $this->db->prepare('SELECT file_name FROM showdown_items WHERE showdown_id = ? ORDER BY position');
@@ -322,7 +343,7 @@ final class ShowdownStore
 
             // Only the latest result is kept per list
             $this->db->prepare(
-                "DELETE FROM showdowns WHERE status = 'closed' AND showdown_id <> ?
+                "DELETE FROM showdowns WHERE status = 'closed' AND kind = 'final' AND showdown_id <> ?
                  AND list_id = (SELECT list_id FROM showdowns WHERE showdown_id = ?)"
             )->execute([$showdownId, $showdownId]);
 
@@ -364,7 +385,7 @@ final class ShowdownStore
     /** The list's latest closed showdown, split into the top 3 and the rest; null if none. */
     public function latestResultsForList(int $listId): ?array
     {
-        $stmt = $this->db->prepare("SELECT showdown_id FROM showdowns WHERE list_id = ? AND status = 'closed' ORDER BY showdown_id DESC LIMIT 1");
+        $stmt = $this->db->prepare("SELECT showdown_id FROM showdowns WHERE list_id = ? AND kind = 'final' AND status = 'closed' ORDER BY showdown_id DESC LIMIT 1");
         $stmt->execute([$listId]);
         $id = $stmt->fetchColumn();
         if ($id === false) {

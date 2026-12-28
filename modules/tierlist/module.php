@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 use Modules\Tierlist\Controller;
 use Modules\Tierlist\ShowdownController;
+use Modules\Tierlist\TierVoteController;
 
 $list = '/tierlist/api/lists/{id:\d+}';
+$vote = '/tierlist/vote/{code:[A-Za-z0-9]{6}}';
+$media = '{name:[a-f0-9]{32}\.[a-z0-9]{2,5}}';
 
 return [
     'title' => 'Tier List Maker',
@@ -19,12 +22,16 @@ return [
         ['GET', '/tierlist', [Controller::class, 'dashboard']],
         ['GET', '/tierlist/lists/{id:\d+}', [Controller::class, 'editor']],
         ['GET', '/tierlist/lists/{id:\d+}/showdown', [ShowdownController::class, 'host']],
+        ['GET', '/tierlist/lists/{id:\d+}/vote', [TierVoteController::class, 'host']],
 
-        // Final Showdown: voters need only the room code, not a tier list sign-in
+        // Rooms (Final Showdown and group vote): voters need only the room code, not a sign-in
         ['GET', '/tierlist/join', [ShowdownController::class, 'joinForm']],
         ['POST', '/tierlist/join', [ShowdownController::class, 'join']],
         ['GET', '/tierlist/showdown/{code:[A-Za-z0-9]{6}}', [ShowdownController::class, 'room']],
         ['GET', '/tierlist/showdown/{code:[A-Za-z0-9]{6}}/files/{name:[a-f0-9]{32}\.[a-z0-9]{2,5}}', [ShowdownController::class, 'file']],
+        ['GET', $vote, [TierVoteController::class, 'room']],
+        ['GET', "$vote/files/$media", [TierVoteController::class, 'file']],
+        ['GET', "$vote/thumbs/$media", [TierVoteController::class, 'thumb']],
 
         // JSON API (all POSTs need the CSRF token; site.fetch() sends it)
         ['GET', '/tierlist/api/lists', [Controller::class, 'listLists']],
@@ -42,6 +49,11 @@ return [
         ['POST', "$list/showdown/cancel", [ShowdownController::class, 'cancel']],
         ['GET', '/tierlist/api/showdown/{code:[A-Za-z0-9]{6}}/status', [ShowdownController::class, 'status']],
         ['POST', '/tierlist/api/showdown/{code:[A-Za-z0-9]{6}}/rank', [ShowdownController::class, 'rank']],
+        ['POST', "$list/vote/start", [TierVoteController::class, 'start']],
+        ['POST', "$list/vote/finish", [TierVoteController::class, 'finish']],
+        ['POST', "$list/vote/cancel", [TierVoteController::class, 'cancel']],
+        ['GET', '/tierlist/api/vote/{code:[A-Za-z0-9]{6}}/status', [TierVoteController::class, 'status']],
+        ['POST', '/tierlist/api/vote/{code:[A-Za-z0-9]{6}}', [TierVoteController::class, 'vote']],
 
         // Uploaded media, served only to its owner
         ['GET', '/tierlist/files/{name:[a-f0-9]{32}\.[a-z0-9]{2,5}}', [Controller::class, 'file']],

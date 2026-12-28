@@ -68,9 +68,9 @@
         lastRev = data.rev || null;
         originalNames = data.names || {};
 
-        // A Final Showdown started (here or in another tab): the list is locked
-        if (data.showdown_url) {
-            window.location.href = data.showdown_url;
+        // A Final Showdown or group vote started (here or in another tab): the list is locked
+        if (data.room_url) {
+            window.location.href = data.room_url;
             return true;
         }
 
@@ -147,8 +147,8 @@
             });
             lastRev = data.rev || null;
             originalNames = data.names || {};
-            if (data.showdown_url) {
-                window.location.href = data.showdown_url;
+            if (data.room_url) {
+                window.location.href = data.room_url;
                 return;
             }
         } catch (error) {
@@ -520,6 +520,42 @@
             window.location.href = result.url;
         } catch (error) {
             alert(error.message);
+        }
+    });
+
+    // Group vote: pick what to vote on, then open the room
+    var voteDialog = document.getElementById('groupVoteDialog');
+    var voteForm = document.getElementById('groupVoteForm');
+    var voteFormError = voteForm.querySelector('[data-form-error]');
+
+    document.getElementById('groupVoteBtn').addEventListener('click', function () {
+        var unranked = tierArrays.L.length;
+        var total = Object.keys(tierArrays).reduce(function (sum, k) { return sum + tierArrays[k].length; }, 0);
+        if (total === 0) {
+            alert('Add some files to the list first.');
+            return;
+        }
+        document.getElementById('scopeUnranked').textContent = 'Unranked items (' + unranked + ')';
+        document.getElementById('scopeAll').textContent = 'Every item (' + total + ')';
+        var scope = voteForm.elements.scope;
+        scope[0].disabled = unranked === 0;
+        scope.value = unranked === 0 ? 'all' : 'unranked';
+        voteFormError.hidden = true;
+        site.dialog.open(voteDialog);
+    });
+
+    voteForm.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        var submit = voteForm.querySelector('button[type="submit"]');
+        submit.disabled = true;
+        voteFormError.hidden = true;
+        try {
+            var result = await site.postJson(API + '/vote/start', { scope: voteForm.elements.scope.value });
+            window.location.href = result.url;
+        } catch (error) {
+            voteFormError.textContent = error.message;
+            voteFormError.hidden = false;
+            submit.disabled = false;
         }
     });
 

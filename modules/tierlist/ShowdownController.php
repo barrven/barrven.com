@@ -15,21 +15,11 @@ use Modules\Account\Auth;
  * Final Showdown: the list owner opens a room over the S tier; anyone with
  * the room code (no sign-in needed) joins, ranks the items and submits. When
  * every joined voter has submitted, the showdown closes and the top 3 appear
- * on the list page. See ShowdownStore for the scoring.
+ * on the list page. See ShowdownStore for the scoring. The join form here is
+ * also the way into group votes (TierVoteController).
  */
-final class ShowdownController
+final class ShowdownController extends RoomController
 {
-    private const STYLES = ['tierlist/tierlist.css'];
-
-    private Store $store;
-    private ShowdownStore $showdowns;
-
-    public function __construct()
-    {
-        $this->store = new Store();
-        $this->showdowns = new ShowdownStore();
-    }
-
     // ---------------------------------------------------------------------
     // Host (list owner)
     // ---------------------------------------------------------------------
@@ -58,7 +48,7 @@ final class ShowdownController
         ], [
             'title' => 'Final Showdown',
             'styles' => self::STYLES,
-            'scripts' => ['tierlist/qr.js', 'tierlist/lightbox.js', 'tierlist/showdown.js'],
+            'scripts' => ['tierlist/qr.js', 'tierlist/lightbox.js', 'tierlist/room.js', 'tierlist/showdown.js'],
             'layout' => 'wide',
         ]);
     }
@@ -121,9 +111,9 @@ final class ShowdownController
         return View::page('tierlist', 'showdown_join', [
             'error' => $error,
             'code' => $code !== '' ? $code : strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', (string) ($_GET['code'] ?? '')), 0, 6)),
-            'name' => $name,
+            'name' => $name !== '' ? $name : (string) preg_replace('/^(.{0,30}).*$/us', '$1', $this->currentUser()['username'] ?? ''),
         ], [
-            'title' => 'Join a Final Showdown',
+            'title' => 'Join a room',
             'styles' => self::STYLES,
         ]);
     }
@@ -148,12 +138,12 @@ final class ShowdownController
         // Someone already in (this browser) just goes back to their room, even after the lobby locks
         if ($showdown !== null && $showdown['status'] === 'open' && $this->sessionVoter($showdown) !== null) {
             $this->showdowns->refundJoin($attempt);
-            return Response::redirect('/tierlist/showdown/' . $code);
+            return Response::redirect(self::roomPath($showdown));
         }
 
         if ($showdown === null || $showdown['status'] !== 'open') {
-            $error = $showdown === null ? 'No showdown found with that room code.' : 'That showdown has already ended.';
-        } elseif ((int) $showdown['voting_started'] === 1) {
+            $error = $showdown === null ? 'No room found with that code.' : 'That room has already closed.';
+        } elseif ($showdown['kind'] === ShowdownStore::KIND && (int) $showdown['voting_started'] === 1) {
             $error = 'Voting has already started, so no one else can join.';
         } elseif (!preg_match('/^.{1,30}$/us', $name)) {
             $error = 'Your name must be between 1 and 30 characters.';
@@ -166,9 +156,11 @@ final class ShowdownController
         }
 
         $this->showdowns->refundJoin($attempt);
-        $_SESSION['showdown_voters'][$showdown['showdown_id']] = $this->showdowns->addVoter((int) $showdown['showdown_id'], $name);
+        $_SESSION['showdown_voters'][$showdown['showdown_id']] = $showdown['kind'] === TierVoteStore::KIND
+            ? (new TierVoteStore())->addVoter((int) $showdown['showdown_id'], $name)
+            : $this->showdowns->addVoter((int) $showdown['showdown_id'], $name);
 
-        return Response::redirect('/tierlist/showdown/' . $code);
+        return Response::redirect(self::roomPath($showdown));
     }
 
     public function room(array $params): Response
@@ -181,6 +173,9 @@ final class ShowdownController
         }
         $isOwner = $this->isOwner($showdown);
         $voter = $this->sessionVoter($showdown);
+        if ($showdown['kind'] !== ShowdownStore::KIND && ($isOwner || $voter !== null)) {
+            return Response::redirect(self::roomPath($showdown));
+        }
 
         $id = (int) $showdown['showdown_id'];
         $closed = $showdown['status'] === 'closed';
@@ -203,7 +198,7 @@ final class ShowdownController
         ], [
             'title' => 'Final Showdown',
             'styles' => self::STYLES,
-            'scripts' => ['tierlist/lightbox.js', 'tierlist/showdown.js'],
+            'scripts' => ['tierlist/lightbox.js', 'tierlist/room.js', 'tierlist/showdown.js'],
             'layout' => 'wide',
         ]);
     }
@@ -240,44 +235,15 @@ final class ShowdownController
         ]);
     }
 
-    /** One of the showdown's items, for the host and for voters (who don't own the files). */
-    public function file(array $params): Response
-    {
-        $showdown = $this->showdownOr404($params['code']);
-        if ($this->sessionVoter($showdown) === null && !$this->isOwner($showdown)) {
-            throw new HttpException(404, 'File not found');
-        }
-
-        $name = basename($params['name']);
-        if (!in_array($name, $this->showdowns->itemNames((int) $showdown['showdown_id']), true)) {
-            throw new HttpException(404, 'File not found');
-        }
-
-        return Controller::mediaResponse((int) $showdown['user_id'], $name);
-    }
-
     // ---------------------------------------------------------------------
     // Helpers
     // ---------------------------------------------------------------------
 
     private function showdownOr404(string $code): array
     {
-        return $this->showdowns->byCode(strtoupper($code)) ?? throw new HttpException(404, 'Showdown not found');
-    }
+        $showdown = $this->showdowns->byCode(strtoupper($code));
 
-    /** The signed-in voter for this showdown in this browser session, if any. */
-    private function sessionVoter(array $showdown): ?array
-    {
-        $voterId = $_SESSION['showdown_voters'][$showdown['showdown_id']] ?? null;
-
-        return is_int($voterId) ? $this->showdowns->voter((int) $showdown['showdown_id'], $voterId) : null;
-    }
-
-    private function isOwner(array $showdown): bool
-    {
-        $user = $this->currentUser();
-
-        return $user !== null && $user['id'] === (int) $showdown['user_id'];
+        return $showdown !== null && $showdown['kind'] === ShowdownStore::KIND ? $showdown : throw new HttpException(404, 'Showdown not found');
     }
 
     /** @return array{top: list<array>, others: list<array>} */
@@ -286,17 +252,5 @@ final class ShowdownController
         $results = $this->showdowns->results($showdownId);
 
         return ['top' => array_slice($results, 0, 3), 'others' => array_slice($results, 3)];
-    }
-
-    /** @return array{id: int, username: string}|null */
-    private function currentUser(): ?array
-    {
-        return Auth::user();
-    }
-
-    /** @return array{id: int, username: string} */
-    private function requireUser(): array
-    {
-        return $this->currentUser() ?? throw new HttpException(401, 'Not signed in');
     }
 }

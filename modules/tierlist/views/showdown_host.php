@@ -11,11 +11,9 @@ declare(strict_types=1);
 $listId = (int) $list['list_id'];
 ?>
 <div class="showdown" id="showdown" data-mode="host"
-     data-code="<?= e($code) ?>"
      data-voting="<?= $voting ? '1' : '0' ?>"
      data-api-base="<?= e(url('/tierlist/api/lists/' . $listId)) ?>"
-     data-status-url="<?= e(url('/tierlist/api/showdown/' . $code . '/status')) ?>"
-     data-join-path="<?= e(url('/tierlist/join')) ?>">
+     data-status-url="<?= e(url('/tierlist/api/showdown/' . $code . '/status')) ?>">
     <p class="eyebrow">Tier List Maker</p>
     <div class="tierlist-toolbar">
         <div>
@@ -36,18 +34,13 @@ $listId = (int) $list['list_id'];
         </div>
     </div>
 
-    <div class="showdown-code card">
-        <p class="eyebrow">Room code</p>
-        <p class="showdown-code-value" id="roomCode"><?= e($code) ?></p>
-        <div class="showdown-qr" id="joinQr" role="img" aria-label="QR code for the join link"></div>
-        <p class="muted">Scan the QR code, share this link, or send people to the join page to enter the code:</p>
-        <p><a id="joinLink" href="<?= e(url('/tierlist/join?code=' . $code)) ?>"><?= e(url('/tierlist/join?code=' . $code)) ?></a></p>
-        <?php if ($voting): ?>
-            <p class="muted"><strong>Lobby locked.</strong> The showdown ends on its own once everyone who joined has submitted a ranking.</p>
-        <?php else: ?>
-            <p class="muted"><strong>Lobby open.</strong> Press <em>Start voting</em> once everyone is in. After that, nobody else can join.</p>
-        <?php endif; ?>
-    </div>
+    <?= \Core\View::render('tierlist', '_room_code', [
+        'code' => $code,
+        'state' => $voting ? 'Lobby locked.' : 'Lobby open.',
+        'note' => $voting
+            ? 'The showdown ends on its own once everyone who joined has submitted a ranking.'
+            : 'Press Start voting once everyone is in. After that, nobody else can join.',
+    ]) ?>
 
     <p class="alert alert-error" id="hostError" hidden></p>
 

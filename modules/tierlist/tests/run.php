@@ -14,6 +14,7 @@ use Modules\Tierlist\AuditLog;
 use Modules\Tierlist\ShowdownStore;
 use Modules\Tierlist\Store;
 use Modules\Tierlist\Thumbnail;
+use Modules\Tierlist\TierVoteStore;
 
 $passed = 0;
 $failed = 0;
@@ -166,6 +167,96 @@ check('attempts age out after an hour', $showdowns->reserveJoin('203.0.113.9', $
 check('only a hash of the IP is stored', !str_contains(json_encode($pdo->query('SELECT client FROM showdown_join_attempts')->fetchAll()), '203.0.113.9'));
 $src = (string) file_get_contents(dirname(__DIR__) . '/ShowdownController.php');
 check('non-members get the same 404 as an unknown code', !str_contains($src, 'HttpException(403'));
+
+echo "Group vote\n";
+/** The status an HttpException carries, or null when nothing is thrown. */
+function statusOf(callable $fn): ?int
+{
+    try {
+        $fn();
+        return null;
+    } catch (Core\HttpException $e) {
+        return $e->status;
+    }
+}
+
+check('most votes wins', TierVoteStore::winner(['S' => 1, 'B' => 3, 'D' => 2]) === 'B');
+check('a tie goes to the tied tier nearest the average', TierVoteStore::winner(['S' => 2, 'C' => 2, 'D' => 1]) === 'C');
+check('an even split goes to the higher tier', TierVoteStore::winner(['S' => 1, 'D' => 1]) === 'S' && TierVoteStore::winner(['A' => 2, 'B' => 2]) === 'A');
+
+$votes = new TierVoteStore($pdo);
+$voteList = $store->createList(77, 'newbie', 'vote list');
+check('an empty list cannot open a vote', statusOf(fn () => $votes->start($voteList, false)) === 400);
+foreach (['v1.jpg', 'v2.jpg', 'v3.jpg', 'ranked.jpg'] as $f) {
+    $store->addFile($voteList, $f);
+}
+$store->saveTiers($voteList, ['D' => ['ranked.jpg']]);
+$room = $votes->start($voteList, true);
+$roomId = (int) $room['showdown_id'];
+check('a vote on unranked items leaves the ranked ones out', $showdowns->itemNames($roomId) === ['v1.jpg', 'v2.jpg', 'v3.jpg']);
+check('starting again returns the open room', $votes->start($voteList, false)['room_code'] === $room['room_code']);
+check('the list is locked while the vote is open', statusOf(fn () => $store->saveTiers($voteList, ['S' => ['v1.jpg']])) === 409
+    && $store->openRoom($voteList)['path'] === "/tierlist/lists/$voteList/vote");
+check('a Final Showdown cannot start over an open vote', statusOf(fn () => $showdowns->start($voteList)) === 409);
+check('an open vote is not a Final Showdown', $showdowns->openForList($voteList) === null);
+check('a vote with no votes cannot finish, and stays open', !$votes->finish($roomId) && $store->openRoom($voteList) !== null);
+
+$ann = $votes->addVoter($roomId, 'Ann');
+$votes->vote($roomId, $ann, 'v1.jpg', 'S');
+$bob = $votes->addVoter($roomId, 'Bob');
+check('people can join after voting has begun', $bob > $ann);
+$votes->vote($roomId, $bob, 'v1.jpg', 'S');
+$votes->vote($roomId, $ann, 'v2.jpg', 'A');
+$votes->vote($roomId, $ann, 'v2.jpg', 'C');
+$votes->vote($roomId, $bob, 'v2.jpg', null);
+$votes->vote($roomId, $bob, 'v3.jpg', null);
+check('voting again replaces the vote, and a skip is kept as an answer',
+    $votes->votesBy($ann) == ['v1.jpg' => 'S', 'v2.jpg' => 'C'] && $votes->votesBy($bob) == ['v1.jpg' => 'S', 'v2.jpg' => null, 'v3.jpg' => null]);
+check('progress counts answers per voter and items with a vote', $votes->progress($roomId)
+    === ['total' => 3, 'voted' => 2, 'voters' => [['name' => 'Ann', 'answered' => 2], ['name' => 'Bob', 'answered' => 3]]]);
+check('an unknown tier is refused', statusOf(fn () => $votes->vote($roomId, $ann, 'v1.jpg', 'Z')) === 400);
+check('an item outside the room is refused', statusOf(fn () => $votes->vote($roomId, $ann, 'ranked.jpg', 'S')) === 409);
+
+$otherList = $store->createList(77, 'newbie', 'other vote');
+$store->addFile($otherList, 'v1.jpg');
+$otherRoom = (int) $votes->start($otherList, true)['showdown_id'];
+check('a voter from another room is refused', statusOf(fn () => $votes->vote($otherRoom, $ann, 'v1.jpg', 'D')) === 409);
+
+check('finishing moves items to the winning tiers; skipped-only and already ranked ones stay put',
+    $votes->finish($roomId) && $store->tierData($voteList) === ['S' => ['v1.jpg'], 'A' => [], 'B' => [], 'C' => ['v2.jpg'], 'D' => ['ranked.jpg'], 'L' => ['v3.jpg']]);
+check('the list is unlocked afterwards', $store->openRoom($voteList) === null);
+check('no votes or joins after the end', statusOf(fn () => $votes->vote($roomId, $ann, 'v1.jpg', 'D')) === 409
+    && statusOf(fn () => $votes->addVoter($roomId, 'Late')) === 409 && !$votes->finish($roomId));
+$results = $votes->results($roomId);
+check('results show the votes on each item', $results['S'] === [['file_name' => 'v1.jpg', 'votes' => ['S' => 2]]]
+    && $results['C'] === [['file_name' => 'v2.jpg', 'votes' => ['C' => 1]]] && $results[''] === [['file_name' => 'v3.jpg', 'votes' => []]]);
+check('a finished vote is not shown as Final Showdown results', $showdowns->latestResultsForList($voteList) === null
+    && $votes->latestCodeForList($voteList) === $room['room_code']);
+
+$store->saveTiers($voteList, ['S' => ['v1.jpg', 'v2.jpg']]);
+$final = (int) $showdowns->start($voteList)['showdown_id'];
+check('a vote cannot start over an open Final Showdown', statusOf(fn () => $votes->start($voteList, false)) === 409);
+$cat = $showdowns->addVoter($final, 'Cat');
+check('Final Showdown rooms refuse tier votes and group vote joins', statusOf(fn () => $votes->vote($final, $cat, 'v1.jpg', 'S')) === 409
+    && statusOf(fn () => $votes->addVoter($final, 'Dan')) === 409);
+$showdowns->startVoting($final);
+check('a Final Showdown still works, and keeps the group vote results',
+    $showdowns->submit($final, $cat, ['v2.jpg', 'v1.jpg']) && $showdowns->latestResultsForList($voteList)['top'][0]['file_name'] === 'v2.jpg'
+    && $votes->latestCodeForList($voteList) === $room['room_code']);
+
+$again = $votes->start($voteList, false);
+check('a vote on everything includes ranked items', count($showdowns->itemNames((int) $again['showdown_id'])) === 4);
+$votes->vote((int) $again['showdown_id'], $votes->addVoter((int) $again['showdown_id'], 'Ann'), 'v3.jpg', 'B');
+$votes->finish((int) $again['showdown_id']);
+check('only the latest vote is kept per list, with its votes', $showdowns->byCode($room['room_code']) === null
+    && $votes->latestCodeForList($voteList) === $again['room_code'] && $votes->votesBy($ann) === []);
+
+for ($i = 0; $i < TierVoteStore::MAX_VOTERS; $i++) {
+    $votes->addVoter($otherRoom, "Voter $i");
+}
+check('a room holds a limited number of people', statusOf(fn () => $votes->addVoter($otherRoom, 'One more')) === 409);
+$showdowns->cancel($otherRoom);
+check('cancelling removes the room and leaves the tiers alone', $store->openRoom($otherList) === null && $store->tierData($otherList)['L'] === ['v1.jpg']);
 
 echo "\n$passed passed, $failed failed\n";
 exit($failed === 0 ? 0 : 1);

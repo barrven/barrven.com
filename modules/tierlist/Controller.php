@@ -39,7 +39,7 @@ final class Controller
     {
         $user = $this->currentUser();
         if ($user === null) {
-            return Response::redirect(Auth::loginUrl('/tierlist'));
+            return View::page('tierlist', 'welcome', [], ['title' => 'Tier List Maker', 'styles' => self::STYLES]);
         }
 
         return View::page('tierlist', 'dashboard', [
@@ -62,15 +62,17 @@ final class Controller
 
         $list = $this->store->ownedList((int) $params['id'], $user['id']);
 
-        // The list is locked while a Final Showdown runs; send editors to its room
-        if ($this->store->openShowdownCode((int) $list['list_id']) !== null) {
-            return Response::redirect('/tierlist/lists/' . (int) $list['list_id'] . '/showdown');
+        // The list is locked while a Final Showdown or group vote runs; send editors to its room
+        $room = $this->store->openRoom((int) $list['list_id']);
+        if ($room !== null) {
+            return Response::redirect($room['path']);
         }
 
         return View::page('tierlist', 'editor', [
             'user' => $user,
             'list' => $list,
             'results' => (new ShowdownStore())->latestResultsForList((int) $list['list_id']),
+            'voteCode' => (new TierVoteStore())->latestCodeForList((int) $list['list_id']),
         ], [
             'title' => $list['list_name'],
             'styles' => self::STYLES,
@@ -165,11 +167,10 @@ final class Controller
             return Response::json(['unchanged' => true]);
         }
 
-        $showdown = $this->store->openShowdownCode((int) $list['list_id']) !== null
-            ? url('/tierlist/lists/' . (int) $list['list_id'] . '/showdown') : null;
+        $room = $this->store->openRoom((int) $list['list_id']);
 
         return Response::json($this->store->tierData((int) $list['list_id'])
-            + ['list_name' => $list['list_name'], 'rev' => $rev, 'showdown_url' => $showdown,
+            + ['list_name' => $list['list_name'], 'rev' => $rev, 'room_url' => $room === null ? null : url($room['path']),
                 'names' => (object) $this->store->originalNames((int) $list['list_id'])]);
     }
 
@@ -247,12 +248,16 @@ final class Controller
         if ($user === null || !$this->store->userOwnsFile($user['id'], $name)) {
             throw new HttpException(404, 'File not found');
         }
-        $path = Thumbnail::make($user['id'], $name);
-        if ($path === null) {
-            throw new HttpException(404, 'No thumbnail');
-        }
 
-        return Response::file($path, Thumbnail::mime($path), [
+        return self::thumbResponse($user['id'], $name) ?? throw new HttpException(404, 'No thumbnail');
+    }
+
+    /** The thumbnail of an upload in a user's folder (already authorised by the caller), or null when none can be made. */
+    public static function thumbResponse(int $ownerId, string $name): ?Response
+    {
+        $path = Thumbnail::make($ownerId, $name);
+
+        return $path === null ? null : Response::file($path, Thumbnail::mime($path), [
             'Cache-Control' => 'private, max-age=604800',
             'Content-Disposition' => 'inline',
             'Content-Security-Policy' => "default-src 'none'; sandbox",
