@@ -157,7 +157,7 @@ final class ShowdownController extends RoomController
 
         $this->showdowns->refundJoin($attempt);
         $_SESSION['showdown_voters'][$showdown['showdown_id']] = $showdown['kind'] === TierVoteStore::KIND
-            ? (new TierVoteStore())->addVoter((int) $showdown['showdown_id'], $name)
+            ? (new TierVoteStore())->addVoter((int) $showdown['showdown_id'], $name, time())
             : $this->showdowns->addVoter((int) $showdown['showdown_id'], $name);
 
         return Response::redirect(self::roomPath($showdown));

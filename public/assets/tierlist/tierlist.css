@@ -517,28 +517,40 @@ body.lightbox-open { overflow: hidden; }
 .vote-scope label:has(:disabled) { opacity: 0.5; cursor: not-allowed; }
 .vote-scope input { accent-color: var(--accent); }
 
-.vote-room progress, .vote-voters progress {
+.vote-progress progress {
     appearance: none; -webkit-appearance: none; display: block; width: 100%; height: 8px;
     border: 0; border-radius: var(--radius-pill); overflow: hidden; background: var(--border);
 }
-.vote-room progress::-webkit-progress-bar, .vote-voters progress::-webkit-progress-bar { background: var(--border); }
-.vote-room progress::-webkit-progress-value, .vote-voters progress::-webkit-progress-value { background: var(--accent); border-radius: var(--radius-pill); transition: width 0.25s ease; }
-.vote-room progress::-moz-progress-bar, .vote-voters progress::-moz-progress-bar { background: var(--accent); border-radius: var(--radius-pill); }
+.vote-progress progress::-webkit-progress-bar { background: var(--border); }
+.vote-progress progress::-webkit-progress-value { background: var(--accent); border-radius: var(--radius-pill); transition: width 0.25s ease; }
+.vote-progress progress::-moz-progress-bar { background: var(--accent); border-radius: var(--radius-pill); }
 
-/* Host */
+/* Host: the room code leads until voting starts, then the item does */
+.vote-host-grid { display: grid; gap: 20px; grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr); grid-template-areas: "code voters"; align-items: start; }
+.vote-host-grid.is-live { grid-template-areas: "stage voters" "stage code"; grid-template-rows: auto 1fr; }
+.vote-host-stage { grid-area: stage; min-width: 0; }
+.vote-host-voters { grid-area: voters; }
+.vote-host-grid .showdown-code { grid-area: code; min-width: 0; overflow-wrap: anywhere; }
+.is-live .showdown-code .showdown-code-value { font-size: 2.2rem; letter-spacing: 0.15em; padding-left: 0.15em; }
+.is-live .showdown-qr { width: 140px; }
+@media (max-width: 820px) {
+    .vote-host-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "code" "voters"; }
+    .vote-host-grid.is-live { grid-template-areas: "stage" "voters" "code"; grid-template-rows: none; }
+}
+.vote-host-stage .vote-progress, .vote-stage .vote-progress { margin-bottom: 14px; }
+.card .vote-question { margin: 12px 0; color: var(--text); font-size: 1rem; }
+.card .vote-waiting { color: var(--text); font-size: 1.05rem; font-weight: 600; }
+.vote-host-voters .vote-waiting:not(:empty) { margin-bottom: 14px; }
+.vote-voters .is-away { opacity: 0.6; }
 .vote-voters { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
 .vote-voters li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; }
 .vote-voter-name { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
 .vote-voters .is-done { color: var(--success); }
-.vote-voters progress { height: 6px; }
-.card .vote-coverage { margin-bottom: 12px; }
 
 /* Voter: sized so the item and the tier buttons fit one phone screen together */
 .vote-room { max-width: 760px; margin: 0 auto; display: grid; gap: 14px; }
 .vote-room > * { min-width: 0; }
-.vote-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.vote-head-text { min-width: 0; }
-.vote-head .btn { flex: none; }
+.vote-head > * { min-width: 0; }
 .vote-head p { margin: 0; font-size: 0.9rem; }
 .vote-title { margin: 0; font-size: 1.4rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vote-progress { display: flex; align-items: center; gap: 12px; }
@@ -562,10 +574,13 @@ body.lightbox-open { overflow: hidden; }
 .vote-tiers .tier-btn:active { transform: scale(0.95); }
 .vote-tiers .tier-btn[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--text); }
 .vote-tiers .tier-btn:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
-.vote-nav { display: flex; justify-content: space-between; margin-top: 14px; }
-.vote-done h2:focus { outline: none; }
+.vote-tiers .vote-skip { grid-column: 1 / -1; justify-self: center; margin-top: 4px; }
+.vote-tiers .vote-skip[aria-pressed="true"] { border-color: var(--text); }
+.vote-tiers .tier-btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+.vote-tally { display: flex; justify-content: center; gap: 6px; margin-bottom: 12px; }
+.vote-tally .vote-chip { padding: 3px 12px; font-size: 1rem; }
+.vote-nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin: 16px 0; }
 
-.vote-strip-title { margin: 0 0 8px; font-size: 0.95rem; color: var(--text-dim); }
 .vote-strip { position: relative; display: flex; gap: 8px; overflow-x: auto; padding: 4px 4px 10px; }
 .vote-cell {
     position: relative; flex: none; width: 64px; height: 64px; padding: 0; overflow: hidden;

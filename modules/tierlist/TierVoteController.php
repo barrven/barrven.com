@@ -12,9 +12,10 @@ use Modules\Account\Auth;
 
 /**
  * Group vote: the list owner opens a room over the list's items; anyone with
- * the room code (no sign-in needed) joins at any time and votes on the tier of
- * each one at their own pace. When the owner finishes the vote, the items move
- * to the tiers the group chose. Joining is ShowdownController::join() for both
+ * the room code (no sign-in needed) joins, and everyone votes on the tier of
+ * the same item at the same time. The owner can go back and reopen one, and can
+ * vote too, from the host page. When the owner finishes the vote, the items
+ * move to the tiers the group chose. Joining is ShowdownController::join() for both
  * kinds of room; see TierVoteStore for how a tier is picked.
  */
 final class TierVoteController extends RoomController
@@ -77,6 +78,26 @@ final class TierVoteController extends RoomController
         return Response::json(['success' => true, 'url' => url('/tierlist/vote/' . $open['room_code'])]);
     }
 
+    /** Host controls: {action: start|goto|lock|reopen, position}. Answers with the room's state. */
+    public function control(array $params): Response
+    {
+        $open = $this->ownedOpenRoom($params);
+        $id = (int) $open['showdown_id'];
+        $body = Request::json();
+        $position = is_int($body['position'] ?? null) ? $body['position'] : 0;
+
+        match ($body['action'] ?? null) {
+            'start' => (int) $open['voting_started'] === 1 || $this->showdowns->startVoting($id)
+                || throw new HttpException(400, 'Wait for at least one person to join before starting.'),
+            'goto' => $this->votes->goTo($id, $position),
+            'lock' => $this->votes->lock($id, $position),
+            'reopen' => $this->votes->reopen($id, $position),
+            default => throw new HttpException(400, 'Unknown action'),
+        };
+
+        return $this->stateResponse($open);
+    }
+
     public function cancel(array $params): Response
     {
         $this->showdowns->cancel((int) $this->ownedOpenRoom($params)['showdown_id']);
@@ -109,7 +130,7 @@ final class TierVoteController extends RoomController
             return View::page('tierlist', 'vote_results', [
                 'room' => $room,
                 'tiers' => $this->votes->results($id),
-                'voterCount' => count(array_filter($this->votes->progress($id)['voters'], static fn (array $v): bool => $v['answered'] > 0)),
+                'voterCount' => $this->votes->voterCount($id),
                 'listUrl' => $isOwner ? url($listPath) : null,
             ], [
                 'title' => 'Group vote results',
@@ -119,22 +140,11 @@ final class TierVoteController extends RoomController
             ]);
         }
 
-        if ($voter === null) {
-            return Response::redirect($listPath . '/vote');   // the owner who isn't voting watches from the host page
+        if ($isOwner) {
+            return Response::redirect($listPath . '/vote');   // the owner runs the room, and votes, from the host page
         }
 
-        $mine = $this->votes->votesBy($voter['voter_id']);
-
-        return View::page('tierlist', 'vote_room', [
-            'room' => $room,
-            'voter' => $voter,
-            'items' => array_map(static fn (string $name): array => [
-                'name' => $name,
-                'answered' => array_key_exists($name, $mine),
-                'tier' => $mine[$name] ?? null,
-            ], $this->showdowns->itemNames($id)),
-            'hostUrl' => $isOwner ? url($listPath . '/vote') : null,
-        ], [
+        return View::page('tierlist', 'vote_room', ['room' => $room, 'voter' => $voter, 'items' => $this->showdowns->itemNames($id)], [
             'title' => 'Group vote',
             'styles' => self::STYLES,
             'scripts' => ['tierlist/lightbox.js', 'tierlist/room.js', 'tierlist/vote.js'],
@@ -142,7 +152,7 @@ final class TierVoteController extends RoomController
         ]);
     }
 
-    /** One vote: {file, tier}, where a null tier skips the item. Voting again on an item changes it. */
+    /** One vote on the item the room is on: {file, tier}, where a null tier skips it. Answers with the room's state. */
     public function vote(array $params): Response
     {
         $room = $this->roomOr404($params['code']);
@@ -156,10 +166,10 @@ final class TierVoteController extends RoomController
         }
         $this->votes->vote((int) $room['showdown_id'], $voter['voter_id'], basename($file), $tier);
 
-        return Response::json(['success' => true]);
+        return $this->stateResponse($room);
     }
 
-    /** Live state for the host page and the voters (polled). */
+    /** Live state for the host page and the voters (polled). Polling is also what keeps a voter in the room. */
     public function status(array $params): Response
     {
         $room = $this->roomOr404($params['code']);
@@ -167,12 +177,25 @@ final class TierVoteController extends RoomController
             throw new HttpException(404, 'Room not found');   // same answer as a code that doesn't exist
         }
 
-        return Response::json(['status' => $room['status']] + $this->votes->progress((int) $room['showdown_id']));
+        return $this->stateResponse($room);
     }
 
     // ---------------------------------------------------------------------
     // Helpers
     // ---------------------------------------------------------------------
+
+    private function stateResponse(array $room): Response
+    {
+        $id = (int) $room['showdown_id'];
+        $voterId = $this->sessionVoter($room)['voter_id'] ?? null;
+        $now = time();
+        if ($voterId !== null) {
+            $this->votes->seen($voterId, $now);
+        }
+        $this->votes->settle($id, $now);
+
+        return Response::json($this->votes->state($id, $voterId, $now));
+    }
 
     private function roomOr404(string $code): array
     {
