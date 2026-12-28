@@ -269,8 +269,8 @@ with switchable colour themes and site accounts shared by the tier list and quiz
 - Cookies take `'secure' => Request::secureCookies()` (always true in production on an
   https `APP_URL`), never `Request::isHttps()` alone.
 - Tier list rooms are Final Showdowns or group votes (`showdowns.kind`, `'final'` or `'tiers'`): both share codes, voters, the join form and throttle, the list lock and one open room per list (`RoomController`, `ShowdownStore`), so any query on `showdowns` that is about one kind must filter on `kind`. Group votes (`TierVoteController`, `TierVoteStore`, `tier_votes`, `public/assets/tierlist/vote.js`) run live: the owner starts, everyone votes on the same item (`showdowns.current_position`), and once everyone present has answered, `settle()` (run on every vote and poll) locks it and moves on; only the owner can go back, reopen (which clears that item's votes) or lock early (`POST .../vote/control`). Present means the page polled within `PRESENT_SECONDS` (`showdown_voters.last_seen`), so keep that well above `POLL_MS` in `vote.js`. Votes on an item are never sent to anyone, the owner included, until it is locked. Finishing moves each item to its most-voted tier. Tests: `php modules/tierlist/tests/run.php`.
-- Room codes are 6 characters so people can type them; `POST /tierlist/join`
-  is throttled per IP (`ShowdownStore::reserveJoin`), and every other room route answers a
+- Room codes are 4 digits so people can type them. That is easy to guess, so `POST /tierlist/join`
+  is throttled per IP, or per /64 for IPv6 (`ShowdownStore::reserveJoin`), and every other room route answers a
   non-member exactly as it answers an unknown code. Keep it that way if you add routes.
 - Handlers throw `HttpException($status, $safeMessage)` for expected errors.
   Anything else is logged and shown as a generic error, with details only when

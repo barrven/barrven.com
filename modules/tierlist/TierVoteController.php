@@ -112,12 +112,12 @@ final class TierVoteController extends RoomController
     public function room(array $params): Response
     {
         // Outsiders go to the join form whether or not the code exists (see ShowdownController::room)
-        $code = strtoupper($params['code']);
+        $code = $params['code'];
         $room = $this->showdowns->byCode($code);
         $voter = $room === null ? null : $this->sessionVoter($room);
         $isOwner = $room !== null && $this->isOwner($room);
         if ($room === null || ($voter === null && !$isOwner)) {
-            return Response::redirect('/tierlist/join?code=' . rawurlencode($code));
+            return Response::redirect('/tierlist/join?code=' . $code);
         }
         if ($room['kind'] !== TierVoteStore::KIND) {
             return Response::redirect(self::roomPath($room));
@@ -199,7 +199,7 @@ final class TierVoteController extends RoomController
 
     private function roomOr404(string $code): array
     {
-        $room = $this->showdowns->byCode(strtoupper($code));
+        $room = $this->showdowns->byCode($code);
 
         return $room !== null && $room['kind'] === TierVoteStore::KIND ? $room : throw new HttpException(404, 'Room not found');
     }

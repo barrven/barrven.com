@@ -376,7 +376,7 @@ a.list-name:hover { text-decoration: underline; }
     animation: silver-shimmer 4s ease-in-out infinite;
     user-select: all;
 }
-.showdown-code-input { text-transform: uppercase; letter-spacing: 0.2em; font-weight: 700; }
+.showdown-code-input { letter-spacing: 0.2em; font-weight: 700; }
 
 .showdown-columns { display: grid; gap: 20px; grid-template-columns: minmax(220px, 1fr) 2fr; align-items: start; }
 @media (max-width: 720px) { .showdown-columns { grid-template-columns: 1fr; } }

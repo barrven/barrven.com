@@ -165,6 +165,11 @@ $showdowns->refundJoin((int) $ids[0]);
 check('a join that worked is refunded', $showdowns->reserveJoin('203.0.113.9', $t + 101) !== null);
 check('attempts age out after an hour', $showdowns->reserveJoin('203.0.113.9', $t + ShowdownStore::JOIN_WINDOW + 50) !== null);
 check('only a hash of the IP is stored', !str_contains(json_encode($pdo->query('SELECT client FROM showdown_join_attempts')->fetchAll()), '203.0.113.9'));
+for ($i = 0; $i < ShowdownStore::JOIN_ATTEMPTS_PER_HOUR; $i++) {
+    $showdowns->reserveJoin("2001:db8:1:2::$i", $t);
+}
+check('an IPv6 block counts as one client', $showdowns->reserveJoin('2001:db8:1:2:ffff::1', $t) === null
+    && $showdowns->reserveJoin('2001:db8:1:3::1', $t) !== null);
 $src = (string) file_get_contents(dirname(__DIR__) . '/ShowdownController.php');
 check('non-members get the same 404 as an unknown code', !str_contains($src, 'HttpException(403'));
 
@@ -193,6 +198,7 @@ foreach (['v1.jpg', 'v2.jpg', 'v3.jpg', 'ranked.jpg'] as $f) {
 $store->saveTiers($voteList, ['D' => ['ranked.jpg']]);
 $room = $votes->start($voteList, true);
 $roomId = (int) $room['showdown_id'];
+check('room codes are four digits', preg_match('/^\d{4}$/D', $room['room_code']) === 1);
 check('a vote on unranked items leaves the ranked ones out', $showdowns->itemNames($roomId) === ['v1.jpg', 'v2.jpg', 'v3.jpg']);
 check('starting again returns the open room', $votes->start($voteList, false)['room_code'] === $room['room_code']);
 check('the list is locked while the vote is open', statusOf(fn () => $store->saveTiers($voteList, ['S' => ['v1.jpg']])) === 409
@@ -304,6 +310,17 @@ for ($i = 0; $i < TierVoteStore::MAX_VOTERS - 1; $i++) {
 check('a room holds a limited number of people', statusOf(fn () => $votes->addVoter($otherRoom, 'One more', $now)) === 409);
 $showdowns->cancel($otherRoom);
 check('cancelling removes the room and leaves the tiers alone', $store->openRoom($otherList) === null && $store->tierData($otherList)['L'] === ['v1.jpg']);
+
+echo "Room code migration\n";
+$old = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+$old->exec('CREATE TABLE showdowns (showdown_id INTEGER PRIMARY KEY, room_code CHAR(6) NOT NULL UNIQUE)');
+$insert = $old->prepare('INSERT INTO showdowns VALUES (?, ?)');
+for ($i = 1; $i <= 3000; $i++) {
+    $insert->execute([$i, 'A' . str_pad((string) $i, 5, '0', STR_PAD_LEFT)]);
+}
+$old->exec((string) file_get_contents(MODULES_ROOT . '/tierlist/migrations/010_short_room_codes.sql'));
+$codes = $old->query('SELECT room_code FROM showdowns')->fetchAll(PDO::FETCH_COLUMN);
+check('existing rooms get distinct four-digit codes', count(array_unique($codes)) === 3000 && preg_grep('/^\d{4}$/D', $codes, PREG_GREP_INVERT) === []);
 
 echo "\n$passed passed, $failed failed\n";
 exit($failed === 0 ? 0 : 1);
