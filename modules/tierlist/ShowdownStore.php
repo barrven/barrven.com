@@ -16,13 +16,13 @@ use PDO;
  */
 final class ShowdownStore
 {
-    private const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // no 0/O/1/I
+    private const CODES = 10000;   // four digits, 0000 to 9999
     public const MIN_ITEMS = 2;
 
     /** showdowns.kind: a Final Showdown, as opposed to a group vote (TierVoteStore::KIND), which uses the same rooms. */
     public const KIND = 'final';
 
-    /** Failed joins allowed per client in any rolling hour. 32^6 codes make guessing hopeless at this rate. */
+    /** Failed joins allowed per client in any rolling hour. This, not the short code, is what makes guessing impractical. */
     public const JOIN_ATTEMPTS_PER_HOUR = 20;
     public const JOIN_WINDOW = 3600;
 
@@ -42,7 +42,7 @@ final class ShowdownStore
      */
     public function reserveJoin(string $client, int $now): ?int
     {
-        $id = hash('sha256', $client);
+        $id = self::client($client);
 
         $this->db->exec('BEGIN IMMEDIATE');
         try {
@@ -397,16 +397,24 @@ final class ShowdownStore
         return $results === [] ? null : ['top' => array_slice($results, 0, 3), 'others' => array_slice($results, 3)];
     }
 
+    /** A random four-digit code no other room has, finished ones included: their results stay at that address. */
     private function newCode(): string
     {
-        $max = strlen(self::CODE_ALPHABET) - 1;
-        do {
-            $code = '';
-            for ($i = 0; $i < 6; $i++) {
-                $code .= self::CODE_ALPHABET[random_int(0, $max)];
+        for ($try = 0; $try < 200; $try++) {
+            $code = sprintf('%04d', random_int(0, self::CODES - 1));
+            if ($this->byCode($code) === null) {
+                return $code;
             }
-        } while ($this->byCode($code) !== null);
+        }
 
-        return $code;
+        throw new HttpException(503, 'No room codes are free right now. Try again later.');
+    }
+
+    /** Who a join attempt counts against: the IP address, or its /64 for IPv6, where one person has the whole block. */
+    private static function client(string $ip): string
+    {
+        $packed = filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false ? inet_pton($ip) : false;
+
+        return hash('sha256', $packed === false ? $ip : bin2hex(substr($packed, 0, 8)));
     }
 }

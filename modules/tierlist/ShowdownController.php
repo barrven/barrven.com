@@ -110,7 +110,7 @@ final class ShowdownController extends RoomController
     {
         return View::page('tierlist', 'showdown_join', [
             'error' => $error,
-            'code' => $code !== '' ? $code : strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', (string) ($_GET['code'] ?? '')), 0, 6)),
+            'code' => $code !== '' ? $code : substr(preg_replace('/\D/', '', (string) ($_GET['code'] ?? '')), 0, 4),
             'name' => $name !== '' ? $name : (string) preg_replace('/^(.{0,30}).*$/us', '$1', $this->currentUser()['username'] ?? ''),
         ], [
             'title' => 'Join a room',
@@ -120,7 +120,7 @@ final class ShowdownController extends RoomController
 
     public function join(): Response
     {
-        $code = strtoupper(trim(Request::post('code')));
+        $code = trim(Request::post('code'));
         $name = trim(Request::post('name'));
 
         // The room code is the only key to a showdown (and to the list owner's files in it), so
@@ -133,7 +133,7 @@ final class ShowdownController extends RoomController
         }
 
         $error = null;
-        $showdown = preg_match('/^[A-Z0-9]{6}$/', $code) ? $this->showdowns->byCode($code) : null;
+        $showdown = preg_match('/^\d{4}$/D', $code) ? $this->showdowns->byCode($code) : null;
 
         // Someone already in (this browser) just goes back to their room, even after the lobby locks
         if ($showdown !== null && $showdown['status'] === 'open' && $this->sessionVoter($showdown) !== null) {
@@ -167,9 +167,9 @@ final class ShowdownController extends RoomController
     {
         // Outsiders go to the join form whether or not the code exists, so this page can't be
         // used to test codes; the join form is throttled.
-        $showdown = $this->showdowns->byCode(strtoupper($params['code']));
+        $showdown = $this->showdowns->byCode($params['code']);
         if ($showdown === null) {
-            return Response::redirect('/tierlist/join?code=' . rawurlencode(strtoupper($params['code'])));
+            return Response::redirect('/tierlist/join?code=' . $params['code']);
         }
         $isOwner = $this->isOwner($showdown);
         $voter = $this->sessionVoter($showdown);
@@ -241,7 +241,7 @@ final class ShowdownController extends RoomController
 
     private function showdownOr404(string $code): array
     {
-        $showdown = $this->showdowns->byCode(strtoupper($code));
+        $showdown = $this->showdowns->byCode($code);
 
         return $showdown !== null && $showdown['kind'] === ShowdownStore::KIND ? $showdown : throw new HttpException(404, 'Showdown not found');
     }

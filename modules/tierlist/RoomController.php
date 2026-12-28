@@ -52,7 +52,7 @@ abstract class RoomController
     /** @return array{0: int, 1: string} owner id and file name, once the visitor is known to be in the room */
     private function roomFile(array $params): array
     {
-        $room = $this->showdowns->byCode(strtoupper($params['code']));
+        $room = $this->showdowns->byCode($params['code']);
         $name = basename($params['name']);
         if ($room === null || ($this->sessionVoter($room) === null && !$this->isOwner($room))
             || !in_array($name, $this->showdowns->itemNames((int) $room['showdown_id']), true)) {

@@ -21,7 +21,7 @@ declare(strict_types=1);
         <div class="field">
             <label for="code">Room code</label>
             <input class="input showdown-code-input" type="text" id="code" name="code" value="<?= e($code) ?>"
-                   minlength="6" maxlength="6" pattern="[A-Za-z0-9]{6}" autocomplete="off" autocapitalize="characters"
+                   inputmode="numeric" minlength="4" maxlength="4" pattern="[0-9]{4}" autocomplete="off"
                    required <?= $code === '' ? 'autofocus' : '' ?>>
         </div>
         <div class="field">
