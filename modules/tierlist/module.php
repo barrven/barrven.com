@@ -50,6 +50,7 @@ return [
         ['GET', '/tierlist/api/showdown/{code:[A-Za-z0-9]{6}}/status', [ShowdownController::class, 'status']],
         ['POST', '/tierlist/api/showdown/{code:[A-Za-z0-9]{6}}/rank', [ShowdownController::class, 'rank']],
         ['POST', "$list/vote/start", [TierVoteController::class, 'start']],
+        ['POST', "$list/vote/control", [TierVoteController::class, 'control']],
         ['POST', "$list/vote/finish", [TierVoteController::class, 'finish']],
         ['POST', "$list/vote/cancel", [TierVoteController::class, 'cancel']],
         ['GET', '/tierlist/api/vote/{code:[A-Za-z0-9]{6}}/status', [TierVoteController::class, 'status']],

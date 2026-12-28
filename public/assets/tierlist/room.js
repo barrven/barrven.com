@@ -10,15 +10,19 @@
     }
 
     // Polls a room's status. onState gets the status payload; onGone runs if
-    // the room no longer exists (cancelled) or access was lost.
-    function poll(statusUrl, onState, onGone) {
+    // the room no longer exists (cancelled) or access was lost. discard() on
+    // the returned object drops the answer to a poll already on its way.
+    function poll(statusUrl, onState, onGone, ms) {
         var busy = false;
+        var round = 0;
         async function tick() {
             if (busy || document.hidden) return;
             busy = true;
+            var mine = round;
             try {
                 var response = await site.fetch(statusUrl);
-                onState(await response.json());
+                var state = await response.json();
+                if (mine === round) onState(state);
             } catch (error) {
                 if (error.status === 404 || error.status === 403) onGone();
             } finally {
@@ -26,8 +30,10 @@
             }
         }
         tick();
-        setInterval(tick, POLL_MS);
+        setInterval(tick, ms || POLL_MS);
         document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); });
+
+        return { discard: function () { round++; } };
     }
 
     // The host's room code card (views/_room_code.php): show the full join

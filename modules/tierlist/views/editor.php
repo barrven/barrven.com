@@ -103,7 +103,7 @@ $listId = (int) $list['list_id'];
             <button type="button" class="dialog-close" data-close-dialog aria-label="Close">&times;</button>
         </div>
         <form id="groupVoteForm">
-            <p class="muted">You get a room code to share. Everyone who joins votes on the tier for each item, and when you finish the vote, the items move to the tiers the group chose. The list is locked from editing until then.</p>
+            <p class="muted">You get a room code to share. Everyone votes on the same item at the same time, and when you finish the vote, the items move to the tiers the group chose. The list is locked from editing until then.</p>
             <fieldset class="vote-scope">
                 <legend>What to vote on</legend>
                 <label><input type="radio" name="scope" value="unranked"> <span id="scopeUnranked">Unranked items</span></label>
