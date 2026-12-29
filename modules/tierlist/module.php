@@ -39,6 +39,7 @@ return [
         ['GET', $shared, [SharedListController::class, 'view']],
         ['GET', "$shared/files/$media", [SharedListController::class, 'file']],
         ['GET', "$shared/thumbs/$media", [SharedListController::class, 'thumb']],
+        ['GET', "$shared/preview/{item:[a-f0-9]{32}}.jpg", [SharedListController::class, 'preview']],
 
         // JSON API (all POSTs need the CSRF token; site.fetch() sends it)
         ['GET', '/tierlist/api/lists', [Controller::class, 'listLists']],

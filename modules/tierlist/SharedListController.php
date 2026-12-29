@@ -6,6 +6,7 @@ namespace Modules\Tierlist;
 
 use Core\HttpException;
 use Core\Response;
+use Core\Seo;
 use Core\View;
 use Modules\Account\Auth;
 
@@ -52,17 +53,29 @@ final class SharedListController
         $list = $this->sharedList($params);
         $listId = (int) $list['list_id'];
 
+        $results = (new ShowdownStore())->latestResultsForList($listId);
+        $base = url('/tierlist/shared/' . $list['share_token']);
+
+        // Chat apps read these when someone posts the link. The picture is the showdown's winner; its
+        // address names the item, so a new winner isn't hidden by an app's copy of the old picture.
+        $preview = ['preview' => true, 'description' => 'A tier list shared from ' . APP_NAME . '. Open it to see how everything ranked.'];
+        if ($results !== null) {
+            $preview['description'] = 'See the Final Showdown winners and the full tier list.';
+            $preview['image'] = $base . '/preview/' . pathinfo($results['top'][0]['file_name'], PATHINFO_FILENAME) . '.jpg';
+            $preview['imageSize'] = Thumbnail::PREVIEW_SIZE;
+        }
+
         return View::page('tierlist', 'shared', [
             'list' => $list,
             'tiers' => $this->store->tierData($listId),
-            'results' => (new ShowdownStore())->latestResultsForList($listId),
-            'base' => url('/tierlist/shared/' . $list['share_token']),
+            'results' => $results,
+            'base' => $base,
         ], [
             'title' => $list['list_name'],
             'styles' => ['tierlist/tierlist.css'],
             'scripts' => ['tierlist/lightbox.js'],
             'layout' => 'wide',
-        ]);
+        ] + $preview);
     }
 
     public function file(array $params): Response
@@ -82,6 +95,22 @@ final class SharedListController
         }
 
         return $thumb ?? Controller::mediaResponse($ownerId, $name);
+    }
+
+    /** The link preview picture: the showdown winner only. The site icon stands in when none can be made. */
+    public function preview(array $params): Response
+    {
+        $list = $this->sharedList($params);
+        $winner = (new ShowdownStore())->latestResultsForList((int) $list['list_id'])['top'][0]['file_name'] ?? '';
+        if (pathinfo($winner, PATHINFO_FILENAME) !== $params['item']) {
+            throw new HttpException(404, 'File not found');
+        }
+        $path = Thumbnail::preview((int) $list['user_id'], $winner);
+
+        return $path === null ? Response::redirect(Seo::DEFAULT_IMAGE) : Response::file($path, 'image/jpeg', [
+            'Cache-Control' => 'private, max-age=86400',
+            'Content-Disposition' => 'inline',
+        ]);
     }
 
     // ---- Helpers ----

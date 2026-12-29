@@ -13,6 +13,9 @@ namespace Core;
  *   canonical    site path this page's content belongs to (default: its own path,
  *                query string dropped); use it when several URLs show the same page
  *   robots       e.g. 'noindex, follow'; such a page gets no other tags
+ *   preview      true: a noindex page still gets link-preview (Open Graph) tags, for
+ *                pages people share by link but search engines should skip
+ *   imageSize    [width, height] of a large, wide `image`
  *   image        site path of the link-preview image (default: the site icon)
  *   type         Open Graph type, 'website' (default) or 'article'
  *   article      ['published' => DateTimeInterface, 'modified' => ?DateTimeInterface, 'tags' => list<string>]
@@ -46,7 +49,10 @@ final class Seo
 
         $robots = $options['robots'] ?? null;
         if (is_string($robots) && $robots !== '') {
-            return '    <meta name="robots" content="' . e($robots) . '">' . "\n";
+            $lines[] = '<meta name="robots" content="' . e($robots) . '">';
+            if (($options['preview'] ?? false) !== true) {
+                return '    ' . $lines[0] . "\n";
+            }
         }
 
         $description = (string) ($options['description'] ?? self::DEFAULT_DESCRIPTION);
@@ -73,7 +79,11 @@ final class Seo
             $lines[] = '<meta property="og:description" content="' . e($description) . '">';
             $lines[] = '<meta property="og:url" content="' . e($canonical) . '">';
             $lines[] = '<meta property="og:image" content="' . e($image) . '">';
-            $lines[] = '<meta name="twitter:card" content="summary">';
+            if (isset($options['imageSize'])) {
+                $lines[] = '<meta property="og:image:width" content="' . (int) $options['imageSize'][0] . '">';
+                $lines[] = '<meta property="og:image:height" content="' . (int) $options['imageSize'][1] . '">';
+            }
+            $lines[] = '<meta name="twitter:card" content="' . (isset($options['imageSize']) ? 'summary_large_image' : 'summary') . '">';
             $lines[] = '<meta name="twitter:title" content="' . e($title) . '">';
             $lines[] = '<meta name="twitter:description" content="' . e($description) . '">';
             $lines[] = '<meta name="twitter:image" content="' . e($image) . '">';

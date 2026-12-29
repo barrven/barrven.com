@@ -20,6 +20,7 @@ use Core\Upload;
 final class Thumbnail
 {
     public const SIZE = 360;               // longest side, in pixels
+    public const PREVIEW_SIZE = [1200, 630]; // the shape link previews use
     private const MAX_PIXELS = 80_000_000; // refuse to decode anything bigger (decompression bombs)
     private const FFMPEG_SECONDS = 20;
 
@@ -41,7 +42,7 @@ final class Thumbnail
         return null;
     }
 
-    /** Remove a stored file's thumbnail, if it has one. */
+    /** Remove a stored file's thumbnail and link preview, if it has them. */
     public static function delete(int $userId, string $stored): void
     {
         foreach (['webp', 'jpg'] as $ext) {
@@ -50,6 +51,7 @@ final class Thumbnail
                 @unlink($path);
             }
         }
+        @unlink(self::previewPath($userId, $stored));
     }
 
     /** Make (or return) the thumbnail of a stored file. Null when it can't be made. */
@@ -115,6 +117,38 @@ final class Thumbnail
 
     private static function fromImage(string $source, string $mime, string $base): ?string
     {
+        $image = self::load($source, $mime);
+        if ($image === null) {
+            return null;
+        }
+
+        $width = imagesx($image);
+        $height = imagesy($image);
+        $scale = min(1.0, self::SIZE / max($width, $height));
+        $newWidth = max(1, (int) round($width * $scale));
+        $newHeight = max(1, (int) round($height * $scale));
+
+        $thumb = imagecreatetruecolor($newWidth, $newHeight);
+        $webp = function_exists('imagewebp');
+        if ($webp) {
+            imagealphablending($thumb, false);
+            imagesavealpha($thumb, true);
+            imagefill($thumb, 0, 0, (int) imagecolorallocatealpha($thumb, 0, 0, 0, 127));
+        } else {
+            imagefill($thumb, 0, 0, (int) imagecolorallocate($thumb, 255, 255, 255));
+        }
+        imagecopyresampled($thumb, $image, 0, 0, 0, 0, $newWidth, $newHeight, $width, $height);
+
+        $path = $base . ($webp ? '.webp' : '.jpg');
+        $temp = $path . '.' . bin2hex(random_bytes(4)) . '.tmp';
+        $ok = $webp ? imagewebp($thumb, $temp, 80) : imagejpeg($thumb, $temp, 82);
+
+        return self::publish($ok, $temp, $path);
+    }
+
+    /** Decode an image file, right way up; null when it can't be read or is too big to decode here. */
+    private static function load(string $source, string $mime): ?\GdImage
+    {
         if (!self::canMakeImages()) {
             return null;
         }
@@ -148,28 +182,62 @@ final class Thumbnail
             $image = self::upright($image, $source);
         }
 
-        $width = imagesx($image);
-        $height = imagesy($image);
-        $scale = min(1.0, self::SIZE / max($width, $height));
-        $newWidth = max(1, (int) round($width * $scale));
-        $newHeight = max(1, (int) round($height * $scale));
+        return $image;
+    }
 
-        $thumb = imagecreatetruecolor($newWidth, $newHeight);
-        $webp = function_exists('imagewebp');
-        if ($webp) {
-            imagealphablending($thumb, false);
-            imagesavealpha($thumb, true);
-            imagefill($thumb, 0, 0, (int) imagecolorallocatealpha($thumb, 0, 0, 0, 127));
-        } else {
-            imagefill($thumb, 0, 0, (int) imagecolorallocate($thumb, 255, 255, 255));
+    /**
+     * The picture chat apps show for a shared list: the whole item on a wide JPEG, over a dimmed,
+     * blurred copy of itself. A video uses its thumbnail's frame. Kept next to the thumbnails.
+     * Null when it can't be made.
+     */
+    public static function preview(int $userId, string $stored): ?string
+    {
+        $path = self::previewPath($userId, $stored);
+        if (is_file($path)) {
+            return $path;
         }
-        imagecopyresampled($thumb, $image, 0, 0, 0, 0, $newWidth, $newHeight, $width, $height);
+        $thumb = self::make($userId, $stored);   // also makes the folder
+        if ($thumb === null) {
+            return null;
+        }
+        $source = Store::isVideo($stored) ? $thumb : Store::uploadDir($userId) . '/' . basename($stored);
+        $mime = Upload::detectType($source);
+        $image = $mime === null ? null : self::load($source, $mime);
+        if ($image === null) {
+            return null;
+        }
 
-        $path = $base . ($webp ? '.webp' : '.jpg');
+        [$w, $h] = [imagesx($image), imagesy($image)];
+        [$outW, $outH] = self::PREVIEW_SIZE;
+        $out = imagecreatetruecolor($outW, $outH);
+
+        // Backdrop: the middle of the item shrunk to a few pixels and stretched to fill the frame
+        $crop = min($w / $outW, $h / $outH);
+        [$cropW, $cropH] = [max(1, (int) ($outW * $crop)), max(1, (int) ($outH * $crop))];
+        $tiny = imagecreatetruecolor(24, 13);
+        imagecopyresampled($tiny, $image, 0, 0, intdiv($w - $cropW, 2), intdiv($h - $cropH, 2), 24, 13, $cropW, $cropH);
+        // imagescale() smooths when enlarging; imagecopyresampled() leaves blocks
+        $backdrop = imagescale($tiny, $outW, $outH, IMG_BILINEAR_FIXED);
+        if ($backdrop !== false) {
+            imagecopy($out, $backdrop, 0, 0, 0, 0, $outW, $outH);
+        }
+        imagefilledrectangle($out, 0, 0, $outW, $outH, (int) imagecolorallocatealpha($out, 0, 0, 0, 50));
+
+        $scale = min($outW / $w, $outH / $h);
+        [$fitW, $fitH] = [max(1, (int) round($w * $scale)), max(1, (int) round($h * $scale))];
+        if ($scale > 1 && ($larger = imagescale($image, $fitW, $fitH, IMG_BILINEAR_FIXED)) !== false) {
+            [$image, $w, $h] = [$larger, $fitW, $fitH];
+        }
+        imagecopyresampled($out, $image, intdiv($outW - $fitW, 2), intdiv($outH - $fitH, 2), 0, 0, $fitW, $fitH, $w, $h);
+
         $temp = $path . '.' . bin2hex(random_bytes(4)) . '.tmp';
-        $ok = $webp ? imagewebp($thumb, $temp, 80) : imagejpeg($thumb, $temp, 82);
 
-        return self::publish($ok, $temp, $path);
+        return self::publish(imagejpeg($out, $temp, 82), $temp, $path);
+    }
+
+    private static function previewPath(int $userId, string $stored): string
+    {
+        return self::dir($userId) . '/' . self::base($stored) . '-preview.jpg';
     }
 
     /** A JPEG as the camera meant it to be seen: browsers apply the EXIF orientation, GD doesn't. */

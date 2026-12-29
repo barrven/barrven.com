@@ -316,6 +316,9 @@ check('canonical option overrides the path', str_contains(Core\Seo::tags(['canon
 check('a canonical can never leave the site', str_contains(Core\Seo::tags(['canonical' => '//evil.test/x'], 'T', '/'), Core\Request::baseUrl() . '/evil.test/x'));
 $noindex = Core\Seo::tags(['robots' => 'noindex, follow', 'description' => 'd'], 'T', '/x');
 check('a noindex page has the robots tag and nothing else', str_contains($noindex, 'content="noindex, follow"') && !str_contains($noindex, 'canonical') && !str_contains($noindex, 'og:'));
+$shared = Core\Seo::tags(['robots' => 'noindex, nofollow', 'preview' => true, 'image' => '/a.jpg', 'imageSize' => [1200, 630]], 'T', '/x');
+check('a noindex page with preview keeps noindex and gets link-preview tags', str_contains($shared, 'content="noindex, nofollow"')
+    && str_contains($shared, Core\Request::baseUrl() . '/a.jpg') && str_contains($shared, 'og:image:width" content="1200"') && str_contains($shared, 'summary_large_image'));
 $ld = Core\Seo::tags(['jsonld' => [['@type' => 'Thing', 'name' => '</script><b>&']]], 'T', '/');
 check('JSON-LD cannot close its script element', substr_count($ld, '</script>') === 1 && str_contains($ld, 'application/ld+json') && str_contains($ld, '"@context":"https://schema.org"'));
 $article = Core\Seo::tags(['type' => 'article', 'article' => ['published' => new DateTimeImmutable('2026-01-02'), 'tags' => ['a']]], 'T', '/p');

@@ -103,6 +103,10 @@ if (!Thumbnail::canMakeImages()) {
     imagefill($big, 0, 0, (int) imagecolorallocatealpha($big, 200, 30, 30, 64));
     imagepng($big, "$thumbDir/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png");
     imagejpeg($big, "$thumbDir/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.jpg");
+    $preview = Thumbnail::preview($thumbUser, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png');
+    check('a link preview is a 1200x630 JPEG', $preview !== null && array_slice((array) getimagesize($preview), 0, 3) === [1200, 630, IMAGETYPE_JPEG]);
+    Thumbnail::delete($thumbUser, 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png');
+    check('deleting a file removes its link preview', $preview !== null && !is_file($preview));
     $small = imagecreatetruecolor(100, 50);
     imagegif($small, "$thumbDir/cccccccccccccccccccccccccccccccc.gif");
     file_put_contents("$thumbDir/dddddddddddddddddddddddddddddddd.jpg", 'this is not an image');
