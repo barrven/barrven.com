@@ -72,11 +72,12 @@ final class Controller
             'user' => $user,
             'list' => $list,
             'results' => (new ShowdownStore())->latestResultsForList((int) $list['list_id']),
+            'shareToken' => $this->store->shareToken((int) $list['list_id'], $user['id']),
             'voteCode' => (new TierVoteStore())->latestCodeForList((int) $list['list_id']),
         ], [
             'title' => $list['list_name'],
             'styles' => self::STYLES,
-            'scripts' => ['tierlist/upload.js', 'tierlist/editor.js', 'tierlist/lightbox.js'],
+            'scripts' => ['tierlist/upload.js', 'tierlist/editor.js', 'tierlist/share.js', 'tierlist/lightbox.js'],
             'layout' => 'wide',
         ]);
     }

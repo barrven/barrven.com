@@ -5,6 +5,7 @@ declare(strict_types=1);
  * @var array{id: int, username: string} $user
  * @var array{list_id: int, list_name: string} $list
  * @var array{top: list<array>, others: list<array>}|null $results  latest Final Showdown results
+ * @var string|null $shareToken  the list's share link token, null when it isn't shared
  * @var string|null $voteCode  room code of the latest finished group vote
  */
 $listId = (int) $list['list_id'];
@@ -33,6 +34,7 @@ $listId = (int) $list['list_id'];
             <?php if ($voteCode !== null): ?>
                 <a class="btn btn-secondary btn-sm" href="<?= e(url('/tierlist/vote/' . $voteCode)) ?>">Last vote results</a>
             <?php endif; ?>
+            <button type="button" id="shareBtn" class="btn btn-secondary btn-sm">Share</button>
             <button type="button" id="groupVoteBtn" class="btn btn-sm">Group vote</button>
             <button type="button" id="showdownBtn" class="btn btn-sm silver-shimmer">Final Showdown</button>
             <button type="button" id="resetBtn" class="btn btn-secondary btn-sm">Reset tiers</button>
@@ -92,6 +94,33 @@ $listId = (int) $list['list_id'];
             <?php endforeach; ?>
             <button type="button" class="tier-btn tier-l" data-tier="L">None</button>
         </div>
+    </div>
+</div>
+
+<!-- Share dialog -->
+<div class="dialog-overlay" id="shareDialog" data-share-path="<?= e($shareToken === null ? '' : url('/tierlist/shared/' . $shareToken)) ?>" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
+        <div class="dialog-header">
+            <h2 id="shareTitle">Share this list</h2>
+            <button type="button" class="dialog-close" data-close-dialog aria-label="Close">&times;</button>
+        </div>
+        <div id="shareOff">
+            <p class="muted">Create a link that lets anyone who has it view this list and its images and videos, without signing in. They can't change anything, and you can turn the link off at any time.</p>
+            <button type="button" class="btn btn-block" id="shareStartBtn">Create link</button>
+        </div>
+        <div id="shareOn" hidden>
+            <p class="muted">Anyone with this link can view the list, but not change it. They always see your latest version.</p>
+            <div class="field">
+                <label for="shareUrl">Link</label>
+                <input class="input" type="text" id="shareUrl" readonly>
+            </div>
+            <div class="btn-row">
+                <button type="button" class="btn" id="shareCopyBtn" aria-live="polite">Copy link</button>
+                <a class="btn btn-secondary" id="shareOpenLink" target="_blank" rel="noopener">Open</a>
+                <button type="button" class="btn btn-danger" id="shareStopBtn">Stop sharing</button>
+            </div>
+        </div>
+        <p class="alert alert-error" data-form-error hidden></p>
     </div>
 </div>
 

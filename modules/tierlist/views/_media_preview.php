@@ -2,12 +2,11 @@
 declare(strict_types=1);
 
 /**
- * One item of a group vote as a small preview that opens in full (lightbox.js).
+ * One item as a small preview that opens in full (lightbox.js).
  *
- * @var string $code
+ * @var string $base  URL prefix that serves the item, under /files and /thumbs
  * @var string $name  stored file name
  */
-$base = url('/tierlist/vote/' . $code);
 $full = e($base . '/files/' . $name);
 $thumb = e($base . '/thumbs/' . $name);
 ?>

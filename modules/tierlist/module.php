@@ -3,11 +3,13 @@
 declare(strict_types=1);
 
 use Modules\Tierlist\Controller;
+use Modules\Tierlist\SharedListController;
 use Modules\Tierlist\ShowdownController;
 use Modules\Tierlist\TierVoteController;
 
 $list = '/tierlist/api/lists/{id:\d+}';
 $vote = '/tierlist/vote/{code:\d{4}}';
+$shared = '/tierlist/shared/{token:[a-f0-9]{32}}';
 $media = '{name:[a-f0-9]{32}\.[a-z0-9]{2,5}}';
 
 return [
@@ -33,6 +35,11 @@ return [
         ['GET', "$vote/files/$media", [TierVoteController::class, 'file']],
         ['GET', "$vote/thumbs/$media", [TierVoteController::class, 'thumb']],
 
+        // Share links: anyone with the link can view the list, not change it
+        ['GET', $shared, [SharedListController::class, 'view']],
+        ['GET', "$shared/files/$media", [SharedListController::class, 'file']],
+        ['GET', "$shared/thumbs/$media", [SharedListController::class, 'thumb']],
+
         // JSON API (all POSTs need the CSRF token; site.fetch() sends it)
         ['GET', '/tierlist/api/lists', [Controller::class, 'listLists']],
         ['POST', '/tierlist/api/lists', [Controller::class, 'createList']],
@@ -43,6 +50,8 @@ return [
         ['GET', "$list/tiers", [Controller::class, 'loadTiers']],
         ['POST', "$list/tiers", [Controller::class, 'saveTiers']],
         ['POST', "$list/tiers/reset", [Controller::class, 'resetTiers']],
+        ['POST', "$list/share", [SharedListController::class, 'start']],
+        ['POST', "$list/share/stop", [SharedListController::class, 'stop']],
         ['POST', "$list/showdown/start", [ShowdownController::class, 'start']],
         ['POST', "$list/showdown/start-voting", [ShowdownController::class, 'startVoting']],
         ['POST', "$list/showdown/end", [ShowdownController::class, 'end']],
@@ -56,7 +65,7 @@ return [
         ['GET', '/tierlist/api/vote/{code:\d{4}}/status', [TierVoteController::class, 'status']],
         ['POST', '/tierlist/api/vote/{code:\d{4}}', [TierVoteController::class, 'vote']],
 
-        // Uploaded media, served only to its owner
+        // Uploaded media, served only to its owner here
         ['GET', '/tierlist/files/{name:[a-f0-9]{32}\.[a-z0-9]{2,5}}', [Controller::class, 'file']],
         ['GET', '/tierlist/thumbs/{name:[a-f0-9]{32}\.[a-z0-9]{2,5}}', [Controller::class, 'thumb']],
     ],
