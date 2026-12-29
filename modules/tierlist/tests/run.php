@@ -311,6 +311,22 @@ check('a room holds a limited number of people', statusOf(fn () => $votes->addVo
 $showdowns->cancel($otherRoom);
 check('cancelling removes the room and leaves the tiers alone', $store->openRoom($otherList) === null && $store->tierData($otherList)['L'] === ['v1.jpg']);
 
+echo "Share links\n";
+$sharedList = $store->createList(77, 'newbie', 'shared list');
+check('a list is not shared until its owner shares it', $store->shareToken($sharedList, 77) === null && $store->sharedList('') === null);
+$token = $store->share($sharedList, 77);
+check('sharing makes a long random token that opens that list', preg_match('/^[a-f0-9]{32}$/D', $token) === 1
+    && (int) ($store->sharedList($token)['list_id'] ?? 0) === $sharedList);
+check('sharing again keeps the same link', $store->share($sharedList, 77) === $token);
+check('another account can neither share, unshare nor read the link', statusOf(fn () => $store->share($sharedList, 78)) === 404
+    && statusOf(fn () => $store->unshare($sharedList, 78)) === 404 && $store->shareToken($sharedList, 78) === null && $store->sharedList($token) !== null);
+$store->unshare($sharedList, 77);
+check('the link stops working when sharing is turned off', $store->sharedList($token) === null && $store->shareToken($sharedList, 77) === null);
+$newToken = $store->share($sharedList, 77);
+check('sharing again makes a new link; the old one stays dead', $newToken !== $token && $store->sharedList($token) === null);
+$store->deleteList($sharedList, 77);
+check('deleting the list ends its link', $store->sharedList($newToken) === null);
+
 echo "Room code migration\n";
 $old = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $old->exec('CREATE TABLE showdowns (showdown_id INTEGER PRIMARY KEY, room_code CHAR(6) NOT NULL UNIQUE)');

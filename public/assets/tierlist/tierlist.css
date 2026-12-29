@@ -613,3 +613,12 @@ body.lightbox-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
     .vote-media .showdown-media { animation: none; }
 }
+
+/* ---- Share link: the view-only page and the editor's dialog ---- */
+.shared-list .page-title { overflow-wrap: anywhere; }
+.shared-list .tierlist-toolbar .muted { margin: 6px 0 0; }
+.shared-list .tier-content .showdown-media { width: 110px; height: 110px; }
+.shared-list .card .tier-content { padding: 0; }
+@media (max-width: 480px) {
+    .shared-list .tier-content .showdown-media { width: 80px; height: 80px; }
+}

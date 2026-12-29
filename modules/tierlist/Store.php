@@ -11,6 +11,7 @@ use PDO;
 /**
  * Data access for the tier list module. Every method that takes a list ID
  * also takes the current user's ID and only touches lists that user owns.
+ * sharedList() is the one way in without an account: by a list's share token.
  */
 final class Store
 {
@@ -174,6 +175,45 @@ final class Store
             }
             @rmdir($dir);
         }
+    }
+
+    // ---- Share link ----
+
+    /** Turns the list's share link on and returns its token. A list that is already shared keeps the one it has. */
+    public function share(int $listId, int $userId): string
+    {
+        $this->ownedList($listId, $userId);
+        $stmt = $this->db->prepare('UPDATE lists SET share_token = ? WHERE list_id = ? AND user_id = ? AND share_token IS NULL');
+        $stmt->execute([bin2hex(random_bytes(16)), $listId, $userId]);
+
+        return (string) $this->shareToken($listId, $userId);
+    }
+
+    /** Turns the share link off. The token is gone for good: sharing again makes a new one. */
+    public function unshare(int $listId, int $userId): void
+    {
+        $this->ownedList($listId, $userId);
+        $stmt = $this->db->prepare('UPDATE lists SET share_token = NULL WHERE list_id = ? AND user_id = ?');
+        $stmt->execute([$listId, $userId]);
+    }
+
+    /** The list's share token, for its owner; null when it isn't shared. */
+    public function shareToken(int $listId, int $userId): ?string
+    {
+        $stmt = $this->db->prepare('SELECT share_token FROM lists WHERE list_id = ? AND user_id = ?');
+        $stmt->execute([$listId, $userId]);
+        $token = $stmt->fetchColumn();
+
+        return is_string($token) ? $token : null;
+    }
+
+    /** The list a share token opens, for anyone who has it, or null. @return array{list_id: int, list_name: string, user_id: int, share_token: string}|null */
+    public function sharedList(string $token): ?array
+    {
+        $stmt = $this->db->prepare('SELECT list_id, list_name, user_id, share_token FROM lists WHERE share_token = ?');
+        $stmt->execute([$token]);
+
+        return $stmt->fetch() ?: null;
     }
 
     // ---- Files ----

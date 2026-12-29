@@ -11,7 +11,7 @@ declare(strict_types=1);
  */
 $item = static function (array $row) use ($room): void { ?>
     <figure class="vote-result">
-        <?= \Core\View::render('tierlist', '_vote_media', ['code' => $room['room_code'], 'name' => $row['file_name']]) ?>
+        <?= \Core\View::render('tierlist', '_media_preview', ['base' => url('/tierlist/vote/' . $room['room_code']), 'name' => $row['file_name']]) ?>
         <figcaption>
             <?php foreach ($row['votes'] as $tier => $count): ?>
                 <span class="vote-chip tier-<?= strtolower($tier) ?>"><?= e($tier) ?>&nbsp;<?= (int) $count ?></span>
