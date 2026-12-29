@@ -159,7 +159,7 @@ with switchable colour themes and site accounts shared by the tier list and quiz
   `title` and `description`. Private or utility pages are `noindex` and get no other tags:
   modules in `Seo::NOINDEX_MODULES` (account, admin, tierlist, core's error page) by
   default, others with `'robots' => 'noindex, follow'` (blog tags, quiz lessons, a visitor's
-  own quiz course, `/quiz/new`). Don't disallow those in robots.txt: a crawler that can't
+  own quiz course, `/quiz/new`). A noindex page people share by link (a shared tier list) adds `'preview' => true` to get the Open Graph tags as well. Don't disallow those in robots.txt: a crawler that can't
   fetch a page never sees its `noindex`. `/robots.txt` and `/sitemap.xml` are served by
   `modules/seo`; the sitemap is the sum of each module's `'sitemap'` callable (format in
   `src/Core/Modules.php`), so a new public module adds its pages there and a module with no
@@ -269,7 +269,7 @@ with switchable colour themes and site accounts shared by the tier list and quiz
 - Cookies take `'secure' => Request::secureCookies()` (always true in production on an
   https `APP_URL`), never `Request::isHttps()` alone.
 - Tier list rooms are Final Showdowns or group votes (`showdowns.kind`, `'final'` or `'tiers'`): both share codes, voters, the join form and throttle, the list lock and one open room per list (`RoomController`, `ShowdownStore`), so any query on `showdowns` that is about one kind must filter on `kind`. Group votes (`TierVoteController`, `TierVoteStore`, `tier_votes`, `public/assets/tierlist/vote.js`) run live: the owner starts, everyone votes on the same item (`showdowns.current_position`), and once everyone present has answered, `settle()` (run on every vote and poll) locks it and moves on; only the owner can go back, reopen (which clears that item's votes) or lock early (`POST .../vote/control`). Present means the page polled within `PRESENT_SECONDS` (`showdown_voters.last_seen`), so keep that well above `POLL_MS` in `vote.js`. Votes on an item are never sent to anyone, the owner included, until it is locked. Finishing moves each item to its most-voted tier. Tests: `php modules/tierlist/tests/run.php`.
-- Tier list share links (`SharedListController`, `lists.share_token`, `/tierlist/shared/<token>`, `public/assets/tierlist/share.js`): the owner turns one on or off in the editor; anyone with it can view the list, live and read-only, without an account. The token is 128 random bits and is erased when sharing stops, so an old link never works again. The shared routes serve only files in that list and must never show the owner's username or files' uploaded names.
+- Tier list share links (`SharedListController`, `lists.share_token`, `/tierlist/shared/<token>`, `public/assets/tierlist/share.js`): the owner turns one on or off in the editor; anyone with it can view the list, live and read-only, without an account. The token is 128 random bits and is erased when sharing stops, so an old link never works again. The shared routes serve only files in that list and must never show the owner's username or files' uploaded names. Its link-preview picture is the latest Final Showdown's #1 item (`Thumbnail::preview()`, `.../preview/<item>.jpg`; the site icon when there is no showdown).
 - Room codes are 4 digits so people can type them. That is easy to guess, so `POST /tierlist/join`
   is throttled per IP, or per /64 for IPv6 (`ShowdownStore::reserveJoin`), and every other room route answers a
   non-member exactly as it answers an unknown code. Keep it that way if you add routes.
