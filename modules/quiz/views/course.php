@@ -12,6 +12,9 @@ declare(strict_types=1);
     <?php if ($course['description'] !== ''): ?>
         <p class="lede"><?= e($course['description']) ?></p>
     <?php endif; ?>
+    <?php if ($course['aiWritten']): ?>
+        <p class="muted"><span class="quiz-badge">Written by AI</span> It can contain mistakes: check anything important.</p>
+    <?php endif; ?>
     <p class="muted"><a href="<?= e(url('/quiz')) ?>">All courses</a></p>
 
 <?php if ($course['owned']): ?>

@@ -1,0 +1,1 @@
+{"name":"lesson_text","strict":true,"schema":{"type":"object","additionalProperties":false,"required":["content"],"properties":{"content":{"type":"string","description":"The lesson, in Markdown"}}}}

@@ -14,7 +14,7 @@ declare(strict_types=1);
 <?php if ($editing === null): ?>
     <h1 class="page-title">New course</h1>
     <p class="lede">Paste your notes or study material, or attach them as a text or Markdown file. Each lesson becomes a page to read and something you can be quizzed on.</p>
-    <p class="muted"><a href="<?= e(url('/quiz')) ?>">All courses</a></p>
+    <p class="muted"><a href="<?= e(url('/quiz')) ?>">All courses</a> &middot; <a href="<?= e(url('/quiz/generate')) ?>">Have the site write it for you</a></p>
 <?php else: ?>
     <h1 class="page-title">Edit course</h1>
     <p class="lede">Change the title, description or text. The course keeps its link, and who can open it stays as it is.</p>
@@ -43,7 +43,7 @@ declare(strict_types=1);
         </div>
 <?php if ($prompt !== null): ?>
         <details class="quiz-prompt" data-course-prompt data-template="<?= e($prompt['template']) ?>">
-            <summary>No text yet? Have an AI write it</summary>
+            <summary>No text yet? Use an AI chat of your own</summary>
             <p class="hint">
                 This prompt asks an AI chat (Claude, ChatGPT, Gemini, ...) to write a whole course from the
                 title and description above, in the format this page reads. Copy it, paste it into the chat,

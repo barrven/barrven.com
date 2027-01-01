@@ -6,6 +6,7 @@ namespace Modules\Account;
 
 use Core\Db;
 use Modules\Billing\Store as BillingStore;
+use Modules\Quiz\CourseDrafts;
 use Modules\Quiz\CourseStore;
 use Modules\Quiz\QuestionStore;
 use Modules\Randomizer\EtudeJobs;
@@ -37,6 +38,7 @@ final class AccountDeleter
             static fn (int $id) => (new EtudeJobs(Db::module('randomizer')))->deleteFor($id),
             static fn (int $id) => (new EtudeLibrary(Db::module('randomizer')))->deleteFor($id),
             static fn (int $id) => (new CourseStore(Db::module('quiz')))->deleteAllFor($id),
+            static fn (int $id) => (new CourseDrafts(Db::module('quiz')))->deleteFor($id),
             static fn (int $id) => (new QuestionStore(Db::module('quiz')))->deleteCommentsBy($id),
             static fn (int $id) => (new BillingStore())->deleteFor($id),
         ]);

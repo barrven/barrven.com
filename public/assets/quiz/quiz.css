@@ -293,3 +293,29 @@ a.quiz-stat .quiz-stat-label { color: var(--accent); }
     .quiz-study-next { grid-column: 1; }
     .section-lessons .quiz-lesson-row { margin-left: 0; }
 }
+
+/* ---------- generating a course (D29) ---------- */
+
+.quiz-write-status { margin: 20px 0 12px; }
+.quiz-draft-list { padding-left: 1.2em; }
+.quiz-outline { list-style: none; margin: 20px 0; padding: 0; }
+.quiz-outline-row { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 10px; }
+.quiz-outline-lesson { margin-left: 24px; }
+.quiz-outline-section { margin-top: 20px; }
+.quiz-outline-section .input { font-weight: 700; }
+.quiz-outline-fields { flex: 1 1 auto; min-width: 0; }
+.quiz-outline-covers { margin-top: 4px; font-size: .9rem; color: var(--text-dim); }
+.quiz-outline-buttons { display: flex; gap: 4px; }
+.quiz-outline-buttons .quiz-action { padding: 6px 10px; }
+.quiz-draft-lessons { list-style: none; margin: 24px 0; padding: 0; }
+.quiz-draft-section { margin: 20px 0 8px; font-weight: 700; }
+.quiz-draft-lesson { margin: 0 0 8px; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+.quiz-draft-lesson summary { cursor: pointer; }
+.quiz-draft-lessons li { scroll-margin-top: calc(var(--header-h) + 16px); }
+
+@media (max-width: 480px) {
+    .quiz-outline-row { flex-wrap: wrap; }
+    .quiz-outline-fields { flex-basis: 100%; }
+    .quiz-outline-lesson { margin-left: 12px; }
+}
+#quiz-draft > .quiz-delete { margin-top: 24px; }

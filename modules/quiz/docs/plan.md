@@ -42,6 +42,8 @@
 
 - [x] **Read a course** (`decisions.md` D28): a study page per lesson, read marks, Core 1 kept quiz-only.
 
+- [x] **Generate a course** (`decisions.md` D29): outline, edit, one lesson at a time, review, publish.
+
 ## Next
 
 Roughly in priority order, carried over from the original `todo.md`. (Item 1, courses in
@@ -61,9 +63,7 @@ SQLite, is done; see above.)
 6a. **Edit a user's course** (rename, edit lesson text, add or remove lessons). Today a user
    deletes and re-pastes.
 7. **Follow-up questions** about the current question (chat).
-8. **Course generation** from a described goal. Can reuse the seed format and the
-   review step from D17, but needs its own decision: here the model does write lesson
-   text.
+8. Course generation: done (D29).
 
 ## Open questions
 

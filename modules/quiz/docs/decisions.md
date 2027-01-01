@@ -657,3 +657,28 @@ and the quiz signs in with them.
 - **Marked as read** is per browser (`localStorage`, `quiz.read.v1`, `progress.js`). Saving it to the account is later work.
 - Study pages are `noindex, nofollow`: their text and links are visitors'.
 - Privacy policy and the sharing text say that a public course can be read in full.
+
+## D29. Generating a course on the site
+
+**Status: built.** Replaces D21's and D24's rule that the model never writes lesson text through the site. Pasting text and the
+copyable prompt (D24) stay.
+
+- **Steps** (`/quiz/generate`, signed-in accounts only): topic, level and length; the model plans an outline; the user edits it;
+  the model writes the lessons; the user reads them, can have one written again, and saves a **private** course.
+- **One model call per lesson**, made by the page one after another (`generate.js`). Each fits under Cloudflare's 100 seconds,
+  a failure costs one lesson, and there is no worker or cron. The server finishes and saves a call even if the browser has gone
+  (`ignore_user_abort`), and the page reads `.../state` when it returns, so a locked phone or a reload carries on. Nothing is
+  written while the page is closed, beyond the lesson already started.
+- **Drafts** have their own tables (`course_drafts`, `draft_lessons`), so an unfinished course can't be opened, listed or quizzed.
+  Publishing goes through `CourseBuilder::build()` and `CourseImport::create()` like pasted text. At most 3 per account; deleted
+  after 30 days without a change, and with the account. `started_at` is the lock: one call at a time per draft.
+- **Model:** the quiz's provider and key, with `claude-sonnet-5-6` on Anthropic. Effort is `low`, for time. `QUIZ_COURSE_*` override it.
+- **Limits** are counted in model calls, not courses, because calls are what cost money, and rewrites count: 40 lessons and 10
+  outlines a day per account, 200 and 50 for the site. 200 lessons is roughly $5 a day with Sonnet at 2026 prices (an estimate).
+  They are separate from the question limits.
+- **Untrusted input:** the topic and the edited outline are single lines with length caps, inside a random boundary in the user message
+  (D18). The model has no tools and sees no other user's text. Its output is validated, capped, demoted to `###` headings and escaped
+  when shown. A cut-off or refused answer is never used.
+- **Accuracy:** the review page asks the user to read the lessons, and the course and its lessons say "Written by AI"
+  (`courses.ai_written`), including after edits.
+- Privacy policy updated.

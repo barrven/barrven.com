@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Modules\Quiz\Controller;
 use Core\Db;
 use Modules\Quiz\CourseStore;
+use Modules\Quiz\DraftController;
 
 return [
     'title' => 'Infini Quiz',
@@ -29,6 +30,15 @@ return [
         ['GET', '/quiz', [Controller::class, 'index']],
         ['GET', '/quiz/new', [Controller::class, 'newCourse']],
         ['POST', '/quiz/new', [Controller::class, 'create']],
+        ['GET', '/quiz/generate', [DraftController::class, 'start']],
+        ['POST', '/quiz/generate', [DraftController::class, 'create']],
+        ['GET', '/quiz/generate/{draft:\d+}', [DraftController::class, 'show']],
+        ['GET', '/quiz/generate/{draft:\d+}/state', [DraftController::class, 'state']],
+        ['POST', '/quiz/generate/{draft:\d+}/outline', [DraftController::class, 'outline']],
+        ['POST', '/quiz/generate/{draft:\d+}/plan', [DraftController::class, 'plan']],
+        ['POST', '/quiz/generate/{draft:\d+}/lessons/{lesson:\d+}', [DraftController::class, 'lesson']],
+        ['POST', '/quiz/generate/{draft:\d+}/publish', [DraftController::class, 'publish']],
+        ['POST', '/quiz/generate/{draft:\d+}/delete', [DraftController::class, 'delete']],
         ['GET', '/quiz/edit/{course:' . CourseStore::SLUG . '}', [Controller::class, 'edit']],
         ['POST', '/quiz/edit/{course:' . CourseStore::SLUG . '}', [Controller::class, 'update']],
         ['GET', '/quiz/{course:' . CourseStore::SLUG . '}', [Controller::class, 'course']],

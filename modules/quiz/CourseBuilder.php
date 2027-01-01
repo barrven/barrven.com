@@ -137,7 +137,7 @@ final class CourseBuilder
             if (preg_match('/^\s*(```|~~~)/', $line) === 1) {
                 $fenced = !$fenced;
             }
-            if (!$fenced && preg_match('/^(#{1,2})[ \t]+(.+?)[ \t#]*$/', $line, $m) === 1) {
+            if (!$fenced && preg_match('/^(#{1,2})[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$/', $line, $m) === 1) {   // closing #s need a space, so "C#" keeps its own
                 if ($m[1] === '#') {
                     $sections[] = ['title' => $m[2], 'lessons' => [], 'lines' => []];
                 } else {
