@@ -89,9 +89,10 @@ final class CourseStore
 
     /**
      * One course the viewer may open, with its sections and lesson titles (no
-     * lesson text). `owned` is true when the viewer made it.
+     * lesson text). `owned` is true when the viewer made it; `readable` when its text
+     * may be shown on study pages (D28), rather than only being quizzed on.
      *
-     * @return array{slug:string,title:string,description:string,visibility:string,owned:bool,builtin:bool,sections:list<array{position:int,title:string,description:string,lessons:list<array{position:int,slug:string,title:string}>}>}|null
+     * @return array{slug:string,title:string,description:string,visibility:string,owned:bool,builtin:bool,readable:bool,sections:list<array{position:int,title:string,description:string,lessons:list<array{position:int,slug:string,title:string}>}>}|null
      */
     public function course(string $slug, ?int $viewer = null): ?array
     {
@@ -107,14 +108,16 @@ final class CourseStore
             'visibility' => $course['visibility'],
             'owned' => $viewer !== null && $course['owner_id'] === $viewer,
             'builtin' => $course['owner_id'] === null,
+            'readable' => $course['readable'],
             'sections' => $this->sections((int) $course['course_id'], false),
         ];
     }
 
     /**
-     * One lesson of a course the viewer may open, with what the quiz page and the prompt need.
+     * One lesson of a course the viewer may open, with what the quiz page, the study page and the prompt need.
+     * Check `readable` before showing `content` to anyone (D28).
      *
-     * @return array{course:string,courseTitle:string,section:string,sectionPosition:int,lesson:string,title:string,position:int,content:string}|null
+     * @return array{course:string,courseTitle:string,section:string,sectionPosition:int,lesson:string,title:string,position:int,content:string,readable:bool}|null
      */
     public function lesson(string $course, string $lesson, ?int $viewer = null): ?array
     {
@@ -124,7 +127,7 @@ final class CourseStore
 
         $stmt = $this->db->prepare(
             'SELECT c.slug AS course, c.title AS course_title, s.title AS section, s.position AS section_position,
-                    l.slug AS lesson, l.title, l.position, l.content
+                    l.slug AS lesson, l.title, l.position, l.content, c.readable
              FROM courses c
              JOIN lessons l ON l.course_id = c.course_id
              JOIN sections s ON s.section_id = l.section_id
@@ -148,13 +151,14 @@ final class CourseStore
             'title' => (string) $row['title'],
             'position' => (int) $row['position'],
             'content' => (string) $row['content'],
+            'readable' => (int) $row['readable'] === 1,
         ];
     }
 
     /**
      * A course in the seed file format (D14), whatever its status. Used by
      * CourseImport to tell whether a re-import changes anything, and usable as
-     * an export or backup.
+     * an export or backup (it leaves out the seed file's optional `readable`, D28).
      *
      * @return array{format:int,slug:string,title:string,description:string,sections:list<array{title:string,description:string,lessons:list<array{slug:string,title:string,content:string}>}>}|null
      */
@@ -184,7 +188,7 @@ final class CourseStore
         ];
     }
 
-    /** @return array{course_id:int,slug:string,title:string,description:string,visibility:string,owner_id:?int}|null */
+    /** @return array{course_id:int,slug:string,title:string,description:string,visibility:string,owner_id:?int,readable:bool}|null */
     private function findCourse(string $slug, bool $visibleOnly, ?int $viewer = null): ?array
     {
         if (!self::isSlug($slug)) {
@@ -192,7 +196,7 @@ final class CourseStore
         }
 
         $stmt = $this->db->prepare(
-            'SELECT c.course_id, c.slug, c.title, c.description, c.visibility, c.owner_id FROM courses c WHERE c.slug = :slug'
+            'SELECT c.course_id, c.slug, c.title, c.description, c.visibility, c.owner_id, c.readable FROM courses c WHERE c.slug = :slug'
             . ($visibleOnly ? ' AND ' . self::VISIBLE : '')
         );
         $stmt->bindValue('slug', $slug);
@@ -209,6 +213,7 @@ final class CourseStore
             'description' => (string) $row['description'],
             'visibility' => (string) $row['visibility'],
             'owner_id' => $row['owner_id'] === null ? null : (int) $row['owner_id'],
+            'readable' => (int) $row['readable'] === 1,
         ];
     }
 

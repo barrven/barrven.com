@@ -268,3 +268,28 @@ a.quiz-stat .quiz-stat-label { color: var(--accent); }
 .quiz-search { display: flex; flex-wrap: wrap; gap: 8px; max-width: 520px; margin: 0 0 12px; }
 .quiz-search .input { flex: 1 1 220px; }
 .quiz-courses [hidden] { display: none; }
+
+/* ---------- reading a lesson (D28); the text itself is .prose from blog/blog.css ---------- */
+
+.quiz-study { max-width: 720px; }
+.quiz-study-text { margin-top: 28px; }
+.quiz-study-text p, .quiz-study-text li { white-space: pre-line; }   /* pasted notes rely on their line breaks */
+.quiz-study-text li > ul, .quiz-study-text li > ol { white-space: normal; }
+.quiz-study-actions { margin-top: 32px; }
+.quiz-study-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 28px; }
+.quiz-study-nav .card { color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+.quiz-study-nav .card:hover { border-color: var(--accent); }
+.quiz-study-next { grid-column: 2; text-align: right; }
+
+.quiz-lesson-row { display: flex; gap: 8px; max-width: 620px; }
+.quiz-lesson-row .ss-button { flex: 1 1 auto; min-width: 0; width: auto; }
+.quiz-lesson-row .ss-button > span { overflow-wrap: anywhere; }
+.quiz-lesson-row .ss-button { padding-block: 8px; }
+.quiz-lesson-row .quiz-row-quiz { flex: 0 0 auto; align-self: center; }
+.quiz-read-mark { color: var(--success); font-size: .85rem; white-space: nowrap; }
+
+@media (max-width: 480px) {
+    .quiz-study-nav { grid-template-columns: 1fr; }
+    .quiz-study-next { grid-column: 1; }
+    .section-lessons .quiz-lesson-row { margin-left: 0; }
+}

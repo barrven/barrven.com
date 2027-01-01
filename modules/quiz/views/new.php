@@ -13,7 +13,7 @@ declare(strict_types=1);
     <p class="eyebrow">Infini Quiz</p>
 <?php if ($editing === null): ?>
     <h1 class="page-title">New course</h1>
-    <p class="lede">Paste your notes or study material, or attach them as a text or Markdown file. Each lesson becomes something you can be quizzed on.</p>
+    <p class="lede">Paste your notes or study material, or attach them as a text or Markdown file. Each lesson becomes a page to read and something you can be quizzed on.</p>
     <p class="muted"><a href="<?= e(url('/quiz')) ?>">All courses</a></p>
 <?php else: ?>
     <h1 class="page-title">Edit course</h1>
@@ -91,7 +91,7 @@ declare(strict_types=1);
             </label>
             <label>
                 <input type="radio" name="visibility" value="public"<?= $values['visibility'] === 'public' ? ' checked' : '' ?>>
-                <strong>Public</strong>: anyone can open it, and it is shown on the public course list. You can change this later.
+                <strong>Public</strong>: anyone can read it and take its quizzes, and it is shown on the public course list. You can change this later.
             </label>
         </fieldset>
 <?php endif; ?>

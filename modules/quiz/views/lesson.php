@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-/** @var array{course:string,courseTitle:string,section:string,sectionPosition:int,lesson:string,title:string,position:int,content:string} $lesson */
+/** @var array{course:string,courseTitle:string,section:string,sectionPosition:int,lesson:string,title:string,position:int,content:string,readable:bool} $lesson */
 /** @var bool $testMode */
 /** @var string|null $loginUrl null when signed in to a site account */
 $courseUrl = url('/quiz/' . $lesson['course']);
@@ -16,7 +16,7 @@ $section = 'Section ' . $lesson['sectionPosition'] . ': ' . $lesson['section'];
      data-title="<?= e($lesson['title']) ?>" data-section="<?= e($section) ?>">
     <p class="eyebrow">Infini Quiz</p>
     <h1 class="page-title"><?= e($lesson['position']) ?>. <?= e($lesson['title']) ?></h1>
-    <p class="muted"><?= e($lesson['courseTitle']) ?> &middot; <?= e($section) ?> &middot; <a href="<?= e($courseUrl) ?>">All lessons</a></p>
+    <p class="muted"><?= e($lesson['courseTitle']) ?> &middot; <?= e($section) ?> &middot; <a href="<?= e($courseUrl) ?>">All lessons</a><?php if ($lesson['readable']): ?> &middot; <a href="<?= e($courseUrl . '/' . $lesson['lesson'] . '/study') ?>">Read this lesson</a><?php endif; ?></p>
 
     <?php if ($testMode): ?>
         <p class="alert">Test mode (<code>QUIZ_MODE=test</code>): every question is the same canned example. Remove it from <code>.env</code> for generated questions.</p>

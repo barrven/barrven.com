@@ -28,6 +28,7 @@ Behaviour of Infini Quiz as ported from `venabar.com-MVC`. Items marked
 | GET | `/quiz` | Course list. Listed on `/projects`, not in the nav. |
 | GET | `/quiz/{course}` | One course: its sections and lessons. 404 if not visible. |
 | GET | `/quiz/{course}/{lesson}` | Quiz page for one lesson. 404 if not visible. |
+| GET | `/quiz/{course}/{lesson}/study` | The lesson's text to read (D28). 404 if not visible or the course is quiz-only. |
 | POST | `/quiz/{course}/{lesson}/question` | No body needed (one sent is ignored). Returns one question as JSON. |
 | POST | `/quiz/{course}/{lesson}/rating` | Body `{"question", "rating": "up" \| "down" \| null}`. Reports a thumbs up/down to the visitor stats. Always 204. |
 

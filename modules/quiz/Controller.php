@@ -77,7 +77,7 @@ final class Controller
             // Only the built-in courses are worth a search result; a visitor's own course is theirs (or shared by link).
             'robots' => $course['builtin'] ? null : 'noindex, nofollow',
             'styles' => ['quiz/quiz.css'],
-            'scripts' => ['quiz/stats.js', 'quiz/stats-panel.js'],
+            'scripts' => ['quiz/stats.js', 'quiz/stats-panel.js', 'quiz/progress.js'],
         ]);
     }
 
@@ -99,6 +99,36 @@ final class Controller
             'robots' => 'noindex, follow',
             'styles' => ['quiz/quiz.css'],
             'scripts' => ['quiz/stats.js', 'quiz/quiz.js'],
+        ]);
+    }
+
+    /**
+     * GET /quiz/{course}/{lesson}/study: the lesson's text to read (D28). A quiz-only
+     * course answers the same 404 as a missing one.
+     */
+    public function study(array $params): Response
+    {
+        $lesson = $this->findLesson($params);
+        $course = $lesson === null ? null : $this->store()->course($lesson['course'], $this->viewerId());
+        if ($lesson === null || $course === null || !$lesson['readable']) {
+            throw new HttpException(404, 'There is no text to read at this address.');
+        }
+
+        $lessons = array_merge(...array_column($course['sections'], 'lessons'));
+        $at = (int) array_search($lesson['lesson'], array_column($lessons, 'slug'), true);
+
+        return View::page('quiz', 'study', [
+            'lesson' => $lesson,
+            'html' => LessonText::html($lesson['content']),
+            'previous' => $lessons[$at - 1] ?? null,
+            'next' => $lessons[$at + 1] ?? null,
+            'total' => count($lessons),
+        ], [
+            'title' => 'Read: ' . $lesson['title'] . ' · Infini Quiz',
+            // Visitors write these pages, links included.
+            'robots' => 'noindex, nofollow',
+            'styles' => ['blog/blog.css', 'quiz/quiz.css'],   // blog.css styles rendered Markdown (.prose)
+            'scripts' => ['quiz/progress.js'],
         ]);
     }
 

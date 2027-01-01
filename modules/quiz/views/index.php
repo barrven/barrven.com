@@ -14,11 +14,11 @@ use Modules\Account\Auth;
 <div class="quiz" id="quiz-home">
     <p class="eyebrow">Study</p>
     <h1>Infini Quiz</h1>
-    <p class="lede">Choose a course, then a lesson to be quizzed on it.</p>
+    <p class="lede">Choose a course, then a lesson to read or be quizzed on.</p>
 
 <?php if ($account === null): ?>
     <p class="quiz-account-note">
-        You can create your own quizzes when you're signed in with an account.
+        You can create your own courses when you're signed in with an account.
         <a href="<?= e(url(Auth::loginUrl('/quiz'))) ?>">Log in</a> or
         <a href="<?= e(url(Auth::registerUrl('/quiz'))) ?>">create an account</a>.
     </p>
