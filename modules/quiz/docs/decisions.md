@@ -672,6 +672,8 @@ copyable prompt (D24) stay.
 - **Drafts** have their own tables (`course_drafts`, `draft_lessons`), so an unfinished course can't be opened, listed or quizzed.
   Publishing goes through `CourseBuilder::build()` and `CourseImport::create()` like pasted text. At most 3 per account; deleted
   after 30 days without a change, and with the account. `started_at` is the lock: one call at a time per draft.
+- **Progress bar:** counts finished lessons; the one being written fills by elapsed time against the typical time (measured on the
+  page), and stops short of full until it is done. The server's `elapsed` keeps its place after a reload.
 - **Model:** the quiz's provider and key, with `claude-sonnet-5-6` on Anthropic. Effort is `low`, for time. `QUIZ_COURSE_*` override it.
 - **Limits** are counted in model calls, not courses, because calls are what cost money, and rewrites count: 40 lessons and 10
   outlines a day per account, 200 and 50 for the site. 200 lessons is roughly $5 a day with Sonnet at 2026 prices (an estimate).

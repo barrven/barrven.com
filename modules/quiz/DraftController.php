@@ -284,10 +284,12 @@ final class DraftController
 
         return Response::json([
             'outline' => $draft['sections'] !== null ? 'ready' : ($draft['planning'] ? 'busy' : ($draft['error'] !== null ? 'failed' : 'waiting')),
+            'elapsed' => $draft['elapsed'],
             'error' => $draft['error'],
             'lessons' => array_map(static fn (array $l): array => [
                 'n' => $l['position'],
                 'status' => $l['writing'] ? 'busy' : ($l['error'] !== null ? 'failed' : ($l['content'] !== null ? 'done' : 'waiting')),
+                'elapsed' => $l['elapsed'],
                 'error' => $l['error'],
             ], $draft['lessons']),
         ]);

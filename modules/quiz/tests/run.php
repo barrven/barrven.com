@@ -1391,6 +1391,8 @@ check('a failed rewrite keeps the old text', $state['lessons'][0]['status'] === 
 $_GET = [];
 check('one lesson of a draft is written at a time', $drafts->claimLesson(1, 1, 2, false) && !$drafts->claimLesson(1, 1, 3, false) && !$drafts->claimLesson(1, 1, 2, false));
 $later = new CourseDrafts($db, static fn (): int => time() + CourseDrafts::STALE + 1);
+check('the state says how long a lesson has been running', (new CourseDrafts($db, static fn (): int => time() + 9))->get(1, 1)['lessons'][1]['elapsed'] >= 9
+    && isset($body($drafter(1)->state(['draft' => '1']))['lessons'][1]['elapsed']));
 check('a lock left by a dead request lapses', $later->claimLesson(1, 1, 3, false));
 $drafts->failLesson(1, 2, null);
 $drafts->failLesson(1, 3, null);
