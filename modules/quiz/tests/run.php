@@ -107,6 +107,7 @@ check('section titles are clean (no "Section N:" or "Book Chapter N -")',
     array_filter($seed['sections'], static fn (array $s): bool => (bool) preg_match('/Section \d|Book Chapter/', $s['title'])) === []);
 check('lesson titles have no numbers in front',
     array_filter($titles, static fn (string $t): bool => (bool) preg_match('/^\d+\.\s/', $t)) === []);
+check('the Core 1 seed is not marked readable (D28: quiz-only)', !isset($seed['readable']));
 check('the old manifests and transcripts are gone', !is_dir(dirname(__DIR__) . '/data/courses'));
 
 echo "Import\n";
@@ -729,6 +730,8 @@ check('POST /quiz/{course}/{lesson}/question is the question API',
     $hit('POST', "/quiz/$C/$L/question") === ['h' => 'question', 'p' => ['course' => $C, 'lesson' => $L]]);
 check('POST /quiz/{course}/{lesson}/rating reports a rating',
     $hit('POST', "/quiz/$C/$L/rating") === ['h' => 'rating', 'p' => ['course' => $C, 'lesson' => $L]]);
+check('GET /quiz/{course}/{lesson}/study is the reading page',
+    $hit('GET', "/quiz/$C/$L/study") === ['h' => 'study', 'p' => ['course' => $C, 'lesson' => $L]]);
 check('GET on the question or rating URL is not allowed', $hit('GET', "/quiz/$C/$L/question") === 405 && $hit('GET', "/quiz/$C/$L/rating") === 405);
 check('a path that is not a slug is 404', $hit('GET', '/quiz/Not_A_Slug') === 404 && $hit('GET', "/quiz/$C/a..b") === 404);
 check('old URLs no longer reach the old handlers',
@@ -1253,6 +1256,50 @@ check('a question that cannot be saved is still served, without an id', ($body['
 $_SERVER = $savedServer;
 $_SESSION = [];
 putenv($savedMode === false ? 'QUIZ_MODE' : 'QUIZ_MODE=' . $savedMode);
+
+echo "Reading lessons (D28)\n";
+$db = quizDb();
+$import = new CourseImport($db);
+$import->import($seed);
+$text = "# One\n## First\n### Contact dialog\nLine a\nLine b\n\n<script>x</script> ![A cat](https://evil.example/c.png)\n## Second\nMiddle.\n# Two\n## Third\nEnd.";
+$import->create(1, 'private', CourseBuilder::build('Readable', '', $text));
+$readStore = new CourseStore($db);
+$reader = static fn (?int $id): Controller => new Controller($readStore, null, static fn (): ?array => $id === null ? null : ['id' => $id, 'username' => "u$id"], $db);
+$study = static fn (?int $id, string $lesson, string $course = 'readable'): string => $reader($id)->study(['course' => $course, 'lesson' => $lesson])->body;
+
+check('the built-in course has no reading page, for anyone',
+    httpStatus(static fn () => $study(null, $L, $C)) === 404 && httpStatus(static fn () => $study(1, $L, $C)) === 404);
+$html = $reader(null)->course(['course' => $C])->body . $reader(null)->lesson(['course' => $C, 'lesson' => $L])->body;
+check('the built-in course never links to a reading page or shows its text', !str_contains($html, '/study') && !str_contains($html, 'Central Processing Unit'));
+check('a private course can be read by its owner only', str_contains($study(1, 'first'), 'Line a')
+    && httpStatus(static fn () => $study(2, 'first')) === 404 && httpStatus(static fn () => $study(null, 'first')) === 404);
+$readStore->setVisibility(1, 'readable', 'public');
+$html = $study(null, 'first');
+check('a public course can be read by anyone, and is noindex', str_contains($html, 'Line a') && str_contains($html, 'noindex, nofollow'));
+check('lesson text is escaped', str_contains($html, '&lt;script&gt;x') && !str_contains($html, '<script>x'));
+check('headings get no ids and images become their description',
+    str_contains($html, '<h3>Contact dialog</h3>') && str_contains($html, '[Image: A cat]') && !str_contains($html, 'evil.example'));
+check('the first lesson links to the next one and to its quiz', str_contains($html, 'href="/quiz/readable/second/study"')
+    && str_contains($html, 'href="/quiz/readable/first"') && !str_contains($html, 'rel="prev"'));
+$html = $study(null, 'third');
+check('previous crosses sections, and the last lesson has no next', str_contains($html, 'href="/quiz/readable/second/study"') && !str_contains($html, 'rel="next"'));
+check('an unknown lesson has no reading page', httpStatus(static fn () => $study(null, 'nope')) === 404);
+$html = $reader(null)->course(['course' => 'readable'])->body;
+check('a readable course page links to both reading and the quiz', str_contains($html, 'href="/quiz/readable/first/study"') && str_contains($html, 'href="/quiz/readable/first"'));
+check('the quiz page links back to the text', str_contains($reader(null)->lesson(['course' => 'readable', 'lesson' => 'first'])->body, 'href="/quiz/readable/first/study"'));
+check('a seed file can opt in and back out, and re-importing it changes nothing',
+    $import->import(['readable' => true] + $seed)['result'] === 'updated' && $readStore->lesson($C, $L)['readable']
+    && $import->import(['readable' => true] + $seed)['result'] === 'unchanged'
+    && $import->import($seed)['result'] === 'updated' && !$readStore->lesson($C, $L)['readable']);
+check('readable must be true or false', CourseImport::validate(['readable' => 'yes'] + $seed) === ['readable: must be true or false.']);
+$old = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+foreach (['001_rate_limit', '002_courses', '003_questions'] as $m) {
+    $old->exec((string) file_get_contents(dirname(__DIR__) . "/migrations/$m.sql"));
+}
+$old->exec("INSERT INTO courses (slug, title, owner_id, created_at, updated_at) VALUES ('built', 'B', NULL, 0, 0), ('mine', 'M', 1, 0, 0)");
+$old->exec((string) file_get_contents(dirname(__DIR__) . '/migrations/004_readable.sql'));
+check('the migration makes existing user courses readable and built-in ones quiz-only',
+    array_map('intval', $old->query('SELECT readable FROM courses ORDER BY slug')->fetchAll(PDO::FETCH_COLUMN)) === [0, 1]);
 
 echo "Module definition\n";
 check('is listed on the projects page', $def['project'] === true && $def['url'] === '/quiz');

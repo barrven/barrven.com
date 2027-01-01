@@ -11,6 +11,7 @@ for the spec, plan and decisions.
 - `module.php`: routes `GET /quiz`, `GET`/`POST /quiz/new` (make a course), `GET`/`POST /quiz/edit/{course}` (edit
   your own course, D22), `GET /quiz/{course}`,
   `POST /quiz/{course}/visibility` and `.../delete` (owner only), `GET /quiz/{course}/{lesson}`,
+  `GET /quiz/{course}/{lesson}/study` (read the lesson, D28),
   `POST /quiz/{course}/{lesson}/question`, `POST /quiz/{course}/{lesson}/rating` (slugs,
   `CourseStore::SLUG`), `POST .../flag`, and under `.../questions/{id}/`: `POST compare`, `GET`/`POST comments`,
   `POST comments/{id}/delete` (D27). Fixed routes come before the slug routes.
@@ -34,6 +35,8 @@ for the spec, plan and decisions.
   Windows-1252). Never stored; the text then goes through `CourseBuilder` like pasted text.
 - `CoursePrompt.php`: the copyable "have an AI write it" prompt on `/quiz/new` (`data/coursePrompt.md`, D24); the
   page's `course-prompt.js` fills in the title and description. Nothing is sent to a model.
+- `LessonText.php`: a lesson's Markdown as HTML for `views/study.php` (D28). Show lesson text only through it, and only
+  when the lesson's `readable` is true.
 - `RateLimiter.php`: per-visitor hourly and global daily caps on live calls (SQLite,
   `migrations/001_rate_limit.sql`). `ClientIp.php`: the visitor's IP, Cloudflare-aware.
 - `QuizGenerator.php`: builds the prompt from a `CourseStore::lesson()` record, calls the
@@ -59,7 +62,7 @@ for the spec, plan and decisions.
   `quizPrompt.txt`, `responseSchema.json`, `exampleRes.json`.
 - `bin/import-course.php`, `tests/run.php`, `docs/`.
 - Assets: `public/assets/quiz/`: `quiz.css`, `quiz.js` (lesson page), `course-prompt.js` (new course page), `stats.js`
-  (localStorage stats, no DOM), `stats-panel.js` (course page stats and review list, for
+  (localStorage stats, no DOM), `progress.js` (lessons marked as read, `quiz.read.v1`), `stats-panel.js` (course page stats and review list, for
   that course only).
 
 ## Config (`.env`, git-ignored)
@@ -93,6 +96,8 @@ for the spec, plan and decisions.
   `CourseStore` read that serves a page or a question; owner actions check `owner_id` in SQL.
 - User-made course text is as untrusted as model output: escape it, and it only ever reaches the
   model inside the lesson boundary (D18). The model never writes lesson text (D21).
+- Core 1 is quiz-only: never show its lesson text or set `"readable": true` in its seed file unless the owner confirms
+  the right to publish it (D28).
 - A slug never changes once published (D15): links and visitors' stats depend on it.
   Edit titles freely; don't rename slugs in a seed file.
 - Visitors see provider errors only as `The <provider> API request failed with status N.`
@@ -150,6 +155,7 @@ link (D22); the course's own slug never changes. `edit` is a reserved course slu
 
 1. Write `data/seed/<slug>.json` (format 1, D14): `format`, `slug`, `title`,
    `description`, `sections[{title, description, lessons[{slug, title, content}]}]`.
+   Optional `"readable": true` lets visitors read the lessons (D28); without it the course is quiz-only.
    UTF-8 only; convert Windows-1252 text before it goes in. Titles without numbers
    (positions number them); slugs `[a-z0-9]+(-[a-z0-9]+)*`, at most 80 characters, lesson
    slugs unique within the course, course slug not in `CourseImport::RESERVED`.

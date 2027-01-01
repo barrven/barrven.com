@@ -40,6 +40,8 @@
   text into sections and lessons, private or public-by-link, owner can switch and delete.
   `CourseBuilder`, `CourseImport::create()`, owner-aware `CourseStore`, tests, privacy policy.
 
+- [x] **Read a course** (`decisions.md` D28): a study page per lesson, read marks, Core 1 kept quiz-only.
+
 ## Next
 
 Roughly in priority order, carried over from the original `todo.md`. (Item 1, courses in

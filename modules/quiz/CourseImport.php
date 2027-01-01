@@ -63,6 +63,10 @@ final class CourseImport
         self::checkTitle($data['title'] ?? null, 'title', $problems);
         self::checkDescription($data['description'] ?? '', 'description', $problems);
 
+        if (!is_bool($data['readable'] ?? false)) {
+            $problems[] = 'readable: must be true or false.';
+        }
+
         $sections = $data['sections'] ?? null;
         if (!is_array($sections) || !array_is_list($sections)) {
             $problems[] = 'sections: must be a list.';
@@ -124,6 +128,8 @@ final class CourseImport
         }
 
         $course = self::normalize($data);
+        // Off unless the file says so: a built-in course's text may not be ours to publish (D28).
+        $readable = ($data['readable'] ?? false) === true ? 1 : 0;
         $summary = [
             'slug' => $course['slug'],
             'sections' => count($course['sections']),
@@ -132,7 +138,7 @@ final class CourseImport
 
         $this->db->exec('BEGIN IMMEDIATE');
         try {
-            $stmt = $this->db->prepare('SELECT course_id, owner_id, status, visibility FROM courses WHERE slug = ?');
+            $stmt = $this->db->prepare('SELECT course_id, owner_id, status, visibility, readable FROM courses WHERE slug = ?');
             $stmt->execute([$course['slug']]);
             $existing = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -143,6 +149,7 @@ final class CourseImport
             $unchanged = $existing !== false
                 && $existing['status'] === 'published'
                 && $existing['visibility'] === 'public'
+                && (int) $existing['readable'] === $readable
                 && (new CourseStore($this->db))->export($course['slug']) === $course;
 
             if ($unchanged) {
@@ -169,6 +176,11 @@ final class CourseImport
                 $update->bindValue(4, $courseId, PDO::PARAM_INT);
                 $update->execute();
             }
+
+            $flag = $this->db->prepare('UPDATE courses SET readable = ? WHERE course_id = ?');
+            $flag->bindValue(1, $readable, PDO::PARAM_INT);
+            $flag->bindValue(2, $courseId, PDO::PARAM_INT);
+            $flag->execute();
 
             $this->replaceContent($courseId, $course['sections']);
             $this->db->exec('COMMIT');

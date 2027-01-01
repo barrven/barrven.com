@@ -642,3 +642,18 @@ and the quiz signs in with them.
   the owner's text.
 - Ratings from before this exist only in the visitor stats (question text only, up to 300 characters); not imported.
 - Privacy policy updated.
+
+## D28. Reading a course: a study page per lesson, and quiz-only courses
+
+**Status: built.** The first step of making the quiz a place to study; generating a course on the site comes next.
+
+- **`GET /quiz/{course}/{lesson}/study`** shows the lesson's text with previous and next links and "Quiz me on this". The
+  quiz keeps its URL, so old links still work. Whoever can open a course can read it.
+- **`courses.readable`** says whether the text may be shown. User-made courses: yes. Built-in ones: only when the
+  seed file has `"readable": true`. Core 1 doesn't, because its lessons come from another company's course and we
+  haven't confirmed the right to publish them, so it stays quiz-only: its study URLs are 404 and nothing links to them.
+- **Untrusted text** (`LessonText`): `Core\Markdown` escapes it; heading ids are dropped so a heading can't shadow an element
+  a site script looks up; images show as their description. Single line breaks are kept, for pasted notes.
+- **Marked as read** is per browser (`localStorage`, `quiz.read.v1`, `progress.js`). Saving it to the account is later work.
+- Study pages are `noindex, nofollow`: their text and links are visitors'.
+- Privacy policy and the sharing text say that a public course can be read in full.
