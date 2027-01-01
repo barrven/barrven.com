@@ -61,9 +61,9 @@ final class CourseDrafts
     }
 
     /**
-     * @return array{id:int,topic:string,level:string,size:string,title:string,description:string,planning:bool,error:?string,
+     * @return array{id:int,topic:string,level:string,size:string,title:string,description:string,planning:bool,elapsed:int,error:?string,
      *     sections:?list<array{title:string,lessons:list<array{title:string,covers:string}>}>,
-     *     lessons:list<array{position:int,section:string,section_no:int,title:string,covers:string,content:?string,writing:bool,error:?string}>}|null
+     *     lessons:list<array{position:int,section:string,section_no:int,title:string,covers:string,content:?string,writing:bool,elapsed:int,error:?string}>}|null
      */
     public function get(int $userId, int $id): ?array
     {
@@ -71,7 +71,10 @@ final class CourseDrafts
         if ($row === null) {
             return null;
         }
-        $fresh = ($this->clock)() - self::STALE;
+        $now = ($this->clock)();
+        $fresh = $now - self::STALE;
+        // Seconds the model call has been running, for the progress bar.
+        $elapsed = static fn (mixed $started): int => $started === null ? 0 : max(0, $now - (int) $started);
 
         return [
             'id' => $id,
@@ -81,6 +84,7 @@ final class CourseDrafts
             'title' => (string) $row['title'],
             'description' => (string) $row['description'],
             'planning' => $row['started_at'] !== null && (int) $row['started_at'] > $fresh,
+            'elapsed' => $elapsed($row['started_at']),
             'error' => $row['error'] === null ? null : (string) $row['error'],
             'sections' => $row['outline'] === null ? null : json_decode((string) $row['outline'], true, 32, JSON_THROW_ON_ERROR),
             'lessons' => array_map(static fn (array $l): array => [
@@ -91,6 +95,7 @@ final class CourseDrafts
                 'covers' => (string) $l['covers'],
                 'content' => $l['content'] === null ? null : (string) $l['content'],
                 'writing' => $l['started_at'] !== null && (int) $l['started_at'] > $fresh,
+                'elapsed' => $elapsed($l['started_at']),
                 'error' => $l['error'] === null ? null : (string) $l['error'],
             ], $this->all('SELECT * FROM draft_lessons WHERE draft_id = :id ORDER BY position', ['id' => $id])),
         ];

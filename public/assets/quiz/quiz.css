@@ -319,3 +319,7 @@ a.quiz-stat .quiz-stat-label { color: var(--accent); }
     .quiz-outline-lesson { margin-left: 12px; }
 }
 #quiz-draft > .quiz-delete { margin-top: 24px; }
+
+/* Filled by generate.js from the real progress, unlike the question loader's loop. */
+.quiz-write-bar { height: 18px; margin-bottom: 16px; }
+.quiz-write-bar .progress { animation: none; transition: width .3s linear; }

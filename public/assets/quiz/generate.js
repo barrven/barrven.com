@@ -13,6 +13,42 @@
     var POLL_MS = 4000;
     var MAX_LOST = 30;   // polls in a row without an answer before giving up
 
+    // ---- progress ----
+    //
+    // Finished lessons are counted. The model reports nothing while it works on one, so that lesson's share
+    // fills by how long it has run against how long one usually takes, slowing down near the end: it never
+    // claims to be finished before it is.
+    var PLAN_SECONDS = { short: 5, medium: 8, long: 12 };
+    var lessonSeconds = 15;   // typical time for one lesson; measured from the first one this page sees written
+    var measured = 0;
+    var job = null;           // {done, total, started, typical} while the bar is running
+    var shown = 0;
+
+    function share(seconds, typical) {
+        return seconds < typical ? 0.85 * seconds / typical : 0.85 + 0.12 * (1 - Math.exp((typical - seconds) / typical));
+    }
+
+    function draw() {
+        if (!job || !bar) { return; }
+        var running = job.started === null ? 0 : share((Date.now() - job.started) / 1000, job.typical);
+        shown = Math.max(shown, Math.min(1, (job.done + running) / job.total));   // never backwards
+        bar.querySelector('.progress').style.width = (100 * shown).toFixed(1) + '%';
+        bar.setAttribute('aria-valuenow', String(Math.round(100 * shown)));
+    }
+
+    // `elapsed`: seconds the call now running has had so far, or null when none is running.
+    function progress(done, total, elapsed, typical) {
+        job = { done: done, total: total, started: elapsed === null ? null : Date.now() - 1000 * elapsed, typical: typical };
+        draw();
+    }
+
+    function finish() {
+        progress(1, 1, null, 1);
+        return wait(400).then(function () { location.reload(); });   // long enough to see it full
+    }
+
+    setInterval(draw, 250);
+
     function wait(ms) {
         return new Promise(function (resolve) { setTimeout(resolve, ms); });
     }
@@ -39,6 +75,8 @@
     function stopped(text) {
         status.textContent = text;
         status.classList.add('error-msg');
+        job = null;
+        shown = 0;
         if (bar) { bar.hidden = true; }
         if (retry) { retry.hidden = false; }
     }
@@ -73,12 +111,14 @@
     // ---- the outline ----
 
     function plan(again) {
+        var typical = PLAN_SECONDS[page.dataset.size] || PLAN_SECONDS.medium;
         busy('Planning the course. This usually takes under a minute.');
         drive(function (state) {
-            if (state.outline === 'ready') { location.reload(); return null; }
-            if (state.outline === 'busy') { return 'poll'; }
+            if (state.outline === 'ready') { finish(); return null; }
+            if (state.outline === 'busy') { progress(0, 1, state.elapsed, typical); return 'poll'; }
             if (state.outline === 'failed' && !again) { stopped(state.error); return null; }
             again = false;
+            progress(0, 1, 0, typical);
             return '/outline';
         });
     }
@@ -95,18 +135,30 @@
     }
 
     function write(again) {
+        var sent = null;   // {n, at}: the lesson this page just asked for
         busy('Writing the lessons.');
         drive(function (state) {
             var done = state.lessons.filter(function (l) { return l.status === 'done'; }).length;
+            var total = state.lessons.length;
             showLessons(state.lessons);
-            if (done === state.lessons.length) { location.reload(); return null; }
+            if (sent && state.lessons[sent.n - 1].status === 'done') {
+                var took = (Date.now() - sent.at) / 1000;
+                lessonSeconds = measured === 0 ? took : (lessonSeconds * measured + took) / (measured + 1);
+                lessonSeconds = Math.max(1, lessonSeconds);
+                measured++;
+            }
+            sent = null;
+            if (done === total) { finish(); return null; }
             busy(done + ' of ' + state.lessons.length + ' lessons written. You can leave this page and come back: it carries on when you open it again.');
-            if (state.lessons.some(function (l) { return l.status === 'busy'; })) { return 'poll'; }
+            var running = state.lessons.find(function (l) { return l.status === 'busy'; });
+            if (running) { progress(done, total, running.elapsed, lessonSeconds); return 'poll'; }
             var failed = state.lessons.find(function (l) { return l.status === 'failed'; });
             if (failed && !again) { stopped('Lesson ' + failed.n + ': ' + failed.error); return null; }
             again = false;
             var next = failed || state.lessons.find(function (l) { return l.status === 'waiting'; });
             showLessons([{ n: next.n, status: 'busy' }]);
+            progress(done, total, 0, lessonSeconds);
+            sent = { n: next.n, at: Date.now() };
             return '/lessons/' + next.n;
         });
     }
@@ -118,15 +170,16 @@
         busy('Writing lesson ' + n + ' again.');
         drive(function (state) {
             var lesson = state.lessons.find(function (l) { return l.n === n; });
-            if (state.lessons.some(function (l) { return l.status === 'busy'; })) { return 'poll'; }
-            if (!sent) { sent = true; return '/lessons/' + n + '?rewrite=1'; }
+            var running = state.lessons.find(function (l) { return l.status === 'busy'; });
+            if (running) { progress(0, 1, running.elapsed, lessonSeconds); return 'poll'; }
+            if (!sent) { sent = true; progress(0, 1, 0, lessonSeconds); return '/lessons/' + n + '?rewrite=1'; }
             if (lesson.status === 'failed') {
                 stopped('Lesson ' + n + ' was not changed: ' + lesson.error);
                 page.querySelectorAll('[data-rewrite]').forEach(function (b) { b.disabled = false; });
                 return null;
             }
             location.hash = 'lesson-' + n;
-            location.reload();
+            finish();
             return null;
         });
     }

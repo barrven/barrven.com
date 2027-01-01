@@ -37,7 +37,7 @@ $row = static function (string $kind, string $title, string $covers): void { ?>
     </li>
 <?php };
 ?>
-<div class="quiz" id="quiz-draft" data-step="<?= e($step) ?>" data-base="<?= e($base) ?>">
+<div class="quiz" id="quiz-draft" data-step="<?= e($step) ?>" data-base="<?= e($base) ?>" data-size="<?= e($draft['size']) ?>">
     <p class="eyebrow">Infini Quiz &middot; Draft</p>
     <h1 class="page-title"><?= e($draft['title'] !== '' ? $draft['title'] : 'Planning your course') ?></h1>
     <p class="muted"><?= e($draft['topic']) ?> &middot; <?= e(CourseWriter::LEVELS[$draft['level']] ?? '') ?> &middot; <a href="<?= e(url('/quiz/generate')) ?>">Generate a course</a></p>
@@ -51,7 +51,7 @@ $row = static function (string $kind, string $title, string $covers): void { ?>
 
     <?php if ($step === 'outline' || $step === 'write'): ?>
         <p class="quiz-write-status" data-status role="status"></p>
-        <div class="progress-bar" data-progress hidden><div class="progress"></div></div>
+        <div class="progress-bar quiz-write-bar" data-progress role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" hidden><div class="progress"></div></div>
         <p class="btn-row"><button type="button" class="btn" data-retry hidden>Try again</button></p>
     <?php endif; ?>
 
@@ -88,6 +88,7 @@ $row = static function (string $kind, string $title, string $covers): void { ?>
         <?php if ($step === 'review'): ?>
             <p>All the lessons are written. Read them through: an AI can get things wrong, and the quiz will ask about whatever the text says.</p>
             <p class="quiz-write-status" data-status role="status"></p>
+            <div class="progress-bar quiz-write-bar" data-progress role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" hidden><div class="progress"></div></div>
             <form method="post" action="<?= e($base . '/publish') ?>">
                 <?= csrf_field() ?>
                 <button type="submit" class="btn">Save as a private course</button>
