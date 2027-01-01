@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * @var array{course:string,courseTitle:string,section:string,sectionPosition:int,lesson:string,title:string,position:int,content:string} $lesson
+ * @var array{course:string,courseTitle:string,section:string,sectionPosition:int,lesson:string,title:string,position:int,content:string,aiWritten:bool} $lesson
  * @var string $html the lesson text, from LessonText::html()
  * @var array{position:int,slug:string,title:string}|null $previous
  * @var array{position:int,slug:string,title:string}|null $next
@@ -17,6 +17,10 @@ $courseUrl = url('/quiz/' . $lesson['course']);
         <?= e($lesson['courseTitle']) ?> &middot; Section <?= e($lesson['sectionPosition']) ?>: <?= e($lesson['section']) ?>
         &middot; Lesson <?= e($lesson['position']) ?> of <?= e($total) ?> &middot; <a href="<?= e($courseUrl) ?>">All lessons</a>
     </p>
+
+    <?php if ($lesson['aiWritten']): ?>
+        <p class="muted"><span class="quiz-badge">Written by AI</span> It can contain mistakes: check anything important.</p>
+    <?php endif; ?>
 
     <div class="prose quiz-study-text"><?= $html /* LessonText: Core\Markdown escapes all source text */ ?></div>
 

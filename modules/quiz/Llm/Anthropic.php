@@ -16,6 +16,8 @@ final class Anthropic extends Client
     public const DEFAULT_MODEL = 'claude-haiku-5-5';
     private const URL = 'https://api.anthropic.com/v1/messages';
     private const VERSION = '2023-06-01';
+    private const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
+    private const FALLBACK_MODELS = ['claude-sonnet-5-6', 'claude-sonnet-5-5', 'claude-opus-5-6', 'claude-opus-5-5', 'claude-opus-5'];
 
     public function name(): string
     {
@@ -26,10 +28,15 @@ final class Anthropic extends Client
     {
         $tool = is_string($schema['name'] ?? null) ? $schema['name'] : 'respond';
 
-        $reply = $this->post(self::URL, [
-            'x-api-key: ' . $this->apiKey,
-            'anthropic-version: ' . self::VERSION,
-        ], [
+        $headers = ['x-api-key: ' . $this->apiKey, 'anthropic-version: ' . self::VERSION];
+        $extra = $this->effort === null ? [] : ['output_config' => ['effort' => $this->effort]];
+        if ($this->effort !== null && in_array($this->model, self::FALLBACK_MODELS, true)) {
+            // A request the safety classifiers stop by mistake is retried by the API on another model.
+            $headers[] = 'anthropic-beta: ' . self::FALLBACK_BETA;
+            $extra['fallbacks'] = 'default';
+        }
+
+        $reply = $this->post(self::URL, $headers, $extra + [
             'model' => $this->model,
             'max_tokens' => 10000,
             'system' => $system,
@@ -43,6 +50,15 @@ final class Anthropic extends Client
         ]);
         if (isset($reply['error'])) {
             return ['error' => (string) $reply['error']];
+        }
+
+        // Cut off or refused: whatever is in the reply can't be trusted to be whole.
+        $stop = $reply['stop_reason'] ?? null;
+        if ($stop === 'refusal') {
+            return ['error' => 'The AI declined to write this.'];
+        }
+        if (in_array($stop, ['max_tokens', 'schema_enforcement_failed'], true)) {
+            return ['error' => 'The Anthropic API returned an incomplete answer. Please try again.'];
         }
 
         foreach ($reply['content'] ?? [] as $block) {

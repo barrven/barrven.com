@@ -52,7 +52,10 @@ use Modules\Account\Auth;
             </div>
         <?php endif; ?>
         <?php if (count($owned) < $maxOwned): ?>
-            <p><a class="btn" href="<?= e(url('/quiz/new')) ?>">Make a course</a></p>
+            <p class="btn-row">
+                <a class="btn" href="<?= e(url('/quiz/generate')) ?>">Generate a course with AI</a>
+                <a class="btn btn-secondary" href="<?= e(url('/quiz/new')) ?>">Use my own text</a>
+            </p>
         <?php else: ?>
             <p class="muted">You have <?= e($maxOwned) ?> courses, the most allowed. Delete one to make another.</p>
         <?php endif; ?>

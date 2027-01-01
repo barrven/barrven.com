@@ -31,6 +31,7 @@ abstract class Client
         private readonly bool $verboseErrors = false,
         ?\Closure $logger = null,
         private readonly int $timeout = 60,
+        protected readonly ?string $effort = null,
     ) {
         $this->transport = $transport;
         $this->logger = $logger;

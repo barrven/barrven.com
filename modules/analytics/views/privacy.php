@@ -131,6 +131,12 @@ $retainYears = (int) round(Store::RETAIN_DAYS / 365);
         you. A public course can be opened by anyone, who can read its full text, and is shown on the quiz page's list of public courses with its title and description, without your username. When someone takes
         a quiz on a course, that course's text is sent to the AI provider to write the questions, as above.
     </p>
+    <p>
+        You can also have a course written for you. The topic you type, and the outline as you edit it, are sent to the AI
+        provider (Anthropic or OpenAI) without your username, email address or IP address. The draft is stored under your account until you
+        save it as a course or delete it, or until 30 days pass without a change. To limit how much anyone can generate, a record of
+        each request (your account and the time, not the topic) is kept for a day.
+    </p>
 
     <h2 id="feedback">Feedback from my other software and this site</h2>
     <p>

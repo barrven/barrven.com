@@ -29,6 +29,8 @@ final class Factory
      * @param string $model    empty means the provider's default model
      * @param bool $verboseErrors include the provider's error message in errors (APP_DEBUG)
      * @param \Closure|null $logger receives a line per failed request
+     * @param int $timeout seconds to wait for the reply
+     * @param string|null $effort how hard an Anthropic model thinks ("low" ...); null leaves the model's default
      * @throws \InvalidArgumentException for an unknown provider
      */
     public static function create(
@@ -38,6 +40,8 @@ final class Factory
         ?\Closure $transport = null,
         bool $verboseErrors = false,
         ?\Closure $logger = null,
+        int $timeout = 60,
+        ?string $effort = null,
     ): Client {
         $provider = strtolower(trim($provider)) ?: self::DEFAULT_PROVIDER;
         $class = self::PROVIDERS[$provider] ?? null;
@@ -47,6 +51,6 @@ final class Factory
             );
         }
 
-        return new $class($apiKey, trim($model) ?: $class::DEFAULT_MODEL, $transport, $verboseErrors, $logger);
+        return new $class($apiKey, trim($model) ?: $class::DEFAULT_MODEL, $transport, $verboseErrors, $logger, $timeout, $effort);
     }
 }

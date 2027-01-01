@@ -26,6 +26,7 @@ Behaviour of Infini Quiz as ported from `venabar.com-MVC`. Items marked
 | Method | Path | Behaviour |
 |---|---|---|
 | GET | `/quiz` | Course list. Listed on `/projects`, not in the nav. |
+| GET, POST | `/quiz/generate`, `/quiz/generate/{draft}...` | Generate a course (D29). Signed in; someone else's draft is 404. |
 | GET | `/quiz/{course}` | One course: its sections and lessons. 404 if not visible. |
 | GET | `/quiz/{course}/{lesson}` | Quiz page for one lesson. 404 if not visible. |
 | GET | `/quiz/{course}/{lesson}/study` | The lesson's text to read (D28). 404 if not visible or the course is quiz-only. |

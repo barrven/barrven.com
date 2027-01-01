@@ -11,7 +11,7 @@ with switchable colour themes and site accounts shared by the tier list and quiz
   Ubuntu; PHP's built-in server locally.
 - SQLite, one database file per module (`storage/db/<module>.sqlite`).
 - Config from a git-ignored `.env` (`APP_ENV`, `APP_DEBUG`, `APP_URL`, plus the
-  quiz module's `QUIZ_MODEL_PROVIDER`, `QUIZ_MODEL`, `QUIZ_API_KEY`, `QUIZ_LIMIT_PER_HOUR`, `QUIZ_LIMIT_PER_DAY`, `QUIZ_MODE`, and the randomizer's `ETUDE_API_KEY`, `ETUDE_MODEL`, `ETUDE_LIMIT_PER_HOUR`, `ETUDE_LIMIT_PER_DAY`, `ETUDE_MODE`), parsed by hand in
+  quiz module's `QUIZ_MODEL_PROVIDER`, `QUIZ_MODEL`, `QUIZ_API_KEY`, `QUIZ_LIMIT_PER_HOUR`, `QUIZ_LIMIT_PER_DAY`, `QUIZ_MODE`, optional `QUIZ_COURSE_*` for course writing (see `modules/quiz/CLAUDE.md`), and the randomizer's `ETUDE_API_KEY`, `ETUDE_MODEL`, `ETUDE_LIMIT_PER_HOUR`, `ETUDE_LIMIT_PER_DAY`, `ETUDE_MODE`), parsed by hand in
   `src/config.php` into constants and the environment.
 - The server's working tree is the live site: edits to `/var/www/barrven.com`
   (a git checkout) go live immediately.

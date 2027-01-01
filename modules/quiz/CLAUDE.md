@@ -35,6 +35,9 @@ for the spec, plan and decisions.
   Windows-1252). Never stored; the text then goes through `CourseBuilder` like pasted text.
 - `CoursePrompt.php`: the copyable "have an AI write it" prompt on `/quiz/new` (`data/coursePrompt.md`, D24); the
   page's `course-prompt.js` fills in the title and description. Nothing is sent to a model.
+- Generating a course (D29): `DraftController.php` (`/quiz/generate...`, its own routes and pages `views/generate.php`, `views/draft.php`),
+  `CourseDrafts.php` (drafts, the per-draft lock and the daily limits; every read is scoped to the account), `CourseWriter.php` (builds the
+  prompts from `data/outlinePrompt.txt` and `lessonPrompt.txt`, checks and cleans what comes back), `public/assets/quiz/generate.js`.
 - `LessonText.php`: a lesson's Markdown as HTML for `views/study.php` (D28). Show lesson text only through it, and only
   when the lesson's `readable` is true.
 - `RateLimiter.php`: per-visitor hourly and global daily caps on live calls (SQLite,
@@ -73,6 +76,9 @@ for the spec, plan and decisions.
 - `QUIZ_API_KEY`: key for that provider. Required for real questions.
 - `QUIZ_LIMIT_PER_HOUR` (per visitor, default 30) and `QUIZ_LIMIT_PER_DAY` (everyone,
   default 300): rate limits on live calls. `0` = off.
+- Course writing (D29), all optional: `QUIZ_COURSE_PROVIDER`, `QUIZ_COURSE_API_KEY`, `QUIZ_COURSE_MODEL` (default: the quiz's provider and
+  key, `claude-sonnet-5-6` on Anthropic); `QUIZ_COURSE_LESSONS_PER_ACCOUNT` (40) / `_PER_DAY` (200) and `QUIZ_COURSE_OUTLINES_PER_ACCOUNT` (10) /
+  `_PER_DAY` (50) per day, `0` = off.
 - `QUIZ_MODE=test`: serve `data/exampleRes.json` instead of calling a provider.
 
 ## Commands
@@ -95,7 +101,7 @@ for the spec, plan and decisions.
   the same as one that doesn't exist. Pass the viewer (`Auth::user()['id']`) to every
   `CourseStore` read that serves a page or a question; owner actions check `owner_id` in SQL.
 - User-made course text is as untrusted as model output: escape it, and it only ever reaches the
-  model inside the lesson boundary (D18). The model never writes lesson text (D21).
+  model inside the lesson boundary (D18). The model writes lesson text only through `CourseWriter` (D29).
 - Core 1 is quiz-only: never show its lesson text or set `"readable": true` in its seed file unless the owner confirms
   the right to publish it (D28).
 - A slug never changes once published (D15): links and visitors' stats depend on it.
@@ -122,7 +128,7 @@ for the spec, plan and decisions.
   question may come from a private course. Saving or comparing a question must never cost the visitor their question.
 - A comment is shown on every rewording of its question, never across courses. Erase an account's comments in
   `QuestionStore::deleteCommentsBy()` (called by `Modules\Account\AccountDeleter`).
-- Nothing from the request goes into the prompt; the route's slugs only select a lesson. The
+- Nothing from the request goes into the question prompt (course writing takes the topic and outline, inside the boundary, D29); the route's slugs only select a lesson. The
   do-not-repeat history comes from `History` (the session), never from the browser.
 - Build DOM in JS with `textContent`, never `innerHTML` with model or course text.
 - The API call goes through `site.postJson()` so it carries the CSRF token.

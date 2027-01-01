@@ -26,7 +26,7 @@ final class CourseImport
      * Course slugs kept for fixed routes under /quiz, now or planned (D15:
      * fixed routes are registered before the slug routes and win).
      */
-    public const RESERVED = ['api', 'new', 'edit'];
+    public const RESERVED = ['api', 'new', 'edit', 'generate'];
 
     /** @var \Closure(): int */
     private \Closure $clock;
@@ -197,12 +197,12 @@ final class CourseImport
      * once as private or public. The file's slug is only a starting point: the
      * first free one is used (`slug`, `slug-2`, ...), so a user can't take a
      * name or collide with a built-in course, and the count and the slug are
-     * settled in one transaction.
+     * settled in one transaction. `$aiWritten` marks a course the site's model wrote (D29).
      *
      * @return array{result:'created',slug:string,sections:int,lessons:int}
      * @throws \InvalidArgumentException when the data is invalid or the user is at the course limit
      */
-    public function create(int $ownerId, string $visibility, mixed $data): array
+    public function create(int $ownerId, string $visibility, mixed $data, bool $aiWritten = false): array
     {
         if (!in_array($visibility, ['private', 'public'], true)) {
             throw new \InvalidArgumentException('visibility: must be private or public.');
@@ -230,8 +230,8 @@ final class CourseImport
 
             $now = ($this->clock)();
             $insert = $this->db->prepare(
-                "INSERT INTO courses (slug, title, description, owner_id, status, visibility, created_at, updated_at)
-                 VALUES (?, ?, ?, ?, 'published', ?, ?, ?)"
+                "INSERT INTO courses (slug, title, description, owner_id, status, visibility, created_at, updated_at, ai_written)
+                 VALUES (?, ?, ?, ?, 'published', ?, ?, ?, ?)"
             );
             $insert->bindValue(1, $slug);
             $insert->bindValue(2, $course['title']);
@@ -240,6 +240,7 @@ final class CourseImport
             $insert->bindValue(5, $visibility);
             $insert->bindValue(6, $now, PDO::PARAM_INT);
             $insert->bindValue(7, $now, PDO::PARAM_INT);
+            $insert->bindValue(8, $aiWritten ? 1 : 0, PDO::PARAM_INT);
             $insert->execute();
 
             $this->replaceContent((int) $this->db->lastInsertId(), $course['sections']);

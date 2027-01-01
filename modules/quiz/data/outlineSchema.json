@@ -1,0 +1,4 @@
+{"name":"course_outline","strict":true,"schema":{"type":"object","additionalProperties":false,"required":["problem","title","description","sections"],"properties":{
+"problem":{"type":"string"},"title":{"type":"string"},"description":{"type":"string"},
+"sections":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["title","lessons"],"properties":{"title":{"type":"string"},
+"lessons":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["title","covers"],"properties":{"title":{"type":"string"},"covers":{"type":"string"}}}}}}}}}}
