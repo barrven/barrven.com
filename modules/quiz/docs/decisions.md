@@ -684,3 +684,21 @@ copyable prompt (D24) stay.
 - **Accuracy:** the review page asks the user to read the lessons, and the course and its lessons say "Written by AI"
   (`courses.ai_written`), including after edits.
 - Privacy policy updated.
+
+## D30. Pictures in lessons, added by hand
+
+**Status: built.** Adding them automatically (from Wikimedia Commons, as the model writes a lesson) is planned on top of this.
+
+- **The text holds a tag**, `![description](image/<id>)`, so a picture can be moved by editing the text and survives the
+  text round trip (D22). `lesson_images` keeps the rest: description, caption, credit, source link, size and file. What a lesson shows comes
+  from the table; the tag's own words are what the quiz's model reads (`LessonText::forModel`).
+- **Pictures belong to the course**, not a lesson, so renaming or moving lessons doesn't lose them. An id works only in its own course;
+  any other image in a lesson still shows as its description (D28).
+- **Never stored as uploaded:** `CourseImages` decodes with GD, scales to 1600 px and writes a new WebP on a white background. That drops
+  camera data (location), anything hidden in the file and animation. SVG is refused, as it can hold scripts.
+- **Served** by `GET /quiz/{course}/images/{id}` to whoever can read the course, `Cache-Control: private`.
+- **Limits:** 15 MB a file, 100 pictures a course.
+- **Deleted** with the picture, the course (`CourseStore::delete`) or the account (`deleteAllFor`), files included.
+- **The edit page's Pictures box** (`lesson-images.js`) uploads on its own, so unsaved text isn't lost; the tag still has to be saved with the course.
+  A new course has nowhere to keep pictures until it is created, so the box is on the edit page only.
+- Privacy policy updated.

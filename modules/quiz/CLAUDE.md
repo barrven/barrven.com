@@ -40,6 +40,10 @@ for the spec, plan and decisions.
   prompts from `data/outlinePrompt.txt` and `lessonPrompt.txt`, checks and cleans what comes back), `public/assets/quiz/generate.js`.
 - `LessonText.php`: a lesson's Markdown as HTML for `views/study.php` (D28). Show lesson text only through it, and only
   when the lesson's `readable` is true.
+- Pictures in lessons (D30): `ImageController.php` (`/quiz/edit/{course}/images...` for the owner, `GET /quiz/{course}/images/{id}` for readers),
+  `CourseImages.php` (`lesson_images`, `migrations/006_lesson_images.sql`, files in `storage/uploads/quiz`, always re-encoded by GD via `Core\Image`),
+  `public/assets/quiz/lesson-images.js` (the edit page's Pictures box). The text holds only `![description](image/<id>)`. Delete courses only
+  through `CourseStore`, which removes the files too.
 - `RateLimiter.php`: per-visitor hourly and global daily caps on live calls (SQLite,
   `migrations/001_rate_limit.sql`). `ClientIp.php`: the visitor's IP, Cloudflare-aware.
 - `QuizGenerator.php`: builds the prompt from a `CourseStore::lesson()` record, calls the

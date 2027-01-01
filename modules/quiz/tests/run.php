@@ -16,6 +16,7 @@ use Core\Router;
 use Modules\Quiz\Controller;
 use Modules\Quiz\CourseBuilder;
 use Modules\Quiz\CourseFile;
+use Modules\Quiz\CourseImages;
 use Modules\Quiz\CourseDrafts;
 use Modules\Quiz\CourseImport;
 use Modules\Quiz\CoursePrompt;
@@ -24,6 +25,8 @@ use Modules\Quiz\CourseWriter;
 use Modules\Quiz\CourseWriterException;
 use Modules\Quiz\DraftController;
 use Modules\Quiz\History;
+use Modules\Quiz\ImageController;
+use Modules\Quiz\LessonText;
 use Modules\Quiz\Llm\Anthropic;
 use Modules\Quiz\Llm\Factory;
 use Modules\Quiz\Llm\OpenAi;
@@ -1440,6 +1443,90 @@ check('one provider\'s key is never sent to another', $config(['QUIZ_MODEL_PROVI
 foreach ($names as $i => $name) { putenv($savedEnv[$i] === false ? $name : "$name={$savedEnv[$i]}"); }
 putenv($savedMode === false ? 'QUIZ_MODE' : "QUIZ_MODE=$savedMode");
 $_POST = [];
+
+echo "Pictures in lessons (D30)\n";
+if (!Core\Image::available()) {
+    echo "  skip (no GD in this PHP: enable the gd extension to run the picture checks)\n";
+} else {
+    $db = quizDb();
+    $import = new CourseImport($db);
+    foreach ([1 => 'Mine', 2 => 'Theirs'] as $owner => $title) {
+        $import->create($owner, 'private', CourseBuilder::build($title, '', "## First\nText."));
+    }
+    $pics = new CourseImages($db);
+    $tmp = (string) tempnam(sys_get_temp_dir(), 'pic');
+    $big = imagecreatetruecolor(2000, 1000);
+    imagealphablending($big, false);
+    imagesavealpha($big, true);
+    imagefill($big, 0, 0, (int) imagecolorallocatealpha($big, 0, 0, 0, 127));
+    imagepng($big, $tmp);
+    $details = ['alt' => "A map\nof <b>Canada</b>", 'caption' => 'The "Shield"', 'credit' => 'Ann, CC BY 4.0', 'source' => 'https://example.org/map?a=1&b=2'];
+    $refused = static function (callable $f): string {
+        try { $f(); } catch (\InvalidArgumentException $e) { return $e->getMessage(); }
+        return '';
+    };
+
+    $pic = $pics->add(1, 'mine', $tmp, $details, 1000);
+    $stored = CourseImages::dir() . '/' . $pic['file'];
+    $size = getimagesize($stored);
+    check('a picture is scaled down and stored again', [$pic['width'], $pic['height']] === [1600, 800] && [$size[0], $size[1]] === [1600, 800]);
+    $pixel = imagecolorat(imagecreatefromstring((string) file_get_contents($stored)), 5, 5) & 0xFFFFFF;
+    check('a transparent background becomes white', $pixel >= 0xFAFAFA);
+    check('details are kept on one line', $pic['alt'] === 'A map of <b>Canada</b>');
+    check('only the owner can add, change or delete', $pics->add(2, 'mine', $tmp, $details, 1) === null
+        && $pics->update(2, 'mine', $pic['id'], $details) === null && !$pics->delete(2, 'mine', $pic['id'])
+        && $pics->update(2, 'theirs', $pic['id'], $details) === null && !$pics->delete(2, 'theirs', $pic['id']) && is_file($stored));
+    file_put_contents("$tmp.txt", '<svg xmlns="http://www.w3.org/2000/svg"><script>x</script></svg>');
+    check('an SVG or other file is refused', str_contains($refused(static fn () => $pics->add(1, 'mine', "$tmp.txt", $details, 1)), 'picture this page can read'));
+    file_put_contents("$tmp.txt", substr((string) file_get_contents($tmp), 0, 60));
+    check('a damaged picture is refused', $refused(static fn () => $pics->add(1, 'mine', "$tmp.txt", $details, 1)) !== '');
+    check('a description is needed, and a source must be a web link',
+        $refused(static fn () => $pics->add(1, 'mine', $tmp, ['alt' => ' '] + $details, 1)) !== ''
+        && $refused(static fn () => $pics->update(1, 'mine', $pic['id'], ['source' => 'javascript:alert(1)'] + $details)) !== '');
+
+    $tag = "![A map](image/{$pic['id']})";
+    $import->update(1, 'mine', CourseBuilder::build('Mine', '', "## First\nBefore.\n\n$tag\n\n`$tag`"));
+    $as = static fn (?int $id): Controller => new Controller(new CourseStore($db), null, static fn (): ?array => $id === null ? null : ['id' => $id, 'username' => "u$id"], $db);
+    $img = static fn (?int $id): ImageController => new ImageController($db, static fn (): ?array => $id === null ? null : ['id' => $id, 'username' => "u$id"]);
+    $html = $as(1)->study(['course' => 'mine', 'lesson' => 'first'])->body;
+    check('the lesson shows the picture, escaped, with its caption and credit',
+        substr_count($html, '<img src="/quiz/mine/images/' . $pic['id'] . '" alt="A map of &lt;b&gt;Canada&lt;/b&gt;" width="1600"') === 1
+        && str_contains($html, 'The &quot;Shield&quot;') && str_contains($html, 'href="https://example.org/map?a=1&amp;b=2" rel="nofollow noopener">Ann, CC BY 4.0'));
+    check('a tag in code stays text, and saving the course keeps its pictures', str_contains($html, '<code>![A map](image/') && count($pics->forCourse('mine')) === 1);
+    check('another course\'s picture, or an unknown one, shows as its description',
+        str_contains(LessonText::html($tag, 'theirs', $pics->forCourse('theirs')), '[Image: A map]') && !str_contains(LessonText::html($tag), '<img'));
+    check('the model gets the description, not the tag', LessonText::forModel("a $tag b") === 'a [Picture: A map] b');
+    $at = ['course' => 'mine', 'image' => $pic['id']];
+    check('a private course\'s picture is for its owner only', $img(1)->show($at)->status === 200 && str_contains($img(1)->show($at)->headers['Cache-Control'], 'private')
+        && httpStatus(static fn () => $img(2)->show($at)) === 404 && httpStatus(static fn () => $img(null)->show($at)) === 404
+        && httpStatus(static fn () => $img(2)->show(['course' => 'theirs'] + $at)) === 404);
+    (new CourseStore($db))->setVisibility(1, 'mine', 'public');
+    check('a public course\'s picture is for anyone', $img(null)->show($at)->status === 200);
+    check('changing pictures needs a sign-in and your own course', httpStatus(static fn () => $img(null)->add($at)) === 401
+        && httpStatus(static fn () => $img(null)->delete($at)) === 401 && httpStatus(static fn () => $img(2)->delete($at)) === 404);
+    $_POST = ['caption' => '', 'alt' => 'New'];
+    check('details can be changed', json_decode($img(1)->update($at)->body, true)['image']['alt'] === 'New' && $pics->forCourse('mine')[$pic['id']]['credit'] === '');
+    $_POST = [];
+    check('the edit page lists the pictures', str_contains($as(1)->edit(['course' => 'mine'])->body, 'images/' . $pic['id']));
+
+    $second = CourseImages::dir() . '/' . $pics->add(1, 'mine', $tmp, $details, 1001)['file'];
+    check('deleting a picture deletes its file', json_decode($img(1)->delete($at)->body, true) === ['deleted' => true] && !is_file($stored) && is_file($second));
+    $theirs = CourseImages::dir() . '/' . $pics->add(2, 'theirs', $tmp, $details, 1002)['file'];
+    (new CourseStore($db))->delete(2, 'mine');
+    check('a failed delete keeps the files', is_file($second));
+    (new CourseStore($db))->delete(1, 'mine');
+    check('deleting a course deletes its pictures, and only its own', !is_file($second) && is_file($theirs) && count_rows($db, 'lesson_images') === 1);
+    (new CourseStore($db))->deleteAllFor(2);
+    check('deleting an account deletes its pictures', !is_file($theirs) && count_rows($db, 'lesson_images') === 0);
+    $import->create(1, 'private', CourseBuilder::build('Full', '', "## First\nText."));
+    $fill = $db->prepare("INSERT INTO lesson_images (id, course_id, file, width, height, alt, created_at) SELECT ?, course_id, 'x', 1, 1, 'x', 1 FROM courses WHERE slug = 'full'");
+    for ($i = 0; $i < CourseImages::MAX_PER_COURSE; $i++) {
+        $fill->execute([sprintf('%012x', $i)]);
+    }
+    check('a course has a limit on pictures', str_contains($refused(static fn () => $pics->add(1, 'full', $tmp, $details, 1)), 'at most'));
+    unlink($tmp);
+    unlink("$tmp.txt");
+}
 
 echo "Module definition\n";
 check('is listed on the projects page', $def['project'] === true && $def['url'] === '/quiz');

@@ -6,6 +6,7 @@ use Modules\Quiz\Controller;
 use Core\Db;
 use Modules\Quiz\CourseStore;
 use Modules\Quiz\DraftController;
+use Modules\Quiz\ImageController;
 
 return [
     'title' => 'Infini Quiz',
@@ -41,6 +42,10 @@ return [
         ['POST', '/quiz/generate/{draft:\d+}/delete', [DraftController::class, 'delete']],
         ['GET', '/quiz/edit/{course:' . CourseStore::SLUG . '}', [Controller::class, 'edit']],
         ['POST', '/quiz/edit/{course:' . CourseStore::SLUG . '}', [Controller::class, 'update']],
+        ['POST', '/quiz/edit/{course:' . CourseStore::SLUG . '}/images', [ImageController::class, 'add']],
+        ['POST', '/quiz/edit/{course:' . CourseStore::SLUG . '}/images/{image:[0-9a-f]+}', [ImageController::class, 'update']],
+        ['POST', '/quiz/edit/{course:' . CourseStore::SLUG . '}/images/{image:[0-9a-f]+}/delete', [ImageController::class, 'delete']],
+        ['GET', '/quiz/{course:' . CourseStore::SLUG . '}/images/{image:[0-9a-f]+}', [ImageController::class, 'show']],
         ['GET', '/quiz/{course:' . CourseStore::SLUG . '}', [Controller::class, 'course']],
         ['GET', '/quiz/{course:' . CourseStore::SLUG . '}/{lesson:' . CourseStore::SLUG . '}', [Controller::class, 'lesson']],
         ['GET', '/quiz/{course:' . CourseStore::SLUG . '}/{lesson:' . CourseStore::SLUG . '}/study', [Controller::class, 'study']],

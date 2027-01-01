@@ -280,26 +280,35 @@ final class CourseStore
         return $stmt->rowCount() === 1;
     }
 
-    /** Every course the account made, with its sections and lessons (account deletion). */
+    /** Every course the account made, with its sections, lessons and pictures (account deletion). */
     public function deleteAllFor(int $userId): void
     {
+        $images = new CourseImages($this->db);
+        $files = $images->filesOf($userId);
         $stmt = $this->db->prepare('DELETE FROM courses WHERE owner_id = :owner');
         $stmt->bindValue('owner', $userId, PDO::PARAM_INT);
         $stmt->execute();
+        $images->unlink($files);
     }
 
-    /** Delete the owner's course with its sections and lessons. False when the owner has no such course. */
+    /** Delete the owner's course with its sections, lessons and pictures. False when the owner has no such course. */
     public function delete(int $userId, string $slug): bool
     {
         if (!self::isSlug($slug)) {
             return false;
         }
+        $images = new CourseImages($this->db);
+        $files = $images->filesOf($userId, $slug);
         $stmt = $this->db->prepare('DELETE FROM courses WHERE slug = :slug AND owner_id = :owner');
         $stmt->bindValue('slug', $slug);
         $stmt->bindValue('owner', $userId, PDO::PARAM_INT);
         $stmt->execute();
+        if ($stmt->rowCount() !== 1) {
+            return false;
+        }
+        $images->unlink($files);
 
-        return $stmt->rowCount() === 1;
+        return true;
     }
 
     /** @return list<array{position:int,title:string,description:string,lessons:list<array<string,mixed>>}> */

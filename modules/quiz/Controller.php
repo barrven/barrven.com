@@ -119,7 +119,7 @@ final class Controller
 
         return View::page('quiz', 'study', [
             'lesson' => $lesson,
-            'html' => LessonText::html($lesson['content']),
+            'html' => LessonText::html($lesson['content'], $lesson['course'], (new CourseImages($this->db()))->forCourse($lesson['course'])),
             'previous' => $lessons[$at - 1] ?? null,
             'next' => $lessons[$at + 1] ?? null,
             'total' => count($lessons),
@@ -507,11 +507,14 @@ final class Controller
             // The "Have an AI write the text" box (D24): filled here for no-JS, refilled live by course-prompt.js.
             'template' => CoursePrompt::template(),
             'text' => CoursePrompt::render($values['title'], $values['description']),
-        ] : null], [
+        ] : null, 'images' => $editing === null ? [] : array_map(
+            static fn (array $i): array => CourseImages::forPage($i, $editing),
+            array_values((new CourseImages($this->db()))->forCourse($editing)),
+        )], [
             'title' => ($editing === null ? 'New course' : 'Edit course') . ' · Infini Quiz',
             'robots' => 'noindex, nofollow',
             'styles' => ['quiz/quiz.css'],
-            'scripts' => $editing === null ? ['quiz/course-prompt.js'] : [],
+            'scripts' => $editing === null ? ['quiz/course-prompt.js'] : ['quiz/lesson-images.js'],
         ]);
         $response->status = $status;
 

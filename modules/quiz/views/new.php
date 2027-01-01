@@ -6,6 +6,7 @@ declare(strict_types=1);
  * @var list<string> $errors
  * @var string|null $editing the slug of the course being edited, or null for a new one
  * @var array{lesson:int,total:int,lessons:int} $limits
+ * @var list<array<string,mixed>> $images the course's pictures (CourseImages::forPage), when editing
  * @var array{template:string,text:string}|null $prompt the AI prompt box, on a new course only
  */
 ?>
@@ -67,6 +68,9 @@ declare(strict_types=1);
                 <?= e(number_format($limits['total'])) ?>, and at most <?= e($limits['lessons']) ?> lessons.
                 Questions are written by an AI model from your text, so keep it to what you want quizzed on.
             </p>
+<?php if ($editing === null): ?>
+            <p class="hint">You can add pictures to the lessons after you create the course, from its Edit page.</p>
+<?php endif; ?>
         </div>
         <div class="field">
             <label for="file">Or attach a file <span class="hint">(optional)</span></label>
@@ -82,6 +86,45 @@ declare(strict_types=1);
             </p>
 <?php endif; ?>
         </div>
+<?php if ($editing !== null): ?>
+        <?php /* Inside the form, so nothing here has a name: lesson-images.js sends it on its own, and typed text isn't lost. */ ?>
+        <fieldset class="field quiz-pictures" id="quiz-pictures" data-url="<?= e(url('/quiz/edit/' . $editing . '/images')) ?>"
+            data-images="<?= e(json_encode($images, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)) ?>" hidden>
+            <legend>Pictures</legend>
+            <ul class="quiz-picture-list" data-list></ul>
+            <h2 class="quiz-picture-heading" data-heading>Add a picture</h2>
+            <div data-new-only>
+                <label for="picture-file">Picture</label>
+                <input class="input" type="file" id="picture-file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif">
+                <p class="hint">JPEG, PNG, WebP, GIF or AVIF, up to <?= e(Modules\Quiz\CourseImages::MAX_BYTES / 1_000_000) ?> MB. Use pictures you made or are allowed to share.</p>
+            </div>
+            <label for="picture-alt">Description</label>
+            <input class="input" type="text" id="picture-alt" maxlength="<?= e(Modules\Quiz\CourseImages::MAX_ALT) ?>">
+            <p class="hint">What the picture shows, for people who can't see it. The AI that writes questions reads this too.</p>
+            <label for="picture-caption">Caption <span class="hint">(optional, shown under the picture)</span></label>
+            <input class="input" type="text" id="picture-caption" maxlength="<?= e(Modules\Quiz\CourseImages::MAX_CAPTION) ?>">
+            <div class="quiz-picture-pair">
+                <div>
+                    <label for="picture-credit">Credit <span class="hint">(optional)</span></label>
+                    <input class="input" type="text" id="picture-credit" maxlength="<?= e(Modules\Quiz\CourseImages::MAX_CREDIT) ?>" placeholder="Author, licence">
+                </div>
+                <div>
+                    <label for="picture-source">Link to the source <span class="hint">(optional)</span></label>
+                    <input class="input" type="url" id="picture-source" maxlength="<?= e(Modules\Quiz\CourseImages::MAX_SOURCE) ?>" placeholder="https://">
+                </div>
+            </div>
+            <div data-new-only>
+                <label for="picture-place">Where it goes</label>
+                <select class="input" id="picture-place"></select>
+            </div>
+            <p class="quiz-picture-actions">
+                <button type="button" class="btn btn-secondary btn-sm" data-submit>Add picture</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-cancel hidden>Cancel</button>
+                <span class="hint" data-status role="status"></span>
+            </p>
+        </fieldset>
+        <noscript><p class="hint">Adding pictures needs JavaScript.</p></noscript>
+<?php endif; ?>
 <?php if ($editing === null): ?>
         <fieldset class="field quiz-visibility">
             <legend>Who can open it</legend>
