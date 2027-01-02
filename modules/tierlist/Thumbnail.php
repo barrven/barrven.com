@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Tierlist;
 
+use Core\Image;
 use Core\Upload;
 
 /**
@@ -21,7 +22,6 @@ final class Thumbnail
 {
     public const SIZE = 360;               // longest side, in pixels
     public const PREVIEW_SIZE = [1200, 630]; // the shape link previews use
-    private const MAX_PIXELS = 80_000_000; // refuse to decode anything bigger (decompression bombs)
     private const FFMPEG_SECONDS = 20;
 
     public static function dir(int $userId): string
@@ -95,7 +95,7 @@ final class Thumbnail
 
     public static function canMakeImages(): bool
     {
-        return function_exists('imagecreatetruecolor') && function_exists('imagecopyresampled');
+        return Image::available();
     }
 
     /** Path of the ffmpeg program, or null when it isn't installed or can't be run from here. */
@@ -117,7 +117,7 @@ final class Thumbnail
 
     private static function fromImage(string $source, string $mime, string $base): ?string
     {
-        $image = self::load($source, $mime);
+        $image = Image::load($source, $mime);
         if ($image === null) {
             return null;
         }
@@ -146,45 +146,6 @@ final class Thumbnail
         return self::publish($ok, $temp, $path);
     }
 
-    /** Decode an image file, right way up; null when it can't be read or is too big to decode here. */
-    private static function load(string $source, string $mime): ?\GdImage
-    {
-        if (!self::canMakeImages()) {
-            return null;
-        }
-        $info = @getimagesize($source);
-        if ($info === false) {
-            return null;
-        }
-        [$width, $height] = $info;
-        if ($width < 1 || $height < 1 || $width * $height > self::MAX_PIXELS || !self::fitsInMemory($width, $height)) {
-            return null;
-        }
-
-        $loader = match ($mime) {
-            'image/jpeg' => 'imagecreatefromjpeg',
-            'image/png' => 'imagecreatefrompng',
-            'image/gif' => 'imagecreatefromgif',
-            'image/webp' => 'imagecreatefromwebp',
-            'image/bmp' => 'imagecreatefrombmp',
-            'image/avif' => 'imagecreatefromavif',
-            default => null,
-        };
-        if ($loader === null || !function_exists($loader)) {
-            return null;
-        }
-        $image = @$loader($source);
-        if ($image === false) {
-            return null;
-        }
-
-        if ($mime === 'image/jpeg') {
-            $image = self::upright($image, $source);
-        }
-
-        return $image;
-    }
-
     /**
      * The picture chat apps show for a shared list: the whole item on a wide JPEG, over a dimmed,
      * blurred copy of itself. A video uses its thumbnail's frame. Kept next to the thumbnails.
@@ -202,7 +163,7 @@ final class Thumbnail
         }
         $source = Store::isVideo($stored) ? $thumb : Store::uploadDir($userId) . '/' . basename($stored);
         $mime = Upload::detectType($source);
-        $image = $mime === null ? null : self::load($source, $mime);
+        $image = $mime === null ? null : Image::load($source, $mime);
         if ($image === null) {
             return null;
         }
@@ -238,54 +199,6 @@ final class Thumbnail
     private static function previewPath(int $userId, string $stored): string
     {
         return self::dir($userId) . '/' . self::base($stored) . '-preview.jpg';
-    }
-
-    /** A JPEG as the camera meant it to be seen: browsers apply the EXIF orientation, GD doesn't. */
-    private static function upright(\GdImage $image, string $source): \GdImage
-    {
-        if (!function_exists('exif_read_data')) {
-            return $image;
-        }
-        $exif = @exif_read_data($source);
-        $angle = match ((int) ($exif['Orientation'] ?? 1)) {
-            3 => 180,
-            6 => -90,
-            8 => 90,
-            default => 0,
-        };
-        if ($angle === 0) {
-            return $image;
-        }
-        $rotated = imagerotate($image, $angle, 0);
-
-        return $rotated === false ? $image : $rotated;
-    }
-
-    /** Whether decoding a width x height image (about 5 bytes a pixel, twice over) fits in this request's memory. */
-    private static function fitsInMemory(int $width, int $height): bool
-    {
-        $limit = self::memoryLimit();
-        if ($limit < 0) {
-            return true;
-        }
-
-        return $width * $height * 10 < $limit - memory_get_usage();
-    }
-
-    private static function memoryLimit(): int
-    {
-        $value = trim((string) ini_get('memory_limit'));
-        if ($value === '' || $value === '-1') {
-            return -1;
-        }
-        $number = (int) $value;
-
-        return match (strtolower(substr($value, -1))) {
-            'g' => $number * 1024 ** 3,
-            'm' => $number * 1024 ** 2,
-            'k' => $number * 1024,
-            default => $number,
-        };
     }
 
     // ---- Videos ----

@@ -143,7 +143,7 @@ final class QuizGenerator
         return 'Course: ' . $lesson['courseTitle'] . "\n"
             . 'Section: ' . $lesson['section'] . "\n"
             . 'Lesson: ' . $lesson['title'] . "\n\n"
-            . trim($lesson['content']);
+            . trim(LessonText::forModel($lesson['content']));
     }
 
     /**

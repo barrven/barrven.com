@@ -127,8 +127,9 @@ $retainYears = (int) round(Store::RETAIN_DAYS / 365);
     </p>
     <p>
         If you're signed in, you can make your own quiz courses by pasting text. The course (its title, description and
-        text) is stored on this server under your account until you delete it. A private course can only be opened by
-        you. A public course can be opened by anyone, who can read its full text, and is shown on the quiz page's list of public courses with its title and description, without your username. When someone takes
+        text) is stored on this server under your account until you delete it, and so are pictures you add to its lessons, which are
+        saved without hidden details such as where a photo was taken. A private course can only be opened by
+        you. A public course can be opened by anyone, who can read its full text and see its pictures, and is shown on the quiz page's list of public courses with its title and description, without your username. When someone takes
         a quiz on a course, that course's text is sent to the AI provider to write the questions, as above.
     </p>
     <p>

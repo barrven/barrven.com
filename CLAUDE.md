@@ -32,7 +32,7 @@ with switchable colour themes and site accounts shared by the tier list and quiz
     with Range support), `View.php` (templates + shared layout),
     `Modules.php` (discovers `modules/*/module.php`), `Security.php` (session,
     headers/CSP, CSRF), `Db.php` (per-module SQLite + migrations),
-    `Upload.php` (content-sniffed uploads), `Markdown.php` +
+    `Upload.php` (content-sniffed uploads), `Image.php` (safe GD decoding), `Markdown.php` +
     `Highlighter.php` (Markdown and code highlighting), `ClientIp.php` (real
     visitor IP behind Cloudflare), `Consent.php` (the cookie banner's answer and
     the visitor id cookie), `Mailer.php` (the one place
