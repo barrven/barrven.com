@@ -1,0 +1,1 @@
+{"name":"picture_picks","strict":true,"schema":{"type":"object","additionalProperties":false,"required":["picks"],"properties":{"picks":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["spot","picture","alt","caption"],"properties":{"spot":{"type":"integer"},"picture":{"type":"integer"},"alt":{"type":"string"},"caption":{"type":"string"}}}}}}}

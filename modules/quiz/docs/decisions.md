@@ -687,7 +687,7 @@ copyable prompt (D24) stay.
 
 ## D30. Pictures in lessons, added by hand
 
-**Status: built.** Adding them automatically (from Wikimedia Commons, as the model writes a lesson) is planned on top of this.
+**Status: built.** Finding them automatically is D32.
 
 - **The text holds a tag**, `![description](image/<id>)`, so a picture can be moved by editing the text and survives the
   text round trip (D22). `lesson_images` keeps the rest: description, caption, credit, source link, size and file. What a lesson shows comes
@@ -701,4 +701,44 @@ copyable prompt (D24) stay.
 - **Deleted** with the picture, the course (`CourseStore::delete`) or the account (`deleteAllFor`), files included.
 - **The edit page's Pictures box** (`lesson-images.js`) uploads on its own, so unsaved text isn't lost; the tag still has to be saved with the course.
   A new course has nowhere to keep pictures until it is created, so the box is on the edit page only.
+- Privacy policy updated.
+
+## D31. Bookmarks, notes and references
+
+**Status: built.**
+
+- **For signed-in readers**, in `lesson_bookmarks` and `lesson_notes` (`StudyStore`, `StudyController`), on any lesson they can read, their own
+  or someone else's. Listed at `/quiz/saved`. Only the reader sees them; they never reach a model.
+- **A note belongs to a part of a lesson**: a heading, or the whole lesson. The part is named by the heading's words, so editing the text
+  around it, or moving it, keeps the note. When the heading goes, the note shows at the end of the lesson.
+- **Lessons are named by slug**, because saving a course replaces its lesson rows. Renaming a lesson changes its slug (D22), which drops its
+  bookmarks; its notes stay on `/quiz/saved`.
+- **Notes outlive the course**: they are the reader's writing. The titles are stored with them, and the link goes when the lesson can't be read.
+- **Heading ids** come back for readers' links to a part, but as a hash, so a heading still can't pick its id (D28).
+- **References:** the model that writes a lesson also names up to 4 sources. `CourseWriter` adds them as a `### References` list, so the owner can edit
+  it. Models make up addresses, so a source is linked only when its page answers (`LinkChecker`); otherwise it is named without a link. An
+  answering page isn't proof that it backs the lesson. Lessons written before this keep their text.
+- **`LinkChecker` fetches an address a visitor can influence**, so: https and port 443 only, public IPv4 addresses only, pinned to the address
+  checked, redirects checked again, and nothing from the page used but its status.
+- A final `### References` list isn't sent to the question model (`LessonText::forModel`).
+- Privacy policy updated.
+
+## D32. Pictures found automatically on Wikimedia Commons
+
+**Status: built.**
+
+- **Found, not generated:** real maps, photos and diagrams. A generated map or labelled diagram can look right and be wrong.
+- **Where:** the course's Pictures page (`/quiz/edit/{course}/pictures`). "Add images" goes through the lessons that have no picture and weren't looked
+  at yet. Saving a generated course (D29) opens it and starts by itself, unless the box on the draft is unticked.
+- **Two model calls per lesson:** the first names at most 2 spots and what to search for, the second picks from the results or takes none. The model
+  sees file names and descriptions, not the pictures, so it can choose badly; the page says so.
+- **One lesson per request, made by the page**, like D29. Commons answers "too busy" to many searches (5 of 7 in one test), so a search is retried for
+  up to 25 s, then the page puts the lesson at the back of the queue. `picture_jobs.plan` keeps every step, so no model call is paid for twice.
+- **Licences:** public domain, CC0, CC BY and CC BY-SA only, and nothing with a restriction (trademark, insignia, personality rights). The author,
+  licence and source page are stored and shown. Wikimedia doesn't guarantee its licence details.
+- **The owner decides:** any picture can be replaced (another search, or an upload) or removed, at once, from that page; the lesson page links to it. A replaced
+  picture keeps its id, so the text doesn't change. Files that were turned down go in `picture_rejects` and are never added automatically again.
+- **Nothing from the browser is trusted:** a chosen file is looked up again by its page id. Downloads go only to Wikimedia hosts, follow no redirects, and are
+  re-encoded like uploads (D30). Previews are `data:` URIs, as the CSP blocks other sites' images.
+- **In the text:** after the block the model named, never inside a list or after the closing "### References" (D31). Skipped if the lesson was edited meanwhile.
 - Privacy policy updated.

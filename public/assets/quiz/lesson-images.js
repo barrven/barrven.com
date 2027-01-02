@@ -211,11 +211,10 @@
             return;
         }
         images = images.filter(function (i) { return i.id !== image.id; });
-        var inText = lessonOf(image) !== null;
         text.value = text.value.replace(tagPattern(image.id), '').replace(/\n{3,}/g, '\n\n');
         if (editing === image) edit(null);
         refresh();
-        say(inText ? 'Deleted. Save the course to take it out of the lesson text too.' : 'Deleted.');
+        say('Deleted.');
     }
 
     submit.addEventListener('click', send);

@@ -23,6 +23,7 @@ The text is read by a program that splits it by Markdown headings:
 - Start with a `#` section heading. Put no text before the first heading, and no text between a section heading and its first lesson heading.
 - Inside a lesson, use only `###` (or smaller) headings, paragraphs, lists, tables and code blocks. Never use `#` or `##` inside a lesson.
 - Write titles without numbers (not "Lesson 1: ..." or "1.2 ..."): the app numbers them.
+- If a lesson has sources, end it with a `### References` heading and a list of them. Link a source as `[Title](https://...)` only when you are sure of its address; otherwise give its title alone. Never invent a source.
 - Every lesson needs text. Give each lesson in the course a different title.
 - Limits: at most {{maxLessons}} lessons, at most {{maxLesson}} characters per lesson, and at most {{maxTotal}} characters in total.
 

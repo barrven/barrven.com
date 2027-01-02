@@ -26,7 +26,7 @@ final class CourseImport
      * Course slugs kept for fixed routes under /quiz, now or planned (D15:
      * fixed routes are registered before the slug routes and win).
      */
-    public const RESERVED = ['api', 'new', 'edit', 'generate'];
+    public const RESERVED = ['api', 'new', 'edit', 'generate', 'saved'];
 
     /** @var \Closure(): int */
     private \Closure $clock;

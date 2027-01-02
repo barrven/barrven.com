@@ -33,6 +33,7 @@ use Modules\Account\Auth;
 
 <?php if ($account !== null): ?>
     <section class="quiz-owned" aria-labelledby="quiz-owned-title">
+        <p><a href="<?= e(url('/quiz/saved')) ?>">Your bookmarks and notes</a></p>
         <h2 id="quiz-owned-title">Your courses</h2>
         <?php if ($owned === []): ?>
             <p class="muted">You haven't made a course yet.</p>

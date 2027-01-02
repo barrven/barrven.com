@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 /**
+ * @var array{bookmarks:array<string,true>,notes:array<string,int>}|null $saved  the signed-in reader's bookmarks and notes here
  * @var string $shareUrl  the course's full address, for the owner to share
  * @var array{slug:string,title:string,description:string,visibility:string,owned:bool,readable:bool,sections:list<array{position:int,title:string,description:string,lessons:list<array{position:int,slug:string,title:string}>}>} $course
  */
@@ -19,7 +20,8 @@ declare(strict_types=1);
 
 <?php if ($course['owned']): ?>
     <section class="quiz-owner" aria-label="Manage this course">
-        <p class="quiz-owner-row"><a class="btn btn-secondary" href="<?= e(url('/quiz/edit/' . $course['slug'])) ?>">Edit title, description and text</a></p>
+        <p class="quiz-owner-row"><a class="btn btn-secondary" href="<?= e(url('/quiz/edit/' . $course['slug'])) ?>">Edit title, description and text</a>
+            <a class="btn btn-secondary" href="<?= e(url('/quiz/edit/' . $course['slug'] . '/pictures')) ?>">Pictures</a></p>
         <form method="post" action="<?= e(url('/quiz/' . $course['slug'] . '/visibility')) ?>" class="quiz-owner-row">
             <?= csrf_field() ?>
             <label for="visibility">Who can open it</label>
@@ -58,7 +60,8 @@ declare(strict_types=1);
 
     <h2 class="quiz-sections-title">Sections</h2>
     <?php if ($course['readable']): ?>
-        <p class="muted">Open a lesson to read it, or go straight to its quiz. <span data-read-count hidden></span></p>
+        <p class="muted">Open a lesson to read it, or go straight to its quiz. <span data-read-count hidden></span>
+            <?php if ($saved !== null): ?><a href="<?= e(url('/quiz/saved')) ?>">Your bookmarks and notes</a><?php endif; ?></p>
     <?php endif; ?>
     <ul class="quiz-sections">
         <?php foreach ($course['sections'] as $section): ?>
@@ -74,7 +77,11 @@ declare(strict_types=1);
                             <li class="quiz-lesson-row">
                                 <a class="ss-button" href="<?= e(url('/quiz/' . $course['slug'] . '/' . $lesson['slug'] . '/study')) ?>" data-study-lesson="<?= e($lesson['slug']) ?>">
                                     <span><?= e($lesson['position']) ?>. <?= e($lesson['title']) ?></span>
-                                    <span class="quiz-read-mark" data-read-mark hidden>&#10003; Read</span>
+                                    <span class="quiz-lesson-marks">
+                                        <?php if (isset($saved['bookmarks'][$lesson['slug']])): ?><span class="quiz-saved-mark">&#9733; Bookmarked</span><?php endif; ?>
+                                        <?php if (($n = $saved['notes'][$lesson['slug']] ?? 0) > 0): ?><span class="quiz-saved-mark"><?= $n ?> <?= $n === 1 ? 'note' : 'notes' ?></span><?php endif; ?>
+                                        <span class="quiz-read-mark" data-read-mark hidden>&#10003; Read</span>
+                                    </span>
                                 </a>
                                 <a class="btn btn-secondary quiz-row-quiz" href="<?= e(url('/quiz/' . $course['slug'] . '/' . $lesson['slug'])) ?>" target="_blank" rel="noopener" aria-label="Quiz: <?= e($lesson['title']) ?>">Quiz</a>
                             </li>

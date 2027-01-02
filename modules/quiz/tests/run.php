@@ -25,8 +25,14 @@ use Modules\Quiz\CourseWriter;
 use Modules\Quiz\CourseWriterException;
 use Modules\Quiz\DraftController;
 use Modules\Quiz\History;
+use Modules\Quiz\Commons;
+use Modules\Quiz\CommonsBusyException;
 use Modules\Quiz\ImageController;
+use Modules\Quiz\PictureController;
+use Modules\Quiz\PictureFinder;
+use Modules\Quiz\PictureJobs;
 use Modules\Quiz\LessonText;
+use Modules\Quiz\LinkChecker;
 use Modules\Quiz\Llm\Anthropic;
 use Modules\Quiz\Llm\Factory;
 use Modules\Quiz\Llm\OpenAi;
@@ -36,6 +42,8 @@ use Modules\Quiz\QuizGenerator;
 use Modules\Quiz\RateLimiter;
 use Modules\Quiz\Served;
 use Modules\Quiz\Similarity;
+use Modules\Quiz\StudyController;
+use Modules\Quiz\StudyStore;
 
 $passed = 0;
 $failed = 0;
@@ -1490,7 +1498,7 @@ if (!Core\Image::available()) {
     $img = static fn (?int $id): ImageController => new ImageController($db, static fn (): ?array => $id === null ? null : ['id' => $id, 'username' => "u$id"]);
     $html = $as(1)->study(['course' => 'mine', 'lesson' => 'first'])->body;
     check('the lesson shows the picture, escaped, with its caption and credit',
-        substr_count($html, '<img src="/quiz/mine/images/' . $pic['id'] . '" alt="A map of &lt;b&gt;Canada&lt;/b&gt;" width="1600"') === 1
+        substr_count($html, '<img src="' . CourseImages::url('mine', $pic) . '" alt="A map of &lt;b&gt;Canada&lt;/b&gt;" width="1600"') === 1
         && str_contains($html, 'The &quot;Shield&quot;') && str_contains($html, 'href="https://example.org/map?a=1&amp;b=2" rel="nofollow noopener">Ann, CC BY 4.0'));
     check('a tag in code stays text, and saving the course keeps its pictures', str_contains($html, '<code>![A map](image/') && count($pics->forCourse('mine')) === 1);
     check('another course\'s picture, or an unknown one, shows as its description',
@@ -1526,6 +1534,224 @@ if (!Core\Image::available()) {
     check('a course has a limit on pictures', str_contains($refused(static fn () => $pics->add(1, 'full', $tmp, $details, 1)), 'at most'));
     unlink($tmp);
     unlink("$tmp.txt");
+}
+
+echo "Bookmarks, notes and references (D31)\n";
+$db = quizDb();
+$import = new CourseImport($db);
+$import->import($seed);
+$parted = "## First\nIntro.\n### Setup\nA\n### **Setup**\nB\n### <b> & \"q\"\nC\n## Second\nNo headings.";
+$import->create(1, 'public', CourseBuilder::build('Shared', '', $parted));
+$noter = static fn (?int $id): StudyController => new StudyController($db, static fn (): ?array => $id === null ? null : ['id' => $id, 'username' => "u$id"]);
+$view = static fn (?int $id, string $lesson = 'first'): string => (new Controller(new CourseStore($db), null, static fn (): ?array => $id === null ? null : ['id' => $id, 'username' => "u$id"], $db))->study(['course' => 'shared', 'lesson' => $lesson])->body;
+$at = ['course' => 'shared', 'lesson' => 'first'];
+$mark = static function (?int $id, string $on, array $extra = [], ?array $where = null) use ($noter, $at): string {
+    $_POST = ['on' => $on] + $extra;
+    return $noter($id)->bookmark($where ?? $at)->headers['Location'] ?? '';
+};
+$note = static fn (?int $id, string $part, string $text, ?array $where = null): array => json_decode($noter($id)->note($where ?? $at, ['part' => $part, 'text' => $text])->body, true);
+
+check('routes reach the saved page, bookmarks and notes', $hit('GET', '/quiz/saved')['h'] === 'saved' && $hit('POST', '/quiz/shared/first/note')['h'] === 'note'
+    && $hit('POST', '/quiz/shared/first/bookmark')['h'] === 'bookmark' && $hit('POST', '/quiz/saved/notes/3/delete')['h'] === 'deleteNote'
+    && in_array('saved', CourseImport::RESERVED, true));
+check('signed-out readers get a log-in link and nothing to write on', str_contains($view(null), '/account/login?next=') && !str_contains($view(null), 'data-note')
+    && str_contains($mark(null, '1'), '/account/login') && httpStatus(static fn () => $note(null, '', 'x')) === 401
+    && str_contains($noter(null)->saved()->headers['Location'] ?? '', '/account/login') && count_rows($db, 'lesson_bookmarks') === 0);
+check('a bookmark can be added twice, shows on the lesson, the course and the saved page, and is private',
+    $mark(2, '1') === '/quiz/shared/first/study' && $mark(2, '1') !== '' && count_rows($db, 'lesson_bookmarks') === 1
+    && str_contains($view(2), 'Bookmarked (remove)') && !str_contains($view(1), 'Bookmarked (remove)')
+    && str_contains($noter(2)->saved()->body, 'href="/quiz/shared/first/study"') && !str_contains($noter(1)->saved()->body, '/quiz/shared/first')
+    && str_contains((new Controller(new CourseStore($db), null, static fn (): array => ['id' => 2, 'username' => 'u2'], $db))->course(['course' => 'shared'])->body, 'Bookmarked</span>'));
+check('removing it from the saved page goes back there', $mark(2, '0', ['from' => 'saved']) === '/quiz/saved' && count_rows($db, 'lesson_bookmarks') === 0);
+
+$html = LessonText::html("### Setup\nA\n### **Setup**\nB\n### <b> & \"q\"\nC");
+check('parts are the headings, numbered when repeated', LessonText::parts($html) === ['Setup', 'Setup (2)', '<b> & "q"']);
+check('a note is saved on its own part, trimmed, and escaped when shown', $note(2, 'Setup (2)', "  line 1\r\nline <i>2</i> ") === ['text' => "line 1\nline <i>2</i>"]
+    && $note(2, '<b> & "q"', 'odd') && $note(2, '', 'all of it') && str_contains($view(2), "data-note=\"Setup (2)\"><p class=\"quiz-note-text\" data-note-text>line 1\nline &lt;i&gt;2&lt;/i&gt;</p>")
+    && !str_contains($view(2), '<i>2') && str_contains($view(2), 'data-note="&lt;b&gt; &amp; &quot;q&quot;"'));
+check('notes are the reader\'s own', !str_contains($view(1), 'all of it') && !str_contains($noter(1)->saved()->body, 'all of it') && str_contains($noter(2)->saved()->body, 'all of it'));
+check('saving again replaces, and an empty note deletes', $note(2, 'Setup (2)', 'new') && $note(2, '', ' ') === ['text' => '']
+    && (new StudyStore($db))->notes(2, $at) === ['Setup (2)' => 'new', '<b> & "q"' => 'odd']);
+check('a note needs a real part, text that fits, and a lesson whose text can be read', httpStatus(static fn () => $note(2, 'Nope', 'x')) === 409
+    && httpStatus(static fn () => $note(2, '', str_repeat('x', StudyStore::MAX_NOTE + 1))) === 422
+    && httpStatus(static fn () => $noter(2)->note($at, ['part' => []])) === 422
+    && httpStatus(static fn () => $note(2, '', 'x', ['course' => $C, 'lesson' => $L])) === 404
+    && httpStatus(static fn () => $mark(2, '1', [], ['course' => $C, 'lesson' => $L])) === 404);
+
+$import->update(1, 'shared', CourseBuilder::build('Shared', '', "## Second\nx\n## First\n### Setup\nA\n### New\nz\n### Setup\nB, rewritten"));
+$html = $view(2);
+check('notes follow their heading when the text is edited, and one whose heading went is kept at the end',
+    str_contains($html, 'data-note="Setup (2)"><p class="quiz-note-text" data-note-text>new<') && str_contains($html, 'this lesson no longer has')
+    && $note(2, '<b> & "q"', 'odd 2') === ['text' => 'odd 2']);
+$mark(2, '1');
+$store = new CourseStore($db);
+$store->setVisibility(1, 'shared', 'private');
+$page = $noter(2)->saved()->body;
+check('when a course goes private its bookmark hides and its notes stay, unlinked', !str_contains($page, '/quiz/shared/first') && str_contains($page, 'odd 2') && str_contains($page, 'no longer available'));
+$store->delete(1, 'shared');
+$page = $noter(2)->saved()->body;
+check('notes outlive the course, bookmarks do not', str_contains($page, 'odd 2') && str_contains($page, 'Shared') && count_rows($db, 'lesson_bookmarks') === 0);
+$id = (int) $db->query('SELECT MIN(note_id) FROM lesson_notes')->fetchColumn();
+$noter(1)->deleteNote(['note' => (string) $id]);
+$before = count_rows($db, 'lesson_notes');
+$noter(2)->deleteNote(['note' => (string) $id]);
+check('only its writer can delete a note', $before === 2 && count_rows($db, 'lesson_notes') === 1);
+(new StudyStore($db))->deleteFor(2);
+check('deleting the account erases its notes', count_rows($db, 'lesson_notes') === 0);
+
+foreach (['https://en.wikipedia.org/wiki/C_(language)?a=b#c' => true, 'http://example.com/' => false, 'https://example.com:8080/' => false, 'https://u:p@example.com/' => false,
+    'https://127.0.0.1/' => false, 'https://localhost/' => false, 'https://[::1]/' => false, 'https://example.com/a b' => false, "https://example.com/\n" => false, 'javascript:alert(1)' => false, 'https://example.com/"x' => false] as $url => $ok) {
+    check(($ok ? 'links ' : 'never links ') . json_encode($url), LinkChecker::isLinkable($url) === $ok);
+}
+check('only public addresses are fetched', LinkChecker::isPublicIp('93.184.215.14')
+    && array_filter(['127.0.0.1', '10.0.0.1', '192.168.1.1', '172.16.0.1', '169.254.169.254', '100.122.190.19', '0.0.0.0', '::1'], LinkChecker::isPublicIp(...)) === []);
+$asked = [];
+$sources = [['name' => "The [C] Book\n*2nd*", 'url' => 'https://example.com/c_(1)'], ['name' => 'Made up', 'url' => 'https://example.com/gone'], ['name' => 'By name', 'url' => ''],
+    ['name' => '', 'url' => 'https://example.com/x'], ['name' => 'Fifth', 'url' => 'https://example.com/5']];
+$reply = json_encode(['content' => [['type' => 'tool_use', 'name' => 'x', 'input' => ['content' => str_repeat('Words of a lesson. ', 20), 'references' => $sources]]]]);
+$writer = new CourseWriter(Factory::create('anthropic', 'k', '', static fn (): array => ['status' => 200, 'body' => $reply]), false, static function (string $url) use (&$asked): bool { $asked[] = $url; return !str_contains($url, 'gone'); });
+$text = $writer->lesson(['title' => 'T', 'description' => '', 'level' => 'beginner', 'lessons' => [['position' => 1, 'section' => 'S', 'title' => 'L', 'covers' => '']]], 1);
+$html = LessonText::html($text);
+check('a source is linked when its page exists, and named without a link when not', str_contains($html, '<a href="https://example.com/c_%281%29"') && str_contains(html_entity_decode($html), '>The [C] Book *2nd*</a>')
+    && str_contains($html, '<li>Made up</li>') && str_contains($html, '<li>By name</li>') && !str_contains($html, 'Fifth') && count($asked) === 2);
+check('the question model never sees the references', !str_contains(LessonText::forModel($text), 'References') && str_contains(LessonText::forModel($text), 'Words of a lesson.')
+    && LessonText::forModel("### References\nIn C++, a reference is an alias.") === "### References\nIn C++, a reference is an alias.");
+$_POST = [];
+
+echo "Automatic pictures (D32)\n";
+if (Core\Image::available()) {
+    $db = quizDb();
+    $import = new CourseImport($db);
+    $lessonText = "Intro.\n\n### Rock\n\nThe Shield is old rock.\n\n- one\n\n- two\n\n```\na\n\nb\n```\n\nEnd.\n\n### References\n\n- A book";
+    $import->create(1, 'public', CourseBuilder::build('Geo', '', "## Shield\n$lessonText\n\n## Lakes\nFive lakes."));
+    $store = new CourseStore($db);
+    $png = (static function (): string { $i = imagecreatetruecolor(600, 400); ob_start(); imagepng($i); return (string) ob_get_clean(); })();
+    $file = static fn (int $id, array $meta = [], array $info = []): array => ['pageid' => $id, 'index' => $id, 'title' => "File:Map $id.png", 'imageinfo' => [$info + [
+        'mime' => 'image/png', 'width' => 2000, 'thumburl' => "https://thumb.wikimedia.org/x/1280px-$id.png",
+        'extmetadata' => array_map(static fn (string $v): array => ['value' => $v], $meta + ['License' => 'cc-by-sa-4.0', 'LicenseShortName' => 'CC BY-SA 4.0',
+            'LicenseUrl' => 'http://creativecommons.org/licenses/by-sa/4.0', 'Artist' => '<a href="//x">Ann &amp; <b>Bo</b></a>', 'ImageDescription' => "Map <i>$id</i>"])]]];
+    $replies = [];    // what Commons answers to searches, in order; the last one repeats
+    $asked = [];
+    $fetch = static function (string $url, int $max) use (&$replies, &$asked, $png): array {
+        $asked[] = $url;
+        if (!str_contains($url, 'api.php')) { return ['status' => 200, 'body' => $png]; }
+        $reply = count($replies) > 1 ? array_shift($replies) : $replies[0];
+        return is_int($reply) ? ['status' => $reply, 'body' => 'x'] : ['status' => 200, 'body' => (string) json_encode($reply)];
+    };
+    $commons = new Commons($fetch, static function (float $s): void {});
+    $busy = ['error' => ['code' => 'cirrussearch-too-busy-error']];
+    $pages = static fn (array ...$p): array => ['query' => ['pages' => $p]];
+    $far = microtime(true) + 1000;
+    $isBusy = static function (callable $f): bool { try { $f(); } catch (CommonsBusyException) { return true; } return false; };
+
+    $replies = [$busy, 429, $pages($file(2), $file(1))];
+    $found = $commons->search('Shield: map | intitle:x', $far);
+    check('a busy search is tried again, and results keep their order', array_column($found, 'page_id') === [1, 2] && count($asked) === 3);
+    parse_str((string) parse_url($asked[0], PHP_URL_QUERY), $q);
+    check('search operators are taken out of the words', $q['gsrsearch'] === 'Shield map intitle x filetype:bitmap|drawing');
+    check('a result carries its author, licence and source as text', $found[0]['author'] === 'Ann & Bo' && $found[0]['license'] === 'CC BY-SA 4.0'
+        && $found[0]['license_url'] === 'https://creativecommons.org/licenses/by-sa/4.0' && $found[0]['source'] === 'https://commons.wikimedia.org/?curid=1' && $found[0]['description'] === 'Map 1');
+    $replies = [$busy];
+    check('a search that stays busy says so, and so does one out of time', $isBusy(static fn () => $commons->search('x', $far)) && $isBusy(static fn () => $commons->search('x', 0.0)));
+    $replies = [$pages($file(1, ['License' => 'gfdl']), $file(2, ['License' => 'cc-by-nc-4.0']), $file(3, ['License' => '']), $file(4, ['Restrictions' => 'trademarked']),
+        $file(5, [], ['width' => 100]), $file(6, [], ['mime' => 'application/pdf']), $file(7, [], ['thumburl' => 'https://evil.example/1.png']),
+        $file(8, ['License' => 'pd', 'LicenseUrl' => 'javascript:x', 'Artist' => '']))];
+    $found = $commons->search('x', $far);
+    check('only freely licensed, big enough pictures on Wikimedia are used', array_column($found, 'page_id') === [8]
+        && $found[0]['license'] === 'Public domain' && $found[0]['license_url'] === '' && $found[0]['author'] === 'Unknown author');
+
+    $blocks = PictureFinder::blocks($lessonText);
+    check('the lesson is split into blocks, code kept whole', count($blocks) === 9 && $blocks[5] === "```\na\n\nb\n```");
+
+    $sent = [];
+    $answers = [];
+    $llm = new Anthropic('k', 'm', static function (string $u, array $h, array $p) use (&$sent, &$answers): array {
+        $sent[] = $p;
+        return ['status' => 200, 'body' => (string) json_encode(['stop_reason' => 'tool_use', 'content' => [['type' => 'tool_use', 'name' => 'x', 'input' => array_shift($answers)]]])];
+    });
+    $finder = new PictureFinder($db, $llm, $commons);
+    $pc = static fn (?int $id): PictureController => new PictureController($db, static fn (): ?array => $id === null ? null : ['id' => $id, 'username' => "u$id"], $commons, $finder);
+    $body = static fn (Core\Response $r): array => json_decode($r->body, true);
+    $at = ['course' => 'geo', 'lesson' => 'shield'];
+    $savedMode = getenv('QUIZ_MODE');
+    putenv('QUIZ_MODE');
+
+    check('only the owner can look for, search or replace pictures', httpStatus(static fn () => $pc(2)->find($at)) === 404 && httpStatus(static fn () => $pc(null)->find($at)) === 401
+        && httpStatus(static fn () => $pc(2)->search($at)) === 404 && httpStatus(static fn () => $pc(2)->replace($at + ['image' => 'ab'])) === 404
+        && httpStatus(static fn () => $pc(2)->page($at)) === 404 && $sent === []);
+    $replies = [$busy];
+    $answers = [['spots' => [['after' => 3, 'purpose' => 'Show it', 'queries' => ['Shield map', 'Canada map']], ['after' => 4, 'purpose' => 'p', 'queries' => ['rock']], ['after' => 1, 'purpose' => 'third', 'queries' => ['z']], ['after' => 99, 'purpose' => 'p', 'queries' => ['z']]]]];
+    $r = $body($pc(1)->find($at));
+    check('while Commons is busy nothing is added and the plan is kept', $r['status'] === 'busy' && $r['images'] === [] && count($sent) === 1 && count_rows($db, 'lesson_images') === 0);
+    check('the reference list is not offered as a place', !str_contains($sent[0]['messages'][0]['content'], 'A book') && str_contains($sent[0]['messages'][0]['content'], '[3] The Shield'));
+    $replies = [$pages($file(1), $file(2)), $pages($file(1), $file(3))];
+    $answers = [['picks' => [['spot' => 1, 'picture' => 2, 'alt' => 'Map of the [Shield]', 'caption' => 'The Shield.'], ['spot' => 2, 'picture' => 1, 'alt' => 'wrong spot', 'caption' => ''], ['spot' => 2, 'picture' => 4, 'alt' => 'Rock', 'caption' => '']]]];
+    $r = $body($pc(1)->find($at));
+    $content = $store->lesson('geo', 'shield', 1)['content'];
+    $pos = static fn (string $what): int => (int) strpos($content, $what);
+    check('the next try carries on without planning again, and adds the picks', $r['status'] === 'done' && count($r['images']) === 2 && count($sent) === 2);
+    check('tags go after their blocks, and never split a list', $pos('![Map of the Shield]') > $pos('old rock') && $pos('![Map of the Shield]') < $pos('- one')
+        && $pos('![Rock]') > $pos('- two') && $pos('![Rock]') < $pos('```') && str_contains($content, "- one\n\n- two") && str_ends_with($content, '- A book'));
+    check('it is counted once against the limit', count_rows($db, 'picture_calls') === 1);
+    $study = (new Controller($store, null, static fn (): ?array => null, $db))->study($at)->body;
+    check('the lesson credits the author, licence and Commons', str_contains($study, 'Ann &amp; Bo</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0"') && str_contains($study, 'via Wikimedia Commons'));
+    $own = (new Controller($store, null, static fn (): ?array => ['id' => 1, 'username' => 'u'], $db))->study($at)->body;
+    check('only the owner sees the link to replace or remove', !str_contains($study, 'Replace or remove') && str_contains($own, '/quiz/edit/geo/pictures#picture-'));
+    $_SESSION[PictureController::START] = 'geo';
+    $html = $pc(1)->page($at)->body;
+    check('the page lists lessons and pictures, and starts by itself once', str_contains($html, '&quot;start&quot;:true') && str_contains($html, '&quot;lesson&quot;:&quot;shield&quot;') && str_contains($pc(1)->page($at)->body, '&quot;start&quot;:false'));
+
+    $pics = new CourseImages($db);
+    [$first, $second] = [$r['images'][0], $r['images'][1]];
+    $old = $pics->forCourse('geo')[$first['id']];
+    $replies = [$pages($file(9, ['ImageDescription' => 'Better map']))];
+    $_POST = ['page_id' => '9', 'q' => 'better', 'alt' => 'ignored', 'license' => 'fake'];
+    $new = $body($pc(1)->replace($at + ['image' => $first['id']]))['image'];
+    check('a picture can be replaced from Commons, at once and under a new address', $new['alt'] === 'Better map' && $new['license'] === 'CC BY-SA 4.0' && $new['url'] !== $first['url']
+        && $new['id'] === $first['id'] && !is_file(CourseImages::dir() . '/' . $old['file']) && is_file(CourseImages::dir() . '/' . $pics->forCourse('geo')[$new['id']]['file']));
+    $replies = [$pages($file(9, ['License' => 'fair use']))];
+    check('a file that may not be reused can\'t be chosen', httpStatus(static fn () => $pc(1)->replace($at + ['image' => $first['id']])) === 422);
+    $replies = [$busy];
+    check('replacing while Commons is busy changes nothing', httpStatus(static fn () => $pc(1)->replace($at + ['image' => $first['id']])) === 503 && $pics->forCourse('geo')[$first['id']]['page_id'] === 9);
+    $tmp = (string) tempnam(sys_get_temp_dir(), 'pic');
+    file_put_contents($tmp, $png);
+    $mine = $pics->replace(1, 'geo', $first['id'], $tmp, ['alt' => 'My own']);
+    unlink($tmp);
+    check('an upload in its place drops the old credit and licence', [$mine['credit'], $mine['license'], $mine['source'], $mine['page_id']] === ['', '', '', null]);
+    $_POST = [];
+
+    $pics->delete(1, 'geo', $second['id']);
+    $content = $store->lesson('geo', 'shield', 1)['content'];
+    check('removing a picture takes its tag out of the lesson', !str_contains($content, '![Rock]') && str_contains($content, '![Map of the Shield]') && str_contains($content, "- two\n\n```"));
+    $jobs = new PictureJobs($db);
+    $course = (int) $db->query("SELECT course_id FROM courses WHERE slug = 'geo'")->fetchColumn();
+    check('turned-down pictures are remembered', $jobs->unwanted($course) === [1, 3, 9] || $jobs->unwanted($course) === [2, 3, 9]);
+    $replies = [$pages($file(3), $file(9))];
+    $answers = [['spots' => [['after' => 1, 'purpose' => 'p', 'queries' => ['a', 'b']]]]];
+    $before = count($sent);
+    $r = $body($pc(1)->find(['lesson' => 'lakes'] + $at));
+    check('they are never added again, and with nothing left no second model call is made', $r === ['status' => 'done', 'images' => []] && count($sent) === $before + 1);
+    check('a lesson looked at is marked', $jobs->done($course) === ['shield', 'lakes'] || $jobs->done($course) === ['lakes', 'shield']);
+
+    $replies = [$pages($file(20))];
+    $answers = [['spots' => [['after' => 1, 'purpose' => 'p', 'queries' => ['a']]]], ['picks' => [['spot' => 1, 'picture' => 1, 'alt' => 'x', 'caption' => '']]]];
+    $stale = $store->lesson('geo', 'lakes', 1);
+    $db->exec("UPDATE lessons SET content = 'Edited.', content_hash = 'h' WHERE slug = 'lakes'");
+    $files = count(glob(CourseImages::dir() . '/*') ?: []);
+    $refusedStale = false;
+    try { $finder->addTo(1, $stale, static function (): void {}, $far); } catch (CourseWriterException) { $refusedStale = true; }
+    check('a lesson edited meanwhile is left alone, with no stray picture', $refusedStale && $store->lesson('geo', 'lakes', 1)['content'] === 'Edited.'
+        && count(glob(CourseImages::dir() . '/*') ?: []) === $files && !in_array(20, $jobs->unwanted($course), true));
+    putenv('QUIZ_PICTURE_LESSONS_PER_ACCOUNT=1');
+    $answers = [];
+    $r = $body($pc(1)->find(['lesson' => 'lakes'] + $at));
+    check('the daily limit stops it before any model call', $r['status'] === 'failed' && str_contains($r['error'], 'limit'));
+    putenv('QUIZ_PICTURE_LESSONS_PER_ACCOUNT');
+    $jobs->deleteFor(1);
+    $store->deleteAllFor(1);
+    check('deleting the account leaves nothing', count_rows($db, 'picture_calls') + count_rows($db, 'picture_jobs') + count_rows($db, 'picture_rejects') + count_rows($db, 'lesson_images') === 0);
+    putenv($savedMode === false ? 'QUIZ_MODE' : "QUIZ_MODE=$savedMode");
+    $_SESSION = [];
 }
 
 echo "Module definition\n";

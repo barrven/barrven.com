@@ -1,0 +1,1 @@
+{"name":"picture_spots","strict":true,"schema":{"type":"object","additionalProperties":false,"required":["spots"],"properties":{"spots":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["after","purpose","queries"],"properties":{"after":{"type":"integer"},"purpose":{"type":"string"},"queries":{"type":"array","items":{"type":"string"}}}}}}}}

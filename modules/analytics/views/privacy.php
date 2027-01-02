@@ -12,7 +12,7 @@ $retainYears = (int) round(Store::RETAIN_DAYS / 365);
 ?>
 <article class="privacy">
     <h1>Privacy policy</h1>
-    <p class="privacy-updated">Last updated January 1, 2027</p>
+    <p class="privacy-updated">Last updated January 2, 2027</p>
 
     <p>
         This is a personal website. This page explains what it collects about you, why, and what you can do about it.
@@ -133,10 +133,21 @@ $retainYears = (int) round(Store::RETAIN_DAYS / 365);
         a quiz on a course, that course's text is sent to the AI provider to write the questions, as above.
     </p>
     <p>
+        If you're signed in, you can bookmark lessons and write notes on them. They are stored on this server under your account. Other
+        visitors and the course's author can't see them, and they are not sent to the AI provider. Your notes are kept until you delete them
+        or your account, even if the course they are about is deleted.
+    </p>
+    <p>
         You can also have a course written for you. The topic you type, and the outline as you edit it, are sent to the AI
         provider (Anthropic or OpenAI) without your username, email address or IP address. The draft is stored under your account until you
         save it as a course or delete it, or until 30 days pass without a change. To limit how much anyone can generate, a record of
         each request (your account and the time, not the topic) is kept for a day.
+    </p>
+    <p>
+        Pictures can also be found for your course on Wikimedia Commons. The lesson's text is sent to the AI provider, which suggests what
+        to search for and picks from what is found; this server then sends the search words, or words you search for yourself, to
+        Wikimedia. Neither gets your username, email address or IP address. Chosen pictures are copied to this server, so reading a lesson
+        never contacts Wikimedia. A record of each search (your account and the time) is kept for a day.
     </p>
 
     <h2 id="feedback">Feedback from my other software and this site</h2>

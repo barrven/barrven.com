@@ -168,6 +168,12 @@ final class DraftController
         }
         $this->drafts()->delete($userId, $draft['id']);
 
+        if (Request::post('pictures') === '1') {
+            $_SESSION[PictureController::START] = $made['slug'];   // that page then starts by itself, once
+
+            return Response::redirect('/quiz/edit/' . $made['slug'] . '/pictures');
+        }
+
         return Response::redirect('/quiz/' . $made['slug']);
     }
 
