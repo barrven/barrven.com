@@ -9,6 +9,14 @@ final class Security
 {
     public const SESSION_NAME = 'barrven_sid'; // named in the privacy policy
 
+    /** How long a sign-in (site account or admin) lasts: 30 days. */
+    public const KEEP_SECONDS = 2592000;
+
+    /** How long an unused session with nobody signed in is stored. */
+    private const ANONYMOUS_SECONDS = 86400;
+
+    private const PURGE_EVERY = 3600;
+
     public static function startSession(): void
     {
         if (session_status() !== PHP_SESSION_NONE) {
@@ -18,6 +26,17 @@ final class Security
         ini_set('session.use_strict_mode', '1');    // reject session IDs the server didn't issue
         ini_set('session.use_only_cookies', '1');
         ini_set('session.use_trans_sid', '0');
+
+        // Our own folder: the system's shared one is emptied of any session idle for 24 minutes
+        // (session.gc_maxlifetime, by a cron job that ignores ini_set), which signed people out.
+        $dir = STORAGE_ROOT . '/sessions';
+        if ((is_dir($dir) || @mkdir($dir, 0700, true) || is_dir($dir)) && is_writable($dir)) {
+            session_save_path($dir);
+            ini_set('session.gc_probability', '0');  // purgeSessions() does it
+            self::purgeSessions($dir, time());
+        } else {
+            error_log("Session folder $dir is not writable: sign-ins will end early");
+        }
 
         session_name(self::SESSION_NAME);
         session_set_cookie_params([
@@ -36,6 +55,64 @@ final class Security
     {
         if (session_status() === PHP_SESSION_ACTIVE) {   // there is none in the CLI tests
             session_regenerate_id(true);
+            self::sendKeptCookie();
+        }
+    }
+
+    /**
+     * Keeps this browser's session for KEEP_SECONDS, even after the browser is closed. Call
+     * right after a sign-in; $key names it, so that signing out of a site account doesn't
+     * shorten an admin sign-in in the same browser, or the reverse.
+     */
+    public static function keepSession(string $key, int $now): void
+    {
+        $_SESSION['_keep'][$key] = $now + self::KEEP_SECONDS;
+        self::sendKeptCookie();
+    }
+
+    /** Ends keepSession() for $key. Call before regenerateSession() when signing out. */
+    public static function releaseSession(string $key): void
+    {
+        unset($_SESSION['_keep'][$key]);
+        if (($_SESSION['_keep'] ?? []) === []) {
+            unset($_SESSION['_keep']);
+        }
+    }
+
+    /** Re-sends the session cookie with an expiry date. PHP's own one ends with the browser. */
+    private static function sendKeptCookie(): void
+    {
+        $until = max([0, ...array_values($_SESSION['_keep'] ?? [])]);
+        if ($until <= time() || session_status() !== PHP_SESSION_ACTIVE || headers_sent()) {
+            return;
+        }
+        setcookie(self::SESSION_NAME, (string) session_id(), [
+            'expires' => $until,
+            'path' => '/',
+            'secure' => Request::secureCookies(),
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
+    }
+
+    /**
+     * Deletes old session files, at most once an hour: signed-in ones after KEEP_SECONDS
+     * without a request, the rest (mostly bots) after a day.
+     */
+    public static function purgeSessions(string $dir, int $now): void
+    {
+        $marker = $dir . '/.purged';
+        if (is_file($marker) && $now - (int) filemtime($marker) < self::PURGE_EVERY) {
+            return;
+        }
+        @touch($marker, $now);
+
+        foreach (glob($dir . '/sess_*') ?: [] as $file) {
+            $idle = $now - (int) @filemtime($file);   // another request may have deleted it
+            if ($idle > self::KEEP_SECONDS
+                || ($idle > self::ANONYMOUS_SECONDS && !str_contains((string) @file_get_contents($file), '_keep|'))) {
+                @unlink($file);
+            }
         }
     }
 

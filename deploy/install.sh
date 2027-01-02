@@ -171,7 +171,7 @@ install_dev() {
     php_ok || die "PHP 8.2+ not found on PATH after install (open a new terminal and re-run, or install it manually)."
 
     log "Preparing storage and .env"
-    mkdir -p "$PROJECT_DIR"/storage/{db,uploads,logs,backups}
+    mkdir -p "$PROJECT_DIR"/storage/{db,uploads,logs,sessions,backups}
     if [[ ! -f $PROJECT_DIR/.env ]]; then
         printf 'APP_ENV=development\nAPP_DEBUG=true\nAPP_URL=http://localhost:8000\n' > "$PROJECT_DIR/.env"
         echo "Created $PROJECT_DIR/.env"
@@ -461,7 +461,7 @@ EOF
 
 # --- Project files, .env, permissions ---------------------------------------
 log "Preparing storage, .env and permissions"
-mkdir -p "$PROJECT_DIR"/storage/{db,uploads,logs,backups}
+mkdir -p "$PROJECT_DIR"/storage/{db,uploads,logs,sessions,backups}
 touch "$PROJECT_DIR/storage/.gitkeep"
 
 if [[ ! -f "$PROJECT_DIR/.env" ]]; then
@@ -490,6 +490,7 @@ chown -R root:root "$PROJECT_DIR"
 chmod -R u=rwX,go=rX "$PROJECT_DIR"
 chown -R "$WEB_USER:$WEB_USER" "$PROJECT_DIR/storage"
 chmod -R u=rwX,g=rX,o= "$PROJECT_DIR/storage"
+chmod -R go= "$PROJECT_DIR/storage/sessions"   # not for the backup user, who is in the web group
 # .env may contain secrets: readable by root and Apache only.
 chown root:"$WEB_USER" "$PROJECT_DIR/.env"
 chmod 640 "$PROJECT_DIR/.env"

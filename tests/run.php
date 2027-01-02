@@ -343,5 +343,31 @@ $robots = (new Modules\Seo\Controller())->robots()->body;
 check('robots.txt blocks the admin and points to the sitemap', str_contains($robots, "Disallow: /admin\n") && str_contains($robots, '/sitemap.xml'));
 check('robots.txt does not block pages that carry noindex', !str_contains($robots, 'Disallow: /account') && !str_contains($robots, 'Disallow: /tierlist'));
 
+echo "Security: sessions\n";
+$dir = sys_get_temp_dir() . '/barrven-sessions-' . bin2hex(random_bytes(4));
+mkdir($dir);
+$now = time();
+$day = 86400;
+foreach (['anon_new' => ['_csrf|s:1:"a";', 3600], 'anon_old' => ['_csrf|s:1:"a";', 2 * $day],
+    'kept' => ['_keep|a:1:{s:5:"admin";i:1;}', 29 * $day], 'kept_old' => ['_keep|a:1:{s:5:"admin";i:1;}', 31 * $day]] as $name => [$data, $age]) {
+    file_put_contents("$dir/sess_$name", $data);
+    touch("$dir/sess_$name", $now - $age);
+}
+Core\Security::purgeSessions($dir, $now);
+check('purge keeps signed-in sessions 30 days and others one day',
+    array_map('basename', glob("$dir/sess_*")) === ['sess_anon_new', 'sess_kept']);
+touch("$dir/sess_kept", $now - 31 * $day);
+Core\Security::purgeSessions($dir, $now + 60);
+check('purge runs at most once an hour', is_file("$dir/sess_kept"));
+array_map('unlink', [...glob("$dir/sess_*"), "$dir/.purged"]);
+rmdir($dir);
+$_SESSION = [];
+Core\Security::keepSession('admin', $now);
+Core\Security::keepSession('account_user', $now);
+Core\Security::releaseSession('account_user');
+check('signing out of one account keeps the other sign-in', $_SESSION['_keep'] === ['admin' => $now + 30 * $day]);
+Core\Security::releaseSession('admin');
+check('signing out of both keeps nothing', $_SESSION === []);
+
 echo "\n$passed passed, $failed failed\n";
 exit($failed === 0 ? 0 : 1);

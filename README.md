@@ -38,7 +38,7 @@ public/             Web root: index.php (front controller) and assets/
   assets/<module>/  Per-module CSS/JS (and vendored libraries)
 src/                Core: bootstrap, config, helpers, Core\* classes, templates
 modules/<name>/     module.php (routes, nav), controllers, views/, migrations/, data/
-storage/            Git-ignored runtime data: db/, uploads/, logs/, backups/
+storage/            Git-ignored runtime data: db/, uploads/, logs/, sessions/, backups/
 deploy/             install.sh (server/dev setup) and apache-vhost.conf
 dev-server.php      Router script for `php -S`
 serve.sh            Cross-platform bash script to start the dev server (finds PHP 8.2+)
@@ -131,7 +131,7 @@ Then sign in at `/admin`.
 
 - Sign-in is password, then a 6-digit code. Five wrong passwords or codes in a row
   lock the account for 15 minutes, and a code can't be used twice.
-- Sessions end after 30 minutes idle or 8 hours total. Each request re-checks the
+- A sign-in lasts 30 days (`Core\Security::KEEP_SECONDS`, shared with site accounts). Each request re-checks the
   account, so disabling an admin takes effect immediately.
 - Every admin page starts with `Guard::require($role)`, which redirects to sign-in
   if there is no valid session. Roles: `owner`, `editor`.
@@ -266,6 +266,7 @@ rsync -a /tmp/restore/uploads/ root@<droplet>:/var/www/barrven.com/storage/uploa
 # server:
 sudo chown -R www-data:www-data /var/www/barrven.com/storage
 sudo chmod -R u=rwX,g=rX,o= /var/www/barrven.com/storage
+sudo chmod -R go= /var/www/barrven.com/storage/sessions
 ```
 
 Then run the quiz course import above. Test a restore into a scratch directory

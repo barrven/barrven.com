@@ -518,7 +518,7 @@ and the quiz signs in with them.
   can't take them over, and their names and ids stay used, so a new account can never
   inherit an old one's lists or uploads. `modules/tierlist/bin/delete-legacy-users.php`
   still removes them from the tier list's own database.
-- **Sessions expire** (7 days idle, 30 days absolute) and end everywhere when the
+- **Sessions expire** (30 days after sign-in) and end everywhere when the
   password is reset (`users.session_version`), as the tier list's sessions did before
   the move.
 - **Course ownership will be `owner_id` = account `user_id`** in `courses` (D14). Ids
