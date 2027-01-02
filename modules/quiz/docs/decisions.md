@@ -702,3 +702,23 @@ copyable prompt (D24) stay.
 - **The edit page's Pictures box** (`lesson-images.js`) uploads on its own, so unsaved text isn't lost; the tag still has to be saved with the course.
   A new course has nowhere to keep pictures until it is created, so the box is on the edit page only.
 - Privacy policy updated.
+
+## D31. Bookmarks, notes and references
+
+**Status: built.**
+
+- **For signed-in readers**, in `lesson_bookmarks` and `lesson_notes` (`StudyStore`, `StudyController`), on any lesson they can read, their own
+  or someone else's. Listed at `/quiz/saved`. Only the reader sees them; they never reach a model.
+- **A note belongs to a part of a lesson**: a heading, or the whole lesson. The part is named by the heading's words, so editing the text
+  around it, or moving it, keeps the note. When the heading goes, the note shows at the end of the lesson.
+- **Lessons are named by slug**, because saving a course replaces its lesson rows. Renaming a lesson changes its slug (D22), which drops its
+  bookmarks; its notes stay on `/quiz/saved`.
+- **Notes outlive the course**: they are the reader's writing. The titles are stored with them, and the link goes when the lesson can't be read.
+- **Heading ids** come back for readers' links to a part, but as a hash, so a heading still can't pick its id (D28).
+- **References:** the model that writes a lesson also names up to 4 sources. `CourseWriter` adds them as a `### References` list, so the owner can edit
+  it. Models make up addresses, so a source is linked only when its page answers (`LinkChecker`); otherwise it is named without a link. An
+  answering page isn't proof that it backs the lesson. Lessons written before this keep their text.
+- **`LinkChecker` fetches an address a visitor can influence**, so: https and port 443 only, public IPv4 addresses only, pinned to the address
+  checked, redirects checked again, and nothing from the page used but its status.
+- A final `### References` list isn't sent to the question model (`LessonText::forModel`).
+- Privacy policy updated.

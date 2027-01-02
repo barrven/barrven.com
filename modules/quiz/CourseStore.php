@@ -158,6 +158,35 @@ final class CourseStore
     }
 
     /**
+     * The lessons of these courses whose text the viewer may read (D28), for links to saved lessons (D31).
+     *
+     * @param list<int> $courseIds
+     * @return array<string,array{course:string,courseTitle:string,lesson:string,title:string}> keyed `<course id>/<lesson slug>`
+     */
+    public function readableLessons(array $courseIds, ?int $viewer): array
+    {
+        $ids = implode(',', array_unique(array_map('intval', $courseIds)));
+        $stmt = $this->db->prepare(
+            "SELECT c.course_id, c.slug AS course, c.title AS course_title, l.slug AS lesson, l.title
+             FROM courses c JOIN lessons l ON l.course_id = c.course_id
+             WHERE c.course_id IN ($ids) AND c.readable = 1 AND " . self::VISIBLE
+        );
+        self::bindViewer($stmt, $viewer);
+        $stmt->execute();
+        $out = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $out[$row['course_id'] . '/' . $row['lesson']] = [
+                'course' => (string) $row['course'],
+                'courseTitle' => (string) $row['course_title'],
+                'lesson' => (string) $row['lesson'],
+                'title' => (string) $row['title'],
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
      * A course in the seed file format (D14), whatever its status. Used by
      * CourseImport to tell whether a re-import changes anything, and usable as
      * an export or backup (it leaves out the seed file's optional `readable`, D28).

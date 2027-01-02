@@ -12,7 +12,7 @@ $retainYears = (int) round(Store::RETAIN_DAYS / 365);
 ?>
 <article class="privacy">
     <h1>Privacy policy</h1>
-    <p class="privacy-updated">Last updated January 1, 2027</p>
+    <p class="privacy-updated">Last updated January 2, 2027</p>
 
     <p>
         This is a personal website. This page explains what it collects about you, why, and what you can do about it.
@@ -131,6 +131,11 @@ $retainYears = (int) round(Store::RETAIN_DAYS / 365);
         saved without hidden details such as where a photo was taken. A private course can only be opened by
         you. A public course can be opened by anyone, who can read its full text and see its pictures, and is shown on the quiz page's list of public courses with its title and description, without your username. When someone takes
         a quiz on a course, that course's text is sent to the AI provider to write the questions, as above.
+    </p>
+    <p>
+        If you're signed in, you can bookmark lessons and write notes on them. They are stored on this server under your account. Other
+        visitors and the course's author can't see them, and they are not sent to the AI provider. Your notes are kept until you delete them
+        or your account, even if the course they are about is deleted.
     </p>
     <p>
         You can also have a course written for you. The topic you type, and the outline as you edit it, are sent to the AI

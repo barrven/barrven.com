@@ -275,6 +275,7 @@ a.quiz-stat .quiz-stat-label { color: var(--accent); }
 .quiz-study-text { margin-top: 28px; }
 .quiz-study-text p, .quiz-study-text li { white-space: pre-line; }   /* pasted notes rely on their line breaks */
 .quiz-study-text li > ul, .quiz-study-text li > ol { white-space: normal; }
+.quiz-study-text [id^="part-"] { scroll-margin-top: calc(var(--header-h) + 16px); }
 .quiz-study-actions { margin-top: 32px; }
 .quiz-study-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 28px; }
 .quiz-study-nav .card { color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
@@ -343,3 +344,22 @@ a.quiz-stat .quiz-stat-label { color: var(--accent); }
 .quiz-picture-list img { flex: none; width: 96px; height: 72px; object-fit: contain; border-radius: var(--radius-sm); background: var(--hover); }
 .quiz-picture-list div { min-width: 0; overflow-wrap: anywhere; }
 .quiz-picture-list .hint { margin: 2px 0 0; }
+
+/* ---------- bookmarks and notes (D31) ---------- */
+
+.quiz-bookmark { align-items: center; }
+.quiz-note { margin: 0 0 16px; padding: 10px 14px; border-left: 3px solid var(--accent); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.quiz-note.quiz-note-empty { padding: 0; border: 0; background: none; }
+.quiz-note .quiz-note-text { margin: 0 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.quiz-note .quiz-link-button { font-size: .9rem; }
+.quiz-note-part { margin: 0 0 4px; font-weight: 600; overflow-wrap: anywhere; }
+.quiz-note-form .input { width: 100%; resize: vertical; }
+.quiz-note-form p { margin: 8px 0 0; }
+.quiz-notes-lost { margin-top: 32px; }
+.quiz-lesson-marks { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 10px; }
+.quiz-saved-mark { color: var(--accent); font-size: .85rem; white-space: nowrap; }
+.quiz-saved-list { list-style: none; margin: 0 0 32px; padding: 0; max-width: 720px; }
+.quiz-saved-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.quiz-saved-list p { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.quiz-saved-lesson { max-width: 720px; margin-bottom: 28px; }
+.quiz-saved-lesson h3, .quiz-saved-lesson h3 + p { margin: 0 0 6px; overflow-wrap: anywhere; }

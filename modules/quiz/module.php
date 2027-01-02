@@ -7,6 +7,7 @@ use Core\Db;
 use Modules\Quiz\CourseStore;
 use Modules\Quiz\DraftController;
 use Modules\Quiz\ImageController;
+use Modules\Quiz\StudyController;
 
 return [
     'title' => 'Infini Quiz',
@@ -31,6 +32,8 @@ return [
         ['GET', '/quiz', [Controller::class, 'index']],
         ['GET', '/quiz/new', [Controller::class, 'newCourse']],
         ['POST', '/quiz/new', [Controller::class, 'create']],
+        ['GET', '/quiz/saved', [StudyController::class, 'saved']],
+        ['POST', '/quiz/saved/notes/{note:\d+}/delete', [StudyController::class, 'deleteNote']],
         ['GET', '/quiz/generate', [DraftController::class, 'start']],
         ['POST', '/quiz/generate', [DraftController::class, 'create']],
         ['GET', '/quiz/generate/{draft:\d+}', [DraftController::class, 'show']],
@@ -49,6 +52,8 @@ return [
         ['GET', '/quiz/{course:' . CourseStore::SLUG . '}', [Controller::class, 'course']],
         ['GET', '/quiz/{course:' . CourseStore::SLUG . '}/{lesson:' . CourseStore::SLUG . '}', [Controller::class, 'lesson']],
         ['GET', '/quiz/{course:' . CourseStore::SLUG . '}/{lesson:' . CourseStore::SLUG . '}/study', [Controller::class, 'study']],
+        ['POST', '/quiz/{course:' . CourseStore::SLUG . '}/{lesson:' . CourseStore::SLUG . '}/bookmark', [StudyController::class, 'bookmark']],
+        ['POST', '/quiz/{course:' . CourseStore::SLUG . '}/{lesson:' . CourseStore::SLUG . '}/note', [StudyController::class, 'note']],
         ['POST', '/quiz/{course:' . CourseStore::SLUG . '}/visibility', [Controller::class, 'visibility']],
         ['POST', '/quiz/{course:' . CourseStore::SLUG . '}/delete', [Controller::class, 'delete']],
         ['POST', '/quiz/{course:' . CourseStore::SLUG . '}/{lesson:' . CourseStore::SLUG . '}/question', [Controller::class, 'question']],

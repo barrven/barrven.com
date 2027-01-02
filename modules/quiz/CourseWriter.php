@@ -29,8 +29,16 @@ final class CourseWriter
     /** Keeps MAX_LESSONS of them, with their headings, inside CourseBuilder::MAX_TOTAL_CHARS. */
     public const MAX_LESSON_CHARS = 9500;
 
-    public function __construct(private readonly ?Client $llm, private readonly bool $testMode = false)
+    public const MAX_REFERENCES = 4;
+    /** Seconds to spend checking one lesson's links; what is left after that isn't linked. */
+    private const LINK_SECONDS = 10;
+
+    /** @var \Closure(string): bool does this web page exist? */
+    private readonly \Closure $linkExists;
+
+    public function __construct(private readonly ?Client $llm, private readonly bool $testMode = false, ?\Closure $linkExists = null)
     {
+        $this->linkExists = $linkExists ?? LinkChecker::exists(...);
     }
 
     /**
@@ -85,13 +93,39 @@ final class CourseWriter
             throw new CourseWriterException('That lesson does not exist.');
         }
         if ($this->testMode) {
-            return self::cleanLesson("This is canned text for **{$target['title']}** (QUIZ_MODE=test).\n\n### A heading\n\n" . str_repeat('It is long enough to look like a lesson. ', 8), $target['title']);
+            return self::cleanLesson("This is canned text for **{$target['title']}** (QUIZ_MODE=test).\n\n### A heading\n\n" . str_repeat('It is long enough to look like a lesson. ', 8)
+                . "\n\n### References\n\n- [A linked source](https://example.com/)\n- A source without a link", $target['title']);
         }
 
         $data = $this->ask('lesson', "Course: {$draft['title']}\nDescription: {$draft['description']}\nLevel: " . (self::LEVELS[$draft['level']] ?? 'Beginner')
             . "\n\nOutline:\n$outline\nLesson to write: {$target['title']}\nIn section: {$target['section']}\nCovers: {$target['covers']}", 'Write that lesson.');
 
-        return self::cleanLesson(is_string($data['content'] ?? null) ? $data['content'] : '', $target['title']);
+        $text = self::cleanLesson(is_string($data['content'] ?? null) ? $data['content'] : '', $target['title']);
+        $references = $this->references($data['references'] ?? null);
+
+        return mb_strlen($text . $references) <= self::MAX_LESSON_CHARS ? $text . $references : $text;
+    }
+
+    /**
+     * The sources the model named, as a Markdown list to go under the lesson (D31). A model can make up an
+     * address, so a source is linked only when its page answers, and is otherwise given by name alone.
+     */
+    private function references(mixed $sources): string
+    {
+        $until = time() + self::LINK_SECONDS;
+        $lines = [];
+        foreach (array_slice(is_array($sources) ? $sources : [], 0, self::MAX_REFERENCES) as $source) {
+            $name = self::line(is_array($source) ? ($source['name'] ?? '') : '', 200);
+            if ($name === '') {
+                continue;
+            }
+            $name = (string) preg_replace('/([\\\\`*_\[\]!~|<>])/', '\\\\$1', $name);
+            $url = is_string($source['url'] ?? null) ? trim($source['url']) : '';
+            $linked = LinkChecker::isLinkable($url) && time() < $until && ($this->linkExists)($url);
+            $lines[] = '- ' . ($linked ? "[$name](" . strtr($url, ['(' => '%28', ')' => '%29', '*' => '%2A']) . ')' : $name);
+        }
+
+        return $lines === [] ? '' : "\n\n### References\n\n" . implode("\n", $lines);
     }
 
     /**

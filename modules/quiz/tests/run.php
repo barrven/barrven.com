@@ -27,6 +27,7 @@ use Modules\Quiz\DraftController;
 use Modules\Quiz\History;
 use Modules\Quiz\ImageController;
 use Modules\Quiz\LessonText;
+use Modules\Quiz\LinkChecker;
 use Modules\Quiz\Llm\Anthropic;
 use Modules\Quiz\Llm\Factory;
 use Modules\Quiz\Llm\OpenAi;
@@ -36,6 +37,8 @@ use Modules\Quiz\QuizGenerator;
 use Modules\Quiz\RateLimiter;
 use Modules\Quiz\Served;
 use Modules\Quiz\Similarity;
+use Modules\Quiz\StudyController;
+use Modules\Quiz\StudyStore;
 
 $passed = 0;
 $failed = 0;
@@ -1527,6 +1530,88 @@ if (!Core\Image::available()) {
     unlink($tmp);
     unlink("$tmp.txt");
 }
+
+echo "Bookmarks, notes and references (D31)\n";
+$db = quizDb();
+$import = new CourseImport($db);
+$import->import($seed);
+$parted = "## First\nIntro.\n### Setup\nA\n### **Setup**\nB\n### <b> & \"q\"\nC\n## Second\nNo headings.";
+$import->create(1, 'public', CourseBuilder::build('Shared', '', $parted));
+$noter = static fn (?int $id): StudyController => new StudyController($db, static fn (): ?array => $id === null ? null : ['id' => $id, 'username' => "u$id"]);
+$view = static fn (?int $id, string $lesson = 'first'): string => (new Controller(new CourseStore($db), null, static fn (): ?array => $id === null ? null : ['id' => $id, 'username' => "u$id"], $db))->study(['course' => 'shared', 'lesson' => $lesson])->body;
+$at = ['course' => 'shared', 'lesson' => 'first'];
+$mark = static function (?int $id, string $on, array $extra = [], ?array $where = null) use ($noter, $at): string {
+    $_POST = ['on' => $on] + $extra;
+    return $noter($id)->bookmark($where ?? $at)->headers['Location'] ?? '';
+};
+$note = static fn (?int $id, string $part, string $text, ?array $where = null): array => json_decode($noter($id)->note($where ?? $at, ['part' => $part, 'text' => $text])->body, true);
+
+check('routes reach the saved page, bookmarks and notes', $hit('GET', '/quiz/saved')['h'] === 'saved' && $hit('POST', '/quiz/shared/first/note')['h'] === 'note'
+    && $hit('POST', '/quiz/shared/first/bookmark')['h'] === 'bookmark' && $hit('POST', '/quiz/saved/notes/3/delete')['h'] === 'deleteNote'
+    && in_array('saved', CourseImport::RESERVED, true));
+check('signed-out readers get a log-in link and nothing to write on', str_contains($view(null), '/account/login?next=') && !str_contains($view(null), 'data-note')
+    && str_contains($mark(null, '1'), '/account/login') && httpStatus(static fn () => $note(null, '', 'x')) === 401
+    && str_contains($noter(null)->saved()->headers['Location'] ?? '', '/account/login') && count_rows($db, 'lesson_bookmarks') === 0);
+check('a bookmark can be added twice, shows on the lesson, the course and the saved page, and is private',
+    $mark(2, '1') === '/quiz/shared/first/study' && $mark(2, '1') !== '' && count_rows($db, 'lesson_bookmarks') === 1
+    && str_contains($view(2), 'Bookmarked (remove)') && !str_contains($view(1), 'Bookmarked (remove)')
+    && str_contains($noter(2)->saved()->body, 'href="/quiz/shared/first/study"') && !str_contains($noter(1)->saved()->body, '/quiz/shared/first')
+    && str_contains((new Controller(new CourseStore($db), null, static fn (): array => ['id' => 2, 'username' => 'u2'], $db))->course(['course' => 'shared'])->body, 'Bookmarked</span>'));
+check('removing it from the saved page goes back there', $mark(2, '0', ['from' => 'saved']) === '/quiz/saved' && count_rows($db, 'lesson_bookmarks') === 0);
+
+$html = LessonText::html("### Setup\nA\n### **Setup**\nB\n### <b> & \"q\"\nC");
+check('parts are the headings, numbered when repeated', LessonText::parts($html) === ['Setup', 'Setup (2)', '<b> & "q"']);
+check('a note is saved on its own part, trimmed, and escaped when shown', $note(2, 'Setup (2)', "  line 1\r\nline <i>2</i> ") === ['text' => "line 1\nline <i>2</i>"]
+    && $note(2, '<b> & "q"', 'odd') && $note(2, '', 'all of it') && str_contains($view(2), "data-note=\"Setup (2)\"><p class=\"quiz-note-text\" data-note-text>line 1\nline &lt;i&gt;2&lt;/i&gt;</p>")
+    && !str_contains($view(2), '<i>2') && str_contains($view(2), 'data-note="&lt;b&gt; &amp; &quot;q&quot;"'));
+check('notes are the reader\'s own', !str_contains($view(1), 'all of it') && !str_contains($noter(1)->saved()->body, 'all of it') && str_contains($noter(2)->saved()->body, 'all of it'));
+check('saving again replaces, and an empty note deletes', $note(2, 'Setup (2)', 'new') && $note(2, '', ' ') === ['text' => '']
+    && (new StudyStore($db))->notes(2, $at) === ['Setup (2)' => 'new', '<b> & "q"' => 'odd']);
+check('a note needs a real part, text that fits, and a lesson whose text can be read', httpStatus(static fn () => $note(2, 'Nope', 'x')) === 409
+    && httpStatus(static fn () => $note(2, '', str_repeat('x', StudyStore::MAX_NOTE + 1))) === 422
+    && httpStatus(static fn () => $noter(2)->note($at, ['part' => []])) === 422
+    && httpStatus(static fn () => $note(2, '', 'x', ['course' => $C, 'lesson' => $L])) === 404
+    && httpStatus(static fn () => $mark(2, '1', [], ['course' => $C, 'lesson' => $L])) === 404);
+
+$import->update(1, 'shared', CourseBuilder::build('Shared', '', "## Second\nx\n## First\n### Setup\nA\n### New\nz\n### Setup\nB, rewritten"));
+$html = $view(2);
+check('notes follow their heading when the text is edited, and one whose heading went is kept at the end',
+    str_contains($html, 'data-note="Setup (2)"><p class="quiz-note-text" data-note-text>new<') && str_contains($html, 'this lesson no longer has')
+    && $note(2, '<b> & "q"', 'odd 2') === ['text' => 'odd 2']);
+$mark(2, '1');
+$store = new CourseStore($db);
+$store->setVisibility(1, 'shared', 'private');
+$page = $noter(2)->saved()->body;
+check('when a course goes private its bookmark hides and its notes stay, unlinked', !str_contains($page, '/quiz/shared/first') && str_contains($page, 'odd 2') && str_contains($page, 'no longer available'));
+$store->delete(1, 'shared');
+$page = $noter(2)->saved()->body;
+check('notes outlive the course, bookmarks do not', str_contains($page, 'odd 2') && str_contains($page, 'Shared') && count_rows($db, 'lesson_bookmarks') === 0);
+$id = (int) $db->query('SELECT MIN(note_id) FROM lesson_notes')->fetchColumn();
+$noter(1)->deleteNote(['note' => (string) $id]);
+$before = count_rows($db, 'lesson_notes');
+$noter(2)->deleteNote(['note' => (string) $id]);
+check('only its writer can delete a note', $before === 2 && count_rows($db, 'lesson_notes') === 1);
+(new StudyStore($db))->deleteFor(2);
+check('deleting the account erases its notes', count_rows($db, 'lesson_notes') === 0);
+
+foreach (['https://en.wikipedia.org/wiki/C_(language)?a=b#c' => true, 'http://example.com/' => false, 'https://example.com:8080/' => false, 'https://u:p@example.com/' => false,
+    'https://127.0.0.1/' => false, 'https://localhost/' => false, 'https://[::1]/' => false, 'https://example.com/a b' => false, "https://example.com/\n" => false, 'javascript:alert(1)' => false, 'https://example.com/"x' => false] as $url => $ok) {
+    check(($ok ? 'links ' : 'never links ') . json_encode($url), LinkChecker::isLinkable($url) === $ok);
+}
+check('only public addresses are fetched', LinkChecker::isPublicIp('93.184.215.14')
+    && array_filter(['127.0.0.1', '10.0.0.1', '192.168.1.1', '172.16.0.1', '169.254.169.254', '100.122.190.19', '0.0.0.0', '::1'], LinkChecker::isPublicIp(...)) === []);
+$asked = [];
+$sources = [['name' => "The [C] Book\n*2nd*", 'url' => 'https://example.com/c_(1)'], ['name' => 'Made up', 'url' => 'https://example.com/gone'], ['name' => 'By name', 'url' => ''],
+    ['name' => '', 'url' => 'https://example.com/x'], ['name' => 'Fifth', 'url' => 'https://example.com/5']];
+$reply = json_encode(['content' => [['type' => 'tool_use', 'name' => 'x', 'input' => ['content' => str_repeat('Words of a lesson. ', 20), 'references' => $sources]]]]);
+$writer = new CourseWriter(Factory::create('anthropic', 'k', '', static fn (): array => ['status' => 200, 'body' => $reply]), false, static function (string $url) use (&$asked): bool { $asked[] = $url; return !str_contains($url, 'gone'); });
+$text = $writer->lesson(['title' => 'T', 'description' => '', 'level' => 'beginner', 'lessons' => [['position' => 1, 'section' => 'S', 'title' => 'L', 'covers' => '']]], 1);
+$html = LessonText::html($text);
+check('a source is linked when its page exists, and named without a link when not', str_contains($html, '<a href="https://example.com/c_%281%29"') && str_contains(html_entity_decode($html), '>The [C] Book *2nd*</a>')
+    && str_contains($html, '<li>Made up</li>') && str_contains($html, '<li>By name</li>') && !str_contains($html, 'Fifth') && count($asked) === 2);
+check('the question model never sees the references', !str_contains(LessonText::forModel($text), 'References') && str_contains(LessonText::forModel($text), 'Words of a lesson.')
+    && LessonText::forModel("### References\nIn C++, a reference is an alias.") === "### References\nIn C++, a reference is an alias.");
+$_POST = [];
 
 echo "Module definition\n";
 check('is listed on the projects page', $def['project'] === true && $def['url'] === '/quiz');

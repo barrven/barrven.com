@@ -19,6 +19,8 @@ use Core\Markdown;
  */
 final class LessonText
 {
+    private const HEADING = '~<h([1-6])>(.*?)</h\1>~s';   // as html() leaves them
+
     /** @param array<string,array<string,mixed>> $images the course's pictures, from CourseImages::forCourse() */
     public static function html(string $content, string $course = '', array $images = []): string
     {
@@ -39,9 +41,77 @@ final class LessonText
         return str_replace("<br>\n", '<br>', $html);   // .quiz-study-text shows the line breaks that are left
     }
 
-    /** The text for a model, which can't see the pictures: each tag becomes its description. */
+    /**
+     * The parts of a lesson a reader can put a note on (D31), from html()'s output: the text of each heading,
+     * numbered when the lesson repeats it. A part is named by its words, so notes stay put when the text is edited.
+     *
+     * @return list<string>
+     */
+    public static function parts(string $html): array
+    {
+        preg_match_all(self::HEADING, $html, $m);
+        $parts = [];
+        foreach ($m[2] as $heading) {
+            $text = mb_substr(trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($heading), ENT_QUOTES, 'UTF-8'))), 0, 200);
+            $text = $text === '' ? 'Untitled' : $text;
+            $part = $text;
+            for ($n = 2; in_array($part, $parts, true); $n++) {
+                $part = "$text ($n)";
+            }
+            $parts[] = $part;
+        }
+
+        return $parts;
+    }
+
+    /** The id of a part's heading: a hash, so a heading still can't choose its own id. */
+    public static function partId(string $part): string
+    {
+        return 'part-' . substr(hash('sha256', $part), 0, 12);
+    }
+
+    /**
+     * html()'s output with a note box under each heading, and one for the whole lesson on top (`''`). Notes whose
+     * heading has gone are at the end, so they can still be read and removed.
+     *
+     * @param array<string,string> $notes part => note
+     */
+    public static function withNotes(string $html, array $notes): string
+    {
+        $parts = self::parts($html);
+        $at = 0;
+        $out = (string) preg_replace_callback(self::HEADING, static function (array $m) use ($parts, &$at, $notes): string {
+            $part = $parts[$at++];
+
+            return "<h$m[1] id=\"" . self::partId($part) . "\">$m[2]</h$m[1]>" . self::noteBox($part, $notes[$part] ?? '');
+        }, $html);
+
+        $lost = '';
+        foreach ($notes as $part => $note) {
+            $part = (string) $part;   // PHP makes a number-like key an int
+            if ($part !== '' && !in_array($part, $parts, true)) {
+                $lost .= '<p class="quiz-note-part" id="' . self::partId($part) . '">' . e($part) . '</p>' . self::noteBox($part, $note);
+            }
+        }
+
+        return '<div id="' . self::partId('') . '">' . self::noteBox('', $notes[''] ?? '') . '</div>' . $out
+            . ($lost === '' ? '' : '<section class="quiz-notes-lost"><p class="muted">Your notes on headings this lesson no longer has:</p>' . $lost . '</section>');
+    }
+
+    private static function noteBox(string $part, string $note): string
+    {
+        return '<div class="quiz-note' . ($note === '' ? ' quiz-note-empty' : '') . '" data-note="' . e($part) . '"><p class="quiz-note-text" data-note-text'
+            . ($note === '' ? ' hidden' : '') . '>' . e($note) . '</p></div>';
+    }
+
+    /**
+     * The text for a model, which can't see the pictures: each tag becomes its description. A "### References"
+     * list at the end is left out, so questions aren't asked about it.
+     */
     public static function forModel(string $content): string
     {
+        $content = (string) preg_replace('/\n#{3,6}[ \t]+References[ \t]*\n(?:\s*(?:[-*+]|\d+[.)])[ \t][^\n]*(?:\n|$))+\s*$/Di', "\n", $content);
+
         return (string) preg_replace('/!\[([^\]]*)\]\(image\/[0-9a-f]+\)/', '[Picture: $1]', $content);
     }
 

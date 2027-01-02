@@ -40,6 +40,11 @@ for the spec, plan and decisions.
   prompts from `data/outlinePrompt.txt` and `lessonPrompt.txt`, checks and cleans what comes back), `public/assets/quiz/generate.js`.
 - `LessonText.php`: a lesson's Markdown as HTML for `views/study.php` (D28). Show lesson text only through it, and only
   when the lesson's `readable` is true.
+- Bookmarks and notes (D31): `StudyController.php` (`/quiz/saved`, `POST .../bookmark`, `POST .../note`), `StudyStore.php` (`lesson_bookmarks`,
+  `lesson_notes`, always scoped to the account; erased by `deleteFor()`), `LessonText::withNotes()` (the note boxes under the headings),
+  `views/saved.php`, `public/assets/quiz/notes.js`.
+- `LinkChecker.php`: whether a source the model named has a real page (D31). The only code that fetches an address we don't choose: keep its
+  public-address, pinning and redirect checks.
 - Pictures in lessons (D30): `ImageController.php` (`/quiz/edit/{course}/images...` for the owner, `GET /quiz/{course}/images/{id}` for readers),
   `CourseImages.php` (`lesson_images`, `migrations/006_lesson_images.sql`, files in `storage/uploads/quiz`, always re-encoded by GD via `Core\Image`),
   `public/assets/quiz/lesson-images.js` (the edit page's Pictures box). The text holds only `![description](image/<id>)`. Delete courses only

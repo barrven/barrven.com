@@ -71,7 +71,13 @@ final class Controller
             throw new HttpException(404, 'That course does not exist.');
         }
 
-        return View::page('quiz', 'course', ['course' => $course, 'shareUrl' => Request::baseUrl() . '/quiz/' . $course['slug']], [
+        $viewer = $this->viewerId();
+
+        return View::page('quiz', 'course', [
+            'course' => $course,
+            'shareUrl' => Request::baseUrl() . '/quiz/' . $course['slug'],
+            'saved' => $viewer === null || !$course['readable'] ? null : (new StudyStore($this->db()))->inCourse($viewer, $course['slug']),
+        ], [
             'title' => $course['title'] . ' · Infini Quiz',
             'description' => $course['description'] !== '' ? $course['description'] : 'Practice questions for ' . $course['title'] . ', on Infini Quiz.',
             // Only the built-in courses are worth a search result; a visitor's own course is theirs (or shared by link).
@@ -117,9 +123,14 @@ final class Controller
         $lessons = array_merge(...array_column($course['sections'], 'lessons'));
         $at = (int) array_search($lesson['lesson'], array_column($lessons, 'slug'), true);
 
+        $html = LessonText::html($lesson['content'], $lesson['course'], (new CourseImages($this->db()))->forCourse($lesson['course']));
+        $viewer = $this->viewerId();
+        $saved = new StudyStore($this->db());
+
         return View::page('quiz', 'study', [
             'lesson' => $lesson,
-            'html' => LessonText::html($lesson['content'], $lesson['course'], (new CourseImages($this->db()))->forCourse($lesson['course'])),
+            'html' => $viewer === null ? $html : LessonText::withNotes($html, $saved->notes($viewer, $lesson)),
+            'bookmarked' => $viewer === null ? null : $saved->isBookmarked($viewer, $lesson),
             'previous' => $lessons[$at - 1] ?? null,
             'next' => $lessons[$at + 1] ?? null,
             'total' => count($lessons),
@@ -128,7 +139,7 @@ final class Controller
             // Visitors write these pages, links included.
             'robots' => 'noindex, nofollow',
             'styles' => ['blog/blog.css', 'quiz/quiz.css'],   // blog.css styles rendered Markdown (.prose)
-            'scripts' => ['quiz/progress.js'],
+            'scripts' => $viewer === null ? ['quiz/progress.js'] : ['quiz/progress.js', 'quiz/notes.js'],
         ]);
     }
 
