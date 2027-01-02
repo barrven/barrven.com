@@ -36,7 +36,7 @@ final class ImageController
             throw new HttpException(404, 'That picture does not exist.');
         }
 
-        // A file never changes under its id. "private": a shared cache must not keep a private course's picture.
+        // A replaced picture gets a new address (CourseImages::url). "private": a shared cache must not keep a private course's picture.
         return Response::file($path, str_ends_with($path, '.webp') ? 'image/webp' : 'image/jpeg', ['Cache-Control' => 'private, max-age=86400']);
     }
 
@@ -45,19 +45,9 @@ final class ImageController
     {
         $owner = $this->ownerId();
         $slug = (string) ($params['course'] ?? '');
-        $file = $_FILES['picture'] ?? null;
-        $error = is_array($file) && is_int($file['error'] ?? null) ? $file['error'] : UPLOAD_ERR_NO_FILE;
-        if (in_array($error, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) || ($error === UPLOAD_ERR_OK && $file['size'] > CourseImages::MAX_BYTES)) {
-            throw new HttpException(422, 'That picture is too large: at most ' . CourseImages::MAX_BYTES / 1_000_000 . ' MB.');
-        }
-        if ($error === UPLOAD_ERR_NO_FILE) {
-            throw new HttpException(422, 'Choose a picture.');
-        }
-        if ($error !== UPLOAD_ERR_OK || !is_uploaded_file((string) $file['tmp_name'])) {
-            throw new HttpException(422, 'The picture didn\'t arrive. Try again.');
-        }
+        $path = self::uploaded();
 
-        return $this->answer($slug, fn (CourseImages $images): ?array => $images->add($owner, $slug, $file['tmp_name'], $_POST, time()));
+        return $this->answer($slug, fn (CourseImages $images): ?array => $images->add($owner, $slug, $path, $_POST, time()));
     }
 
     /** POST /quiz/edit/{course}/images/{image}: alt, caption, credit, source. */
@@ -77,6 +67,24 @@ final class ImageController
         }
 
         return Response::json(['deleted' => true]);
+    }
+
+    /** Where PHP put the uploaded `picture`. @throws HttpException when there is none to use */
+    public static function uploaded(): string
+    {
+        $file = $_FILES['picture'] ?? null;
+        $error = is_array($file) && is_int($file['error'] ?? null) ? $file['error'] : UPLOAD_ERR_NO_FILE;
+        if (in_array($error, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) || ($error === UPLOAD_ERR_OK && $file['size'] > CourseImages::MAX_BYTES)) {
+            throw new HttpException(422, 'That picture is too large: at most ' . CourseImages::MAX_BYTES / 1_000_000 . ' MB.');
+        }
+        if ($error === UPLOAD_ERR_NO_FILE) {
+            throw new HttpException(422, 'Choose a picture.');
+        }
+        if ($error !== UPLOAD_ERR_OK || !is_uploaded_file((string) $file['tmp_name'])) {
+            throw new HttpException(422, 'The picture didn\'t arrive. Try again.');
+        }
+
+        return (string) $file['tmp_name'];
     }
 
     private function ownerId(): int

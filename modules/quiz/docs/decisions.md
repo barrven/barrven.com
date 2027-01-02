@@ -687,7 +687,7 @@ copyable prompt (D24) stay.
 
 ## D30. Pictures in lessons, added by hand
 
-**Status: built.** Adding them automatically (from Wikimedia Commons, as the model writes a lesson) is planned on top of this.
+**Status: built.** Finding them automatically is D32.
 
 - **The text holds a tag**, `![description](image/<id>)`, so a picture can be moved by editing the text and survives the
   text round trip (D22). `lesson_images` keeps the rest: description, caption, credit, source link, size and file. What a lesson shows comes
@@ -721,4 +721,24 @@ copyable prompt (D24) stay.
 - **`LinkChecker` fetches an address a visitor can influence**, so: https and port 443 only, public IPv4 addresses only, pinned to the address
   checked, redirects checked again, and nothing from the page used but its status.
 - A final `### References` list isn't sent to the question model (`LessonText::forModel`).
+- Privacy policy updated.
+
+## D32. Pictures found automatically on Wikimedia Commons
+
+**Status: built.**
+
+- **Found, not generated:** real maps, photos and diagrams. A generated map or labelled diagram can look right and be wrong.
+- **Where:** the course's Pictures page (`/quiz/edit/{course}/pictures`). "Add images" goes through the lessons that have no picture and weren't looked
+  at yet. Saving a generated course (D29) opens it and starts by itself, unless the box on the draft is unticked.
+- **Two model calls per lesson:** the first names at most 2 spots and what to search for, the second picks from the results or takes none. The model
+  sees file names and descriptions, not the pictures, so it can choose badly; the page says so.
+- **One lesson per request, made by the page**, like D29. Commons answers "too busy" to many searches (5 of 7 in one test), so a search is retried for
+  up to 25 s, then the page puts the lesson at the back of the queue. `picture_jobs.plan` keeps every step, so no model call is paid for twice.
+- **Licences:** public domain, CC0, CC BY and CC BY-SA only, and nothing with a restriction (trademark, insignia, personality rights). The author,
+  licence and source page are stored and shown. Wikimedia doesn't guarantee its licence details.
+- **The owner decides:** any picture can be replaced (another search, or an upload) or removed, at once, from that page; the lesson page links to it. A replaced
+  picture keeps its id, so the text doesn't change. Files that were turned down go in `picture_rejects` and are never added automatically again.
+- **Nothing from the browser is trusted:** a chosen file is looked up again by its page id. Downloads go only to Wikimedia hosts, follow no redirects, and are
+  re-encoded like uploads (D30). Previews are `data:` URIs, as the CSP blocks other sites' images.
+- **In the text:** after the block the model named, never inside a list or after the closing "### References" (D31). Skipped if the lesson was edited meanwhile.
 - Privacy policy updated.

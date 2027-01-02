@@ -49,6 +49,10 @@ for the spec, plan and decisions.
   `CourseImages.php` (`lesson_images`, `migrations/006_lesson_images.sql`, files in `storage/uploads/quiz`, always re-encoded by GD via `Core\Image`),
   `public/assets/quiz/lesson-images.js` (the edit page's Pictures box). The text holds only `![description](image/<id>)`. Delete courses only
   through `CourseStore`, which removes the files too.
+- Automatic pictures (D32): `PictureController.php` (`/quiz/edit/{course}/pictures`, one lesson per request), `PictureFinder.php` (model picks the
+  spots and searches, then the files; tags go in the text), `Commons.php` (the only code that talks to Wikimedia; checks licences, retries "too
+  busy"), `PictureJobs.php` (plans kept between tries, lessons done, turned-down files, daily limits; `migrations/008_auto_pictures.sql`),
+  `views/pictures.php`, `public/assets/quiz/pictures.js`, `data/picture*Prompt.txt` and `*Schema.json`.
 - `RateLimiter.php`: per-visitor hourly and global daily caps on live calls (SQLite,
   `migrations/001_rate_limit.sql`). `ClientIp.php`: the visitor's IP, Cloudflare-aware.
 - `QuizGenerator.php`: builds the prompt from a `CourseStore::lesson()` record, calls the
@@ -88,6 +92,9 @@ for the spec, plan and decisions.
 - Course writing (D29), all optional: `QUIZ_COURSE_PROVIDER`, `QUIZ_COURSE_API_KEY`, `QUIZ_COURSE_MODEL` (default: the quiz's provider and
   key, `claude-sonnet-5-6` on Anthropic); `QUIZ_COURSE_LESSONS_PER_ACCOUNT` (40) / `_PER_DAY` (200) and `QUIZ_COURSE_OUTLINES_PER_ACCOUNT` (10) /
   `_PER_DAY` (50) per day, `0` = off.
+- Automatic pictures (D32), all optional: `QUIZ_PICTURE_LESSONS_PER_ACCOUNT` (100) / `_PER_DAY` (300) lessons looked at a day, `0` = off;
+  `QUIZ_COMMONS_CONTACT`, an address or URL sent to Wikimedia in the User-Agent, which its policy asks for (nothing is sent when unset). The model
+  and key are course writing's.
 - `QUIZ_MODE=test`: serve `data/exampleRes.json` instead of calling a provider.
 
 ## Commands

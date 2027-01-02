@@ -91,6 +91,7 @@ declare(strict_types=1);
         <fieldset class="field quiz-pictures" id="quiz-pictures" data-url="<?= e(url('/quiz/edit/' . $editing . '/images')) ?>"
             data-images="<?= e(json_encode($images, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)) ?>" hidden>
             <legend>Pictures</legend>
+            <p class="hint"><a href="<?= e(url('/quiz/edit/' . $editing . '/pictures')) ?>">Find pictures automatically, or replace one</a>. Save your changes here first.</p>
             <ul class="quiz-picture-list" data-list></ul>
             <h2 class="quiz-picture-heading" data-heading>Add a picture</h2>
             <div data-new-only>

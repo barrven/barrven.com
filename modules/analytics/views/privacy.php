@@ -143,6 +143,12 @@ $retainYears = (int) round(Store::RETAIN_DAYS / 365);
         save it as a course or delete it, or until 30 days pass without a change. To limit how much anyone can generate, a record of
         each request (your account and the time, not the topic) is kept for a day.
     </p>
+    <p>
+        Pictures can also be found for your course on Wikimedia Commons. The lesson's text is sent to the AI provider, which suggests what
+        to search for and picks from what is found; this server then sends the search words, or words you search for yourself, to
+        Wikimedia. Neither gets your username, email address or IP address. Chosen pictures are copied to this server, so reading a lesson
+        never contacts Wikimedia. A record of each search (your account and the time) is kept for a day.
+    </p>
 
     <h2 id="feedback">Feedback from my other software and this site</h2>
     <p>

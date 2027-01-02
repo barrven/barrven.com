@@ -123,7 +123,7 @@ final class Controller
         $lessons = array_merge(...array_column($course['sections'], 'lessons'));
         $at = (int) array_search($lesson['lesson'], array_column($lessons, 'slug'), true);
 
-        $html = LessonText::html($lesson['content'], $lesson['course'], (new CourseImages($this->db()))->forCourse($lesson['course']));
+        $html = LessonText::html($lesson['content'], $lesson['course'], (new CourseImages($this->db()))->forCourse($lesson['course']), $course['owned']);
         $viewer = $this->viewerId();
         $saved = new StudyStore($this->db());
 

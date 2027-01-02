@@ -7,6 +7,7 @@ use Core\Db;
 use Modules\Quiz\CourseStore;
 use Modules\Quiz\DraftController;
 use Modules\Quiz\ImageController;
+use Modules\Quiz\PictureController;
 use Modules\Quiz\StudyController;
 
 return [
@@ -48,6 +49,10 @@ return [
         ['POST', '/quiz/edit/{course:' . CourseStore::SLUG . '}/images', [ImageController::class, 'add']],
         ['POST', '/quiz/edit/{course:' . CourseStore::SLUG . '}/images/{image:[0-9a-f]+}', [ImageController::class, 'update']],
         ['POST', '/quiz/edit/{course:' . CourseStore::SLUG . '}/images/{image:[0-9a-f]+}/delete', [ImageController::class, 'delete']],
+        ['GET', '/quiz/edit/{course:' . CourseStore::SLUG . '}/pictures', [PictureController::class, 'page']],
+        ['POST', '/quiz/edit/{course:' . CourseStore::SLUG . '}/pictures/search', [PictureController::class, 'search']],
+        ['POST', '/quiz/edit/{course:' . CourseStore::SLUG . '}/pictures/{lesson:' . CourseStore::SLUG . '}/find', [PictureController::class, 'find']],
+        ['POST', '/quiz/edit/{course:' . CourseStore::SLUG . '}/images/{image:[0-9a-f]+}/replace', [PictureController::class, 'replace']],
         ['GET', '/quiz/{course:' . CourseStore::SLUG . '}/images/{image:[0-9a-f]+}', [ImageController::class, 'show']],
         ['GET', '/quiz/{course:' . CourseStore::SLUG . '}', [Controller::class, 'course']],
         ['GET', '/quiz/{course:' . CourseStore::SLUG . '}/{lesson:' . CourseStore::SLUG . '}', [Controller::class, 'lesson']],

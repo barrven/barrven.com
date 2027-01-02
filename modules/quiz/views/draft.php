@@ -91,6 +91,7 @@ $row = static function (string $kind, string $title, string $covers): void { ?>
             <div class="progress-bar quiz-write-bar" data-progress role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" hidden><div class="progress"></div></div>
             <form method="post" action="<?= e($base . '/publish') ?>">
                 <?= csrf_field() ?>
+                <p><label><input type="checkbox" name="pictures" value="1" checked> Add pictures from Wikimedia Commons. You can replace or remove them.</label></p>
                 <button type="submit" class="btn">Save as a private course</button>
                 <p class="hint">You can edit the text and choose to share it afterwards.</p>
             </form>

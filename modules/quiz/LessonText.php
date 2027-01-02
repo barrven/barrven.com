@@ -21,8 +21,8 @@ final class LessonText
 {
     private const HEADING = '~<h([1-6])>(.*?)</h\1>~s';   // as html() leaves them
 
-    /** @param array<string,array<string,mixed>> $images the course's pictures, from CourseImages::forCourse() */
-    public static function html(string $content, string $course = '', array $images = []): string
+    /** @param array<string,array<string,mixed>> $images the course's pictures, from CourseImages::forCourse(); `$owner` adds links to change them */
+    public static function html(string $content, string $course = '', array $images = [], bool $owner = false): string
     {
         $html = (new Markdown())->convert($content);
 
@@ -30,10 +30,10 @@ final class LessonText
         $html = (string) preg_replace('/<h([1-6]) id="[^"]*">/', '<h$1>', $html);
         $html = (string) preg_replace_callback(
             '/<img src="([^"]*)" alt="([^"]*)"[^>]*>/',
-            static function (array $m) use ($course, $images): string {
+            static function (array $m) use ($course, $images, $owner): string {
                 $image = str_starts_with($m[1], 'image/') ? ($images[substr($m[1], 6)] ?? null) : null;
 
-                return $image === null ? '<span class="muted">[Image: ' . $m[2] . ']</span>' : self::picture($image, $course);
+                return $image === null ? '<span class="muted">[Image: ' . $m[2] . ']</span>' : self::picture($image, $course, $owner);
             },
             $html
         );
@@ -116,17 +116,20 @@ final class LessonText
     }
 
     /** Spans, not a <figure>: the tag can sit inside a paragraph, where a <figure> isn't allowed. @param array<string,mixed> $image */
-    private static function picture(array $image, string $course): string
+    private static function picture(array $image, string $course, bool $owner): string
     {
-        $url = e(CourseImages::url($course, (string) $image['id']));
-        $credit = e($image['credit'] !== '' ? $image['credit'] : ($image['source'] !== '' ? 'Source' : ''));
-        if ($image['source'] !== '') {
-            $credit = '<a href="' . e($image['source']) . '" rel="nofollow noopener">' . $credit . '</a>';
-        }
-        $caption = e($image['caption']) . ($credit === '' ? '' : ' <span class="quiz-picture-credit">' . $credit . '</span>');
+        $url = e(CourseImages::url($course, $image));
+        $link = static fn (string $href, string $text): string => $href === '' ? e($text) : '<a href="' . e($href) . '" rel="nofollow noopener">' . e($text) . '</a>';
+        $credit = array_filter([
+            $image['credit'] === '' && $image['source'] === '' ? '' : $link($image['source'], $image['credit'] !== '' ? $image['credit'] : 'Source'),
+            $image['license'] === '' ? '' : $link($image['license_url'], $image['license']),
+            $image['page_id'] === null ? '' : 'via Wikimedia Commons',
+        ]);
+        $caption = trim(e($image['caption']) . ($credit === [] ? '' : ' <span class="quiz-picture-credit">' . implode(', ', $credit) . '</span>'));
+        $change = $owner ? '<span class="quiz-picture-change"><a href="' . e(url('/quiz/edit/' . $course . '/pictures#picture-' . $image['id'])) . '">Replace or remove</a></span>' : '';
 
         return '<span class="quiz-picture"><a href="' . $url . '" title="Open the full-size picture">'
             . '<img src="' . $url . '" alt="' . e($image['alt']) . '" width="' . (int) $image['width'] . '" height="' . (int) $image['height'] . '" loading="lazy"></a>'
-            . ($caption === '' ? '' : '<span class="quiz-picture-caption">' . $caption . '</span>') . '</span>';
+            . ($caption === '' ? '' : '<span class="quiz-picture-caption">' . $caption . '</span>') . $change . '</span>';
     }
 }

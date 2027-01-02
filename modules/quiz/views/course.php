@@ -20,7 +20,8 @@ declare(strict_types=1);
 
 <?php if ($course['owned']): ?>
     <section class="quiz-owner" aria-label="Manage this course">
-        <p class="quiz-owner-row"><a class="btn btn-secondary" href="<?= e(url('/quiz/edit/' . $course['slug'])) ?>">Edit title, description and text</a></p>
+        <p class="quiz-owner-row"><a class="btn btn-secondary" href="<?= e(url('/quiz/edit/' . $course['slug'])) ?>">Edit title, description and text</a>
+            <a class="btn btn-secondary" href="<?= e(url('/quiz/edit/' . $course['slug'] . '/pictures')) ?>">Pictures</a></p>
         <form method="post" action="<?= e(url('/quiz/' . $course['slug'] . '/visibility')) ?>" class="quiz-owner-row">
             <?= csrf_field() ?>
             <label for="visibility">Who can open it</label>
