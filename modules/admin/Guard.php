@@ -7,6 +7,7 @@ namespace Modules\Admin;
 use Core\HttpException;
 use Core\Request;
 use Core\Response;
+use Core\Security;
 
 /**
  * Gatekeeper for every admin page. Each admin controller action starts with
@@ -15,8 +16,8 @@ use Core\Response;
  */
 final class Guard
 {
-    public const IDLE_SECONDS = 1800;       // signed out after 30 minutes of inactivity
-    public const MAX_SECONDS = 28800;       // ... and always after 8 hours
+    public const IDLE_SECONDS = Security::KEEP_SECONDS;    // signed out after 30 days of inactivity
+    public const MAX_SECONDS = Security::KEEP_SECONDS;     // ... and always 30 days after signing in
     public const PENDING_SECONDS = 300;     // time allowed between password and 2FA code
 
     /** Higher number = more access. Unknown roles get none. */

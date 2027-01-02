@@ -121,6 +121,7 @@ final class AuthController
         unset($_SESSION['admin_pending']);
         $now = time();
         $_SESSION['admin'] = Guard::newSession($admin, $now, $remember ? Devices::remember($this->store, $id) : null);
+        Security::keepSession('admin', $now);
 
         Audit::record('login', $id, $username, $remember ? 'remembered for ' . Devices::DAYS . ' days' : '');
 
@@ -138,6 +139,7 @@ final class AuthController
         Devices::forgetCurrent($this->store);
 
         unset($_SESSION['admin'], $_SESSION['admin_pending']);
+        Security::releaseSession('admin');
         Security::regenerateSession();
 
         return Response::redirect('/admin/login');

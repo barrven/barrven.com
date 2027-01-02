@@ -12,7 +12,7 @@ $retainYears = (int) round(Store::RETAIN_DAYS / 365);
 ?>
 <article class="privacy">
     <h1>Privacy policy</h1>
-    <p class="privacy-updated">Last updated January 1, 2027</p>
+    <p class="privacy-updated">Last updated January 2, 2027</p>
 
     <p>
         This is a personal website. This page explains what it collects about you, why, and what you can do about it.
@@ -58,7 +58,7 @@ $retainYears = (int) round(Store::RETAIN_DAYS / 365);
                 <tr>
                     <td><code><?= e(Core\Security::SESSION_NAME) ?></code></td>
                     <td>Your session: security tokens for forms, staying signed in to your account, and the quiz questions you've been asked. The site needs it to work.</td>
-                    <td>Until you close your browser</td>
+                    <td>Until you close your browser, or 30 days if you sign in</td>
                 </tr>
                 <tr>
                     <td><code><?= e(Core\Consent::COOKIE) ?></code></td>

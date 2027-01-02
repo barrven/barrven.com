@@ -11,7 +11,7 @@ use Core\Security;
 /**
  * "Remember this device": a random token in an HttpOnly cookie (only its SHA-256
  * is stored) that signs the admin back in for 90 days after the normal session
- * (30 minutes idle, 8 hours) has ended. The 90 days are fixed from the moment the
+ * (30 days) has ended. The 90 days are fixed from the moment the
  * device was remembered. Signing out, forgetting the device, or resetting the
  * admin's credentials ends it.
  */
@@ -65,6 +65,7 @@ final class Devices
         $store->touchDevice((int) $device['device_id'], $now);
         Security::regenerateSession();
         $_SESSION['admin'] = Guard::newSession($admin, $now, (int) $device['device_id']);
+        Security::keepSession('admin', $now);
 
         return $admin;
     }

@@ -20,8 +20,8 @@ final class Auth
 {
     public const SESSION_KEY = 'account_user';
 
-    public const IDLE_SECONDS = 604800;     // 7 days without a request
-    public const MAX_SECONDS = 2592000;     // 30 days after signing in, whatever the activity
+    public const IDLE_SECONDS = Security::KEEP_SECONDS;    // 30 days without a request
+    public const MAX_SECONDS = Security::KEEP_SECONDS;     // 30 days after signing in, whatever the activity
 
     /** Pure check of the stored session data against the account row, so it can be unit tested. */
     public static function valid(mixed $session, ?array $account, int $now): bool
@@ -64,11 +64,13 @@ final class Auth
     {
         Security::regenerateSession();
         $_SESSION[self::SESSION_KEY] = ['id' => $userId, 'v' => $version, 'login_at' => $now, 'seen' => $now];
+        Security::keepSession(self::SESSION_KEY, $now);
     }
 
     public static function signOut(): void
     {
         unset($_SESSION[self::SESSION_KEY]);
+        Security::releaseSession(self::SESSION_KEY);
         Security::regenerateSession();
     }
 
